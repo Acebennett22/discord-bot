@@ -6,6 +6,15 @@ in `package.json` is the source of truth for the current release — every
 version below must match a `package.json` version, and the dashboard
 `/version` page renders from this file.
 
+## [2.0.4] - 2026-12-06
+
+### Fixed
+- Changelog poster backfills missed versions (2.0.4). Deploying 2.0.2 and 2.0.3 together in one restart only posted the 2.0.3 announcement — the startup poster only ever posted the current version once, so every version in between was silently skipped, and once the watermark was 2.0.3 the skipped 2.0.2 could never post. On startup, when the running version is ahead of a guild's last posted version, the bot now posts one announcement per missed version, oldest to newest (each via the shared embed builder with the versions-history link button), then the current version. A version with no changelog entry is skipped, and a guild that never posted still only gets the current version, never the whole history. Each post records its own version as it goes, so a failure mid-sequence leaves the watermark at the last version actually posted and the next startup retries the rest.
+- `/changelog-refresh` takes an optional version (2.0.4). `/changelog-refresh version:2.0.2` posts that version's changelog entry to the guild's configured channel — the way to post the already-skipped 2.0.2 entry now. An unknown version replies ephemerally with an error and posts nothing. With no version given, the current behavior (current version) is unchanged, and the dashboard "Re-post changelog" button is unchanged (current version only). Re-posting an old version never moves the watermark backwards, so the next startup does not re-post the newer version.
+
+### Deploy notes
+- Server needs `git pull` + restart BOTH the bot and the dashboard, **plus `npm run deploy`** (`/changelog-refresh` gained an option). No `npm install` (no dependency changed). After the restarts, run `/changelog-refresh` with version 2.0.2 and confirm the 2.0.2 entry posts to the changelog channel.
+
 ## [2.0.3] - 2026-12-06
 
 ### Added

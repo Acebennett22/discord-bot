@@ -5,6 +5,10 @@
 // at call time, so an edited entry posts its new text. Only members with
 // Manage Server (which includes Administrators) may use it; anyone else
 // gets an ephemeral denial. Guild-only.
+//
+// 2.0.4: optional `version` posts THAT version's entry instead (the way
+// to post an already-skipped version, e.g. 2.0.2 after 2.0.3 already
+// posted). An unknown version replies ephemerally and posts nothing.
 const { SlashCommandBuilder, MessageFlags, PermissionFlagsBits } = require('discord.js');
 const { errorEmbed, successEmbed } = require('../../utils/embeds');
 const { refreshChangelogForGuild } = require('../../utils/changelogPoster');
@@ -12,7 +16,8 @@ const { refreshChangelogForGuild } = require('../../utils/changelogPoster');
 module.exports = {
   data: new SlashCommandBuilder()
     .setName('changelog-refresh')
-    .setDescription('Re-post the current version\'s changelog to the changelog channel.')
+    .setDescription('Re-post a changelog to the changelog channel (a specific version, or the current one).')
+    .addStringOption((o) => o.setName('version').setDescription('Version to post, e.g. 2.0.2. Leave empty for the current version.').setRequired(false))
     .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
     .setDMPermission(false),
   async execute(interaction) {
@@ -20,10 +25,14 @@ module.exports = {
     if (!interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild)) {
       return interaction.reply({ embeds: [errorEmbed('Not allowed', 'Only members with Manage Server can re-post the changelog.')], flags: MessageFlags.Ephemeral });
     }
-    const result = await refreshChangelogForGuild(interaction.guild);
+    const version = interaction.options.getString('version')?.trim() || undefined;
+    const result = await refreshChangelogForGuild(interaction.guild, version ? { version } : {});
     if (result.status === 'posted') {
       const where = result.channelName ? `#${result.channelName}` : 'the changelog channel';
-      return interaction.reply({ embeds: [successEmbed('Changelog re-posted', `v${result.version} was posted to ${where} again with the current changelog text.`)], flags: MessageFlags.Ephemeral });
+      const text = version
+        ? `v${result.version} was posted to ${where}.`
+        : `v${result.version} was posted to ${where} again with the current changelog text.`;
+      return interaction.reply({ embeds: [successEmbed('Changelog re-posted', text)], flags: MessageFlags.Ephemeral });
     }
     if (result.reason === 'no-channel') {
       return interaction.reply({ embeds: [errorEmbed('No changelog channel', 'This server has no changelog channel set — pick one on the dashboard Log Channels tab first.')], flags: MessageFlags.Ephemeral });

@@ -172,7 +172,11 @@ function isValidChangelogChannelId(value, textChannelIds) {
 // only after a successful send. Returns a status object; never throws for
 // a per-guild problem (missing channel, no permission, failed send) —
 // those are logged and skipped. A failed post does NOT record the version.
-async function postChangelogNow(guild, entry, deps = {}) {
+// opts.recordVersion (2.0.4): set false to post without touching the
+// watermark — the refresh path uses it when re-posting an OLD version, so
+// the watermark never moves backwards and the next startup does not
+// re-post the newer version.
+async function postChangelogNow(guild, entry, deps = {}, opts = {}) {
   const getSettings = deps.getSettings || guildSettings.getGuildSettings;
   const setSettings = deps.setSettings || guildSettings.setGuildSettings;
   const version = entry.version;
@@ -202,6 +206,10 @@ async function postChangelogNow(guild, entry, deps = {}) {
     console.warn(`[changelog] ${guild.id}: failed to post changelog to #${channelId}:`, err?.message || err);
     return { status: 'failed', reason: 'send-failed' };
   }
+  if (opts.recordVersion === false) {
+    console.log(`[changelog] Posted v${version} changelog to ${guild.name || guild.id} (refresh — watermark untouched).`);
+    return { status: 'posted', channelId, channelName: channel.name || null };
+  }
   try {
     const { saved } = await setSettings(guild.id, { lastChangelogVersion: version });
     if (!saved) console.warn(`[changelog] ${guild.id}: posted v${version} but the version could not be recorded (DB write failed) — will retry next startup.`);
@@ -210,6 +218,68 @@ async function postChangelogNow(guild, entry, deps = {}) {
   }
   console.log(`[changelog] Posted v${version} changelog to ${guild.name || guild.id}.`);
   return { status: 'posted', channelId, channelName: channel.name || null };
+}
+
+// Compare two x.y.z versions numerically: -1, 0, or 1. Unparseable parts
+// count as 0.
+function compareVersions(a, b) {
+  const pa = String(a || '').split('.').map((p) => parseInt(p, 10) || 0);
+  const pb = String(b || '').split('.').map((p) => parseInt(p, 10) || 0);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const d = (pa[i] || 0) - (pb[i] || 0);
+    if (d !== 0) return d < 0 ? -1 : 1;
+  }
+  return 0;
+}
+
+function isSemver(value) {
+  return /^\d+\.\d+\.\d+$/.test(String(value || ''));
+}
+
+// 2.0.4 backfill: the changelog entries strictly between the guild's last
+// posted version and the running version, oldest first. Entries come from
+// CHANGELOG.md (newest first in the file), so the filter also sorts. A
+// version with no entry is never in `entries`, so it is skipped by
+// construction.
+function missedVersionsBetween(last, current, entries) {
+  return (entries || [])
+    .filter((e) => compareVersions(e.version, last) > 0 && compareVersions(e.version, current) < 0)
+    .sort((a, b) => compareVersions(a.version, b.version));
+}
+
+// Startup post for one guild with backfill (2.0.4). When the running
+// version is ahead of the guild's last posted version, post ONE
+// announcement per missed version, oldest to newest, then the current
+// version — so deploying two versions in one restart (e.g. 2.0.2 + 2.0.3
+// together) no longer silently skips the middle one. Each post records
+// its own version as it goes, so a failure mid-sequence leaves the
+// watermark at the last version actually posted and the next startup
+// retries the rest. A skipped/failed version stops the sequence so the
+// watermark never jumps past an unposted version. Guilds that never
+// posted (last is NULL, or not a real version) keep the old behavior:
+// only the current version, never the whole history.
+async function postChangelogBackfillForGuild(guild, currentEntry, entries, deps = {}) {
+  const getSettings = deps.getSettings || guildSettings.getGuildSettings;
+  let settings;
+  try {
+    settings = await getSettings(guild.id);
+  } catch (err) {
+    console.warn(`[changelog] ${guild.id}: could not read settings, skipping:`, err?.message || err);
+    return { status: 'failed', reason: 'settings-read-failed', postedCount: 0 };
+  }
+  const last = settings?.lastChangelogVersion || null;
+  const current = currentEntry.version;
+  if (last === current) return { status: 'skipped', reason: 'up-to-date', postedCount: 0 };
+  const toPost = last != null && isSemver(last)
+    ? [...missedVersionsBetween(last, current, entries), currentEntry]
+    : [currentEntry];
+  let postedCount = 0;
+  for (const entry of toPost) {
+    const r = await postChangelogNow(guild, entry, deps);
+    if (r.status === 'posted') { postedCount++; continue; }
+    return { status: r.status, reason: r.reason, postedCount, version: entry.version };
+  }
+  return { status: 'posted', postedCount, version: current };
 }
 
 // Startup post for one guild: same as postChangelogNow, except a guild
@@ -234,19 +304,36 @@ async function postChangelogForGuild(guild, entry, deps = {}) {
 // may have been edited after the startup post. The content is parsed
 // fresh from CHANGELOG.md at call time, so an edited entry posts its new
 // text. Returns a status object; 'posted' only after a successful send.
+//
+// 2.0.4: opts.version posts THAT version's entry instead (the way to post
+// an already-skipped version, e.g. 2.0.2 after 2.0.3 already posted). The
+// watermark is only ever moved FORWARDS: re-posting an old version leaves
+// lastChangelogVersion alone, so the next startup does not re-post the
+// newer version.
 async function refreshChangelogForGuild(guild, opts = {}) {
   const version = opts.version || require('../../package.json').version;
   const entries = opts.entries || loadChangelog();
   const entry = entries.find((e) => e.version === version);
   if (!entry) return { status: 'failed', reason: 'no-entry', version };
-  const result = await postChangelogNow(guild, entry, opts);
+  const getSettings = opts.getSettings || guildSettings.getGuildSettings;
+  let stored = null;
+  try {
+    stored = (await getSettings(guild.id))?.lastChangelogVersion || null;
+  } catch {
+    stored = null;
+  }
+  const recordVersion = !stored || compareVersions(version, stored) > 0;
+  const result = await postChangelogNow(guild, entry, opts, { recordVersion });
   return { ...result, version };
 }
 
 // Startup entry point (called from premiumReady via safeStart). opts is
 // for tests: { version, entries, getSettings, setSettings } — production
 // passes nothing and reads the running version from package.json and the
-// entries from CHANGELOG.md. Never throws.
+// entries from CHANGELOG.md. Never throws. 2.0.4: posts one announcement
+// per missed version (oldest to newest) when the running version is ahead
+// of a guild's last posted version, so a multi-version deploy in one
+// restart no longer silently skips the versions in between.
 async function postChangelogsOnStartup(client, opts = {}) {
   const version = opts.version || require('../../package.json').version;
   const entries = opts.entries || loadChangelog();
@@ -259,17 +346,18 @@ async function postChangelogsOnStartup(client, opts = {}) {
   const results = [];
   for (const guild of guilds) {
     try {
-      const r = await postChangelogForGuild(guild, entry, opts);
+      const r = await postChangelogBackfillForGuild(guild, entry, entries, opts);
       results.push({ guildId: guild.id, ...r });
     } catch (err) {
       console.warn(`[changelog] ${guild.id}: unexpected error, skipping:`, err?.message || err);
-      results.push({ guildId: guild.id, status: 'failed', reason: 'unexpected' });
+      results.push({ guildId: guild.id, status: 'failed', reason: 'unexpected', postedCount: 0 });
     }
   }
-  const posted = results.filter((r) => r.status === 'posted').length;
+  const posted = results.reduce((n, r) => n + (r.postedCount || 0), 0);
   const failed = results.filter((r) => r.status === 'failed').length;
-  console.log(`[changelog] Startup check for v${version}: ${posted} posted, ${results.length - posted - failed} skipped, ${failed} failed across ${results.length} guild(s).`);
-  return { version, posted, skipped: results.length - posted - failed, failed, results };
+  const skipped = results.filter((r) => r.status === 'skipped').length;
+  console.log(`[changelog] Startup check for v${version}: ${posted} posted, ${skipped} skipped, ${failed} failed across ${results.length} guild(s).`);
+  return { version, posted, skipped, failed, results };
 }
 
 module.exports = {
@@ -278,6 +366,9 @@ module.exports = {
   buildChangelogMessage,
   summarizeEntry,
   summarizeBullet,
+  compareVersions,
+  missedVersionsBetween,
+  postChangelogBackfillForGuild,
   postChangelogForGuild,
   postChangelogNow,
   refreshChangelogForGuild,
