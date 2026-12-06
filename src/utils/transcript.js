@@ -62,7 +62,7 @@ h1{font-size:20px} .sub{color:#949ba4;font-size:13px;margin-bottom:20px}
 .embed{border-left:3px solid #5865f2;background:#2b2d31;padding:8px;border-radius:4px;margin-top:6px;color:#b5bac1}
 </style></head><body>
 <h1>📄 Ticket transcript — #${esc(channel.name)}</h1>
-<div class="sub">Server: ${esc(channel.guild.name)} · Subject: ${esc(ticket?.subject || '—')} · Opened by: ${esc(ticket?.userId || '—')} · Messages: ${messages.length} · Generated: ${esc(new Date().toLocaleString())}</div>
+<div class="sub">Server: ${esc(channel.guild.name)} · Subject: ${esc(ticket?.subject || '—')} · Opened by: ${esc(ticket?.user_id || '—')} · Messages: ${messages.length} · Generated: ${esc(new Date().toLocaleString())}</div>
 ${rows || '<p>No messages in this ticket.</p>'}
 </body></html>`;
 

@@ -6,7 +6,9 @@ module.exports = {
   name: Events.MessageCreate,
   async execute(message) {
     if (message.author.bot || !message.guild) return;
-    if (!message.content.trim()) return;
+    // 2.0.0 (M-25): attachment-only messages are real content — the old
+    // content-only gate dropped them before relayThreadToDm ever ran.
+    if (!message.content.trim() && !message.attachments.size) return;
     await relayThreadToDm(message.client, message).catch(() => {});
   },
 };

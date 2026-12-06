@@ -30,6 +30,28 @@ async function getOpenThread(guildId, userId) {
   return rows?.[0] || null;
 }
 
+// 2.0.0 (L-19): serialise thread creation per user — two DMs arriving
+// near-simultaneously must not both see "no open thread" and open two
+// channels + two DB rows. runSerialized chains the work per key; the
+// caller re-checks for an open thread inside the lock.
+const threadOpenLocks = new Map(); // `${guildId}:${userId}` -> promise
+function runSerialized(key, fn) {
+  const prev = threadOpenLocks.get(key) || Promise.resolve();
+  const run = prev.catch(() => {}).then(fn);
+  threadOpenLocks.set(key, run);
+  run.finally(() => { if (threadOpenLocks.get(key) === run) threadOpenLocks.delete(key); });
+  return run;
+}
+
+// 2.0.0 (M-25): message text for relay + logging, attachment URLs
+// included — an attachment-only message is real content, not empty.
+function relayText(message) {
+  const text = (message.content || '').slice(0, 4000);
+  const urls = [...(message.attachments?.values() || [])].map((a) => a.url).filter(Boolean);
+  const body = [text, ...urls].join('\n').slice(0, 4000);
+  return body || '(attachment only)';
+}
+
 async function openThread(client, guild, member, settings, user) {
   const name = `modmail-${user.username.toLowerCase().replace(/[^a-z0-9-]/g, '')}`.slice(0, 100);
   const overwrites = [
@@ -64,15 +86,23 @@ async function relayDmToThread(client, message) {
     return { handled: true };
   }
   let thread = await getOpenThread(guild.id, message.author.id);
-  if (!thread) thread = await openThread(client, guild, found.member, settings, message.author);
+  if (!thread) {
+    // 2.0.0 (L-19): re-check inside the per-user lock — a concurrent DM
+    // may have opened the thread while this one was waiting.
+    thread = await runSerialized(`${guild.id}:${message.author.id}`, async () => {
+      const existing = await getOpenThread(guild.id, message.author.id);
+      return existing || openThread(client, guild, found.member, settings, message.author);
+    });
+  }
   if (!thread?.channel_id) return { handled: false };
   const channel = await guild.channels.fetch(thread.channel_id).catch(() => null);
   if (!channel?.isTextBased()) return { handled: false };
+  const text = relayText(message);
   await db.query(
     'INSERT INTO modmail_messages (thread_id, author_id, author_type, content) VALUES (?, ?, \'user\', ?)',
-    [thread.id, message.author.id, message.content.slice(0, 4000)],
+    [thread.id, message.author.id, text],
   ).catch(() => {});
-  await channel.send({ embeds: [infoEmbed(`📩 ${message.author.tag}`, message.content.slice(0, 4000) || '(attachment only)')] }).catch(() => {});
+  await channel.send({ embeds: [infoEmbed(`📩 ${message.author.tag}`, text)] }).catch(() => {});
   return { handled: true };
 }
 
@@ -81,13 +111,25 @@ async function relayThreadToDm(client, message) {
   const rows = await db.query("SELECT * FROM modmail_threads WHERE channel_id = ? AND status = 'open'", [message.channelId]);
   const thread = rows?.[0];
   if (!thread) return false;
+  // 2.0.0 (M-24): only staff replies reach the user. Anything else typed
+  // in the thread — a non-staff member added for context, the bot's own
+  // embeds — must never leak into the user's DM.
+  const settings = await getGuildSettings(message.guild.id).catch(() => null);
+  const member = message.member || await message.guild.members.fetch(message.author.id).catch(() => null);
+  const { isSupport } = require('./tickets');
+  if (!isSupport(member, null, settings || {})) return false;
+  // Staff-only internal note: "!note ..." is logged for staff history but
+  // never relayed to the user.
+  const isNote = message.content.trim().toLowerCase().startsWith('!note ');
+  const text = relayText(message);
   const user = await client.users.fetch(thread.user_id).catch(() => null);
   if (!user) return false;
   await db.query(
     'INSERT INTO modmail_messages (thread_id, author_id, author_type, content) VALUES (?, ?, \'staff\', ?)',
-    [thread.id, message.author.id, message.content.slice(0, 4000)],
+    [thread.id, message.author.id, isNote ? message.content.trim().slice(6).trim().slice(0, 4000) || '(empty note)' : text],
   ).catch(() => {});
-  await user.send({ embeds: [infoEmbed(`📬 Staff reply — ${message.guild.name}`, message.content.slice(0, 4000) || '(attachment only)')] }).catch(() => {});
+  if (isNote) return true;
+  await user.send({ embeds: [infoEmbed(`📬 Staff reply — ${message.guild.name}`, text)] }).catch(() => {});
   return true;
 }
 

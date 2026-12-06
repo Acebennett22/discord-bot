@@ -34,6 +34,20 @@ module.exports = {
       const ticket = await tickets.getTicketByChannel(interaction.channelId);
       const settings = await getGuildSettings(interaction.guildId);
       if (!ticket) return interaction.reply({ embeds: [errorEmbed('Not a ticket', 'This channel is not a ticket.')], flags: MessageFlags.Ephemeral });
+      // 2.0.0 (L-08): claiming is staff/admin only, like /ticket-claim —
+      // the ticket creator may close it, but cannot claim their own ticket.
+      if (interaction.customId === 'ticket_claim') {
+        if (!tickets.isSupport(interaction.member, ticket, settings)) {
+          return interaction.reply({ embeds: [errorEmbed('No permission', 'Only support staff or an admin can claim a ticket.')], flags: MessageFlags.Ephemeral });
+        }
+        if (ticket.status !== 'open') {
+          return interaction.reply({ embeds: [infoEmbed('Already claimed', ticket.status === 'claimed' ? 'This ticket has already been claimed.' : 'This ticket is closed.')], flags: MessageFlags.Ephemeral });
+        }
+        if (db.isEnabled()) {
+          await db.query("UPDATE tickets SET claimed_by = ?, status = 'claimed' WHERE id = ? AND status = 'open'", [interaction.user.id, ticket.id]);
+        }
+        return interaction.reply({ embeds: [successEmbed('Ticket claimed', `🙋 ${interaction.user} has claimed this ticket.`)] });
+      }
       if (!tickets.canManageTicket(interaction.member, ticket, settings)) {
         return interaction.reply({ embeds: [errorEmbed('No permission', 'Only the ticket creator, support staff, or an admin can do that.')], flags: MessageFlags.Ephemeral });
       }
@@ -41,12 +55,6 @@ module.exports = {
         const modal = new ModalBuilder().setCustomId('ticket_close_modal').setTitle('Close Ticket');
         modal.addComponents(modalInput('reason', 'Close reason (optional)', TextInputStyle.Short, false));
         return interaction.showModal(modal);
-      }
-      if (interaction.customId === 'ticket_claim') {
-        if (db.isEnabled()) {
-          await db.query("UPDATE tickets SET claimed_by = ?, status = 'claimed' WHERE id = ?", [interaction.user.id, ticket.id]);
-        }
-        return interaction.reply({ embeds: [successEmbed('Ticket claimed', `🙋 ${interaction.user} has claimed this ticket.`)] });
       }
       if (interaction.customId === 'ticket_add_user') {
         const modal = new ModalBuilder().setCustomId('ticket_add_user_modal').setTitle('Add User to Ticket');
@@ -76,6 +84,12 @@ module.exports = {
       const subject = interaction.fields.getTextInputValue('subject');
       await interaction.deferReply({ flags: MessageFlags.Ephemeral });
       const settings = await getGuildSettings(interaction.guildId);
+      // 2.0.0 (L-05): one open ticket per user per guild — point at the
+      // existing one instead of opening another channel.
+      const existing = await tickets.getOpenTicketForUser(interaction.guildId, interaction.user.id);
+      if (existing?.channel_id) {
+        return interaction.editReply({ embeds: [infoEmbed('Ticket already open', `You already have an open ticket: <#${existing.channel_id}>. Please use that one instead of opening another.`)] });
+      }
       // Multi-panel (1.11.5): the panel's own category/staff role win.
       let panel = null;
       let channelOpts = {};
@@ -99,8 +113,17 @@ module.exports = {
     if (interaction.isModalSubmit() && interaction.customId === 'ticket_close_modal') {
       const reason = interaction.fields.getTextInputValue('reason') || 'No reason given';
       const ticket = await tickets.getTicketByChannel(interaction.channelId);
+      // 2.0.0 (M-07): the modal submit is a separate interaction — re-check
+      // permission and ticket state here, not just when the button was shown.
+      const settings = await getGuildSettings(interaction.guildId);
+      if (!ticket) return interaction.reply({ embeds: [errorEmbed('Not a ticket', 'This channel is not a ticket.')], flags: MessageFlags.Ephemeral });
+      if (!tickets.canManageTicket(interaction.member, ticket, settings)) {
+        return interaction.reply({ embeds: [errorEmbed('No permission', 'Only the ticket creator, support staff, or an admin can close this ticket.')], flags: MessageFlags.Ephemeral });
+      }
       await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-      await tickets.closeTicket(interaction, interaction.channel, ticket, reason, interaction.user);
+      const result = await tickets.closeTicket(interaction, interaction.channel, ticket, reason, interaction.user);
+      if (result?.alreadyClosed) return interaction.editReply({ embeds: [infoEmbed('Already closed', 'This ticket was already closed.')] });
+      if (result?.transcriptFailed) return interaction.editReply({ embeds: [successEmbed('Ticket closed', '🔒 Ticket closed, but the transcript failed to generate — the channel was kept so nothing is lost.')] });
       return interaction.editReply({ embeds: [successEmbed('Ticket closed', '🔒 Transcript generated — the channel will be deleted in 60 seconds unless reopened.')] });
     }
 

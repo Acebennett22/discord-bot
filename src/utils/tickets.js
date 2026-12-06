@@ -50,6 +50,17 @@ async function getTicketByChannel(channelId) {
   return rows?.[0] || null;
 }
 
+// 2.0.0 (L-05): a user's currently open ticket, if any — one open ticket
+// per user per guild (see the create-modal handler).
+async function getOpenTicketForUser(guildId, userId) {
+  if (!db.isEnabled()) return null;
+  const rows = await db.query(
+    "SELECT * FROM tickets WHERE guild_id = ? AND user_id = ? AND status IN ('open', 'claimed') ORDER BY id DESC LIMIT 1",
+    [guildId, userId],
+  );
+  return rows?.[0] || null;
+}
+
 async function createTicketRecord(guildId, channelId, userId, subject, panelId = null) {
   if (!db.isEnabled()) return null;
   try {
@@ -221,6 +232,25 @@ async function createTicketChannel(guild, creator, subject, settings, opts = {})
 
 async function closeTicket(interaction, channel, ticket, reason, closedBy) {
   const settings = await getGuildSettings(channel.guildId);
+  // 2.0.0 (M-07): claim the close atomically FIRST — exactly one close
+  // wins even when two closes race (button + slash, double-click). A
+  // second close is a no-op: no second transcript, log message, DM,
+  // rating prompt, or deletion timer.
+  if (ticket) {
+    if (db.isEnabled()) {
+      const { rows, error } = await db.queryDetailed(
+        "UPDATE tickets SET status = 'closed', closed_at = CURRENT_TIMESTAMP, transcript_path = NULL WHERE id = ? AND status IN ('open', 'claimed')",
+        [ticket.id],
+      );
+      if (error) {
+        await errorLogger.log({ level: 'error', guildId: channel.guildId, commandName: 'ticket-close', message: `Close claim failed for ticket #${ticket.id}: ${error.message} — proceeding without the atomic guard.` });
+      } else if (!rows || rows.affectedRows === 0) {
+        return { alreadyClosed: true, transcript: null, transcriptFailed: false };
+      }
+    } else if (ticket.status === 'closed') {
+      return { alreadyClosed: true, transcript: null, transcriptFailed: false };
+    }
+  }
   // Cancel any pending deletion (reopen path) — this is a fresh close.
   if (pendingDeletions.has(channel.id)) { clearTimeout(pendingDeletions.get(channel.id)); pendingDeletions.delete(channel.id); }
 
@@ -230,13 +260,20 @@ async function closeTicket(interaction, channel, ticket, reason, closedBy) {
     await channel.permissionOverwrites.edit(ticket.user_id, { SendMessages: false }).catch(() => {});
   }
 
-  // Transcript.
+  // Transcript. 2.0.0 (M-10): retry once — until a transcript exists the
+  // channel is the only copy, so a failed generation must not silently
+  // lead to deletion (see the timer below).
   let transcript = null;
-  try { transcript = await generateTranscript(channel, ticket); } catch (err) { await errorLogger.log({ level: 'error', guildId: channel.guildId, commandName: 'ticket-close', message: `Transcript failed: ${err.message}`, stack: err.stack }); }
+  let transcriptFailed = false;
+  for (let attempt = 0; attempt < 2 && !transcript; attempt++) {
+    try { transcript = await generateTranscript(channel, ticket); }
+    catch (err) { await errorLogger.log({ level: 'error', guildId: channel.guildId, commandName: 'ticket-close', message: `Transcript failed (attempt ${attempt + 1}): ${err.message}`, stack: err.stack }); }
+  }
+  if (!transcript) transcriptFailed = true;
 
   if (db.isEnabled() && ticket) {
     await db.query(
-      "UPDATE tickets SET status = 'closed', closed_at = CURRENT_TIMESTAMP, transcript_path = ? WHERE id = ?",
+      'UPDATE tickets SET transcript_path = ? WHERE id = ?',
       [transcript?.filePath || null, ticket.id],
     );
     // Index the transcript for the Staff → Transcripts dashboard page.
@@ -281,15 +318,20 @@ async function closeTicket(interaction, channel, ticket, reason, closedBy) {
     await promptRating(interaction.client, channel.guildId, ticket.id, ticket.user_id, channel.name).catch(() => {});
   }
 
-  await channel.send({ embeds: [infoEmbed('Ticket closed', `🔒 This ticket was closed by ${closedBy.tag}. Reason: ${reason || 'No reason given'}. The channel will be deleted in 60 seconds unless reopened.`)] }).catch(() => {});
+  await channel.send({ embeds: [infoEmbed('Ticket closed', `🔒 This ticket was closed by ${closedBy.tag}. Reason: ${reason || 'No reason given'}. ${transcriptFailed ? '⚠️ The transcript could not be generated, so this channel will NOT be deleted — staff can retry closing once the issue is fixed.' : 'The channel will be deleted in 60 seconds unless reopened.'}`)] }).catch(() => {});
 
+  // 2.0.0 (M-10): never arm the deletion timer without a transcript —
+  // the channel is the only copy left.
+  if (transcriptFailed) {
+    return { alreadyClosed: false, transcript: null, transcriptFailed: true };
+  }
   // Delete after 60s unless reopened.
   const timeout = setTimeout(() => {
     pendingDeletions.delete(channel.id);
     channel.delete('Ticket closed').catch(() => {});
   }, 60_000);
   pendingDeletions.set(channel.id, timeout);
-  return transcript;
+  return { alreadyClosed: false, transcript, transcriptFailed: false };
 }
 
 async function reopenTicket(channel, ticket, reopenedBy) {
@@ -304,7 +346,7 @@ async function reopenTicket(channel, ticket, reopenedBy) {
 }
 
 module.exports = {
-  getTicketByChannel, createTicketRecord, nextTicketNumber,
+  getTicketByChannel, getOpenTicketForUser, createTicketRecord, nextTicketNumber,
   isSupport, canManageTicket,
   ticketPanelEmbed, ticketPanelRow, ticketControlRow, ticketOpenEmbed,
   createTicketChannel, closeTicket, reopenTicket, pendingDeletions,
