@@ -6,6 +6,14 @@ in `package.json` is the source of truth for the current release — every
 version below must match a `package.json` version, and the dashboard
 `/version` page renders from this file.
 
+## [2.0.3] - 2026-12-06
+
+### Added
+- Changelog refresh (2.0.3). If the changelog text is edited after a version's announcement already posted, there is now a way to push the updated text to Discord: a "Re-post changelog" button on the dashboard Log Channels tab, next to the "Changelog channel" picker, and a new standalone slash command `/changelog-refresh`. Both re-post the running version's changelog embed to the guild's configured channel, parsing the entry fresh from CHANGELOG.md at call time so an edited entry posts its new text, and both record the posted version afterwards. With no channel configured, the button shows an error and the command replies ephemerally that no channel is set — nothing is posted either way. The dashboard button is staff-gated like the other log-channels routes (guild member with Manage Server), and the command is restricted to members with Manage Server (which includes Administrators), with an ephemeral denial for anyone else. The announcement embed now also carries a clickable "View version history" link button to the dashboard /version page, on every changelog post (startup, refresh, and dashboard re-post) — the footer's text mention of the /version page stays as-is. The command is standalone top-level from a new `src/commands/changelog/` folder (`changelog: null` in the consolidation map) because `/tools` is at Discord's 25-subcommand cap; top-level commands go 41 → 42, and the deploy-count guard in `check-deploy.js` goes flat 272 → 273, leaf 270 → 271.
+
+### Deploy notes
+- Server needs `git pull` + restart BOTH the bot and the dashboard, **plus `npm run deploy`** (one new command: `/changelog-refresh`). No `npm install` (no dependency changed). After the restarts, run `/changelog-refresh` and confirm the updated embed posts with the link button, and click the dashboard "Re-post changelog" button to confirm it re-posts.
+
 ## [2.0.2] - 2026-12-06
 
 ### Fixed

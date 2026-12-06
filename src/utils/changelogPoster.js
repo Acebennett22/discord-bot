@@ -13,7 +13,7 @@
 // send is logged and skipped without breaking startup (hooked via safeStart
 // in src/events/premiumReady.js). A failed post does NOT record the version,
 // so the next startup retries it.
-const { EmbedBuilder } = require('discord.js');
+const { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder } = require('discord.js');
 const { loadChangelog } = require('./changelog');
 const guildSettings = require('./guildSettings');
 
@@ -126,6 +126,32 @@ function buildChangelogEmbed(entry) {
     .setFooter({ text: `Released ${entry.date} · Full changelog on the dashboard /version page` });
 }
 
+// Versions-history link on the announcement embed (2.0.3): a Link button
+// to the dashboard /version page, so readers can see the full changelog
+// instead of just the short summary. Built with discord.js builders;
+// buildChangelogMessage serializes them to plain JSON so the dashboard
+// (which has no bot client and posts via the Discord REST API) can send
+// the exact same message as the bot process.
+const VERSION_HISTORY_URL = 'https://dashboard.blairsvillenetworksolutions.xyz/version';
+
+function buildChangelogComponents() {
+  return [
+    new ActionRowBuilder().addComponents(
+      new ButtonBuilder().setLabel('View version history').setStyle(ButtonStyle.Link).setURL(VERSION_HISTORY_URL),
+    ),
+  ];
+}
+
+// The full message payload for a changelog post — embed + versions-history
+// link button, as plain API JSON. Shared by the startup post, the 2.0.3
+// refresh (slash command), and the dashboard re-post route.
+function buildChangelogMessage(entry) {
+  return {
+    embeds: [buildChangelogEmbed(entry).toJSON()],
+    components: buildChangelogComponents().map((row) => row.toJSON()),
+  };
+}
+
 // Dashboard validation for the changelog channel picker (2.0.0): '' (or
 // null) means "none" and is always valid; anything else must be one of the
 // guild's real text channels. Mirrors the 1.16.20 log-channels rule that
@@ -138,11 +164,15 @@ function isValidChangelogChannelId(value, textChannelIds) {
   return false;
 }
 
-// Post this version's changelog to one guild. Returns a status object;
-// never throws for a per-guild problem (missing channel, no permission,
-// failed send) — those are logged and skipped. The posted version is
-// recorded only after a successful send, so a failure retries next startup.
-async function postChangelogForGuild(guild, entry, deps = {}) {
+// Post this version's changelog to one guild's configured channel and
+// record the version. Shared core for the startup post and the 2.0.3
+// refresh (slash command /changelog-refresh and the dashboard re-post
+// button): reads the guild's settings, validates the channel, sends the
+// embed + versions-history link button, and records lastChangelogVersion
+// only after a successful send. Returns a status object; never throws for
+// a per-guild problem (missing channel, no permission, failed send) —
+// those are logged and skipped. A failed post does NOT record the version.
+async function postChangelogNow(guild, entry, deps = {}) {
   const getSettings = deps.getSettings || guildSettings.getGuildSettings;
   const setSettings = deps.setSettings || guildSettings.setGuildSettings;
   const version = entry.version;
@@ -155,7 +185,6 @@ async function postChangelogForGuild(guild, entry, deps = {}) {
   }
   const channelId = settings?.changelogChannelId || '';
   if (!channelId) return { status: 'skipped', reason: 'no-channel' };
-  if (settings?.lastChangelogVersion === version) return { status: 'skipped', reason: 'up-to-date' };
   let channel;
   try {
     channel = await guild.channels.fetch(channelId);
@@ -168,7 +197,7 @@ async function postChangelogForGuild(guild, entry, deps = {}) {
     return { status: 'skipped', reason: 'channel-not-text' };
   }
   try {
-    await channel.send({ embeds: [buildChangelogEmbed(entry)] });
+    await channel.send(buildChangelogMessage(entry));
   } catch (err) {
     console.warn(`[changelog] ${guild.id}: failed to post changelog to #${channelId}:`, err?.message || err);
     return { status: 'failed', reason: 'send-failed' };
@@ -180,7 +209,38 @@ async function postChangelogForGuild(guild, entry, deps = {}) {
     console.warn(`[changelog] ${guild.id}: posted v${version} but recording it failed:`, err?.message || err);
   }
   console.log(`[changelog] Posted v${version} changelog to ${guild.name || guild.id}.`);
-  return { status: 'posted' };
+  return { status: 'posted', channelId, channelName: channel.name || null };
+}
+
+// Startup post for one guild: same as postChangelogNow, except a guild
+// whose last posted version already matches is skipped (post once per
+// version per guild). The refresh path deliberately has no such skip.
+async function postChangelogForGuild(guild, entry, deps = {}) {
+  const getSettings = deps.getSettings || guildSettings.getGuildSettings;
+  let settings;
+  try {
+    settings = await getSettings(guild.id);
+  } catch (err) {
+    console.warn(`[changelog] ${guild.id}: could not read settings, skipping:`, err?.message || err);
+    return { status: 'failed', reason: 'settings-read-failed' };
+  }
+  if (settings?.lastChangelogVersion === entry.version) return { status: 'skipped', reason: 'up-to-date' };
+  return postChangelogNow(guild, entry, deps);
+}
+
+// 2.0.3 refresh entry point (slash command /changelog-refresh): re-post
+// the RUNNING version's changelog to this guild's configured channel,
+// even if it was already posted — that is the point, the changelog text
+// may have been edited after the startup post. The content is parsed
+// fresh from CHANGELOG.md at call time, so an edited entry posts its new
+// text. Returns a status object; 'posted' only after a successful send.
+async function refreshChangelogForGuild(guild, opts = {}) {
+  const version = opts.version || require('../../package.json').version;
+  const entries = opts.entries || loadChangelog();
+  const entry = entries.find((e) => e.version === version);
+  if (!entry) return { status: 'failed', reason: 'no-entry', version };
+  const result = await postChangelogNow(guild, entry, opts);
+  return { ...result, version };
 }
 
 // Startup entry point (called from premiumReady via safeStart). opts is
@@ -214,11 +274,16 @@ async function postChangelogsOnStartup(client, opts = {}) {
 
 module.exports = {
   buildChangelogEmbed,
+  buildChangelogComponents,
+  buildChangelogMessage,
   summarizeEntry,
   summarizeBullet,
   postChangelogForGuild,
+  postChangelogNow,
+  refreshChangelogForGuild,
   postChangelogsOnStartup,
   isValidChangelogChannelId,
+  VERSION_HISTORY_URL,
   MAX_LINES,
   MAX_LINE_CHARS,
   MAX_DESCRIPTION_CHARS,

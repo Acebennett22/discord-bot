@@ -68,6 +68,22 @@
       catch (err) { if (dmTestResult) dmTestResult.textContent = '❌ ' + err.message; }
       dmTestBtn.disabled = false;
     });
+
+    // 2.0.3: re-post the current version's changelog to the configured
+    // changelog channel (for when the changelog text was edited after the
+    // startup post). Same shape as the DM test button above.
+    const repostBtn = document.getElementById('changelog-repost-btn');
+    const repostResult = document.getElementById('changelog-repost-result');
+    if (repostBtn) repostBtn.addEventListener('click', async () => {
+      repostBtn.disabled = true;
+      if (repostResult) repostResult.textContent = 'Posting…';
+      try {
+        const res = await AceBot.postJSON(api('/changelog/repost'), {});
+        if (repostResult) repostResult.textContent = `✅ Changelog re-posted to #${res.channelName || res.channelId}.`;
+        AceBot.toast('Changelog re-posted');
+      } catch (err) { if (repostResult) repostResult.textContent = '❌ ' + err.message; }
+      repostBtn.disabled = false;
+    });
   }
 
   // --- Submit handlers (delegated) ---

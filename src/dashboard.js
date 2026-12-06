@@ -2680,6 +2680,50 @@ app.post('/api/guilds/:id/log-channels', requireAuth, requireGuildAccess, async 
   res.json({ ok: true, channels: savedChannels, effective, effectiveLabels, ...(changelogTouched ? { changelogChannelId } : {}) });
 });
 
+// --- Changelog re-post (2.0.3) ---
+// Re-post the current version's changelog embed to the guild's configured
+// changelog channel — the refresh for when the changelog text was edited
+// after the startup post. Same message (embed + versions-history link
+// button, built by the shared buildChangelogMessage) as the startup post,
+// sent via the Discord REST API like the embed-creator route (the
+// dashboard has no bot client). The content is parsed fresh from
+// CHANGELOG.md at call time, so an edited entry posts its new text.
+// Staff-gated like the log-channels routes (requireAuth +
+// requireGuildAccess = guild member with Manage Server).
+app.post('/api/guilds/:id/changelog/repost', requireAuth, requireGuildAccess, async (req, res) => {
+  const guildId = req.params.id;
+  const version = require('../package.json').version;
+  const { loadChangelog } = require('./utils/changelog');
+  const { buildChangelogMessage } = require('./utils/changelogPoster');
+  const entry = loadChangelog().find((e) => e.version === version);
+  if (!entry) return res.status(400).json({ error: `No changelog entry for v${version} — nothing to re-post.` });
+  let settings;
+  try {
+    settings = await getGuildSettings(guildId);
+  } catch (err) {
+    return res.status(500).json({ error: `Could not read this server's settings: ${err.message}` });
+  }
+  const channelId = settings?.changelogChannelId || '';
+  if (!channelId) return res.status(400).json({ error: 'No changelog channel is set for this server — pick one on the Log Channels tab first.' });
+  const { channels } = await guildChannelsRoles(guildId).catch(() => ({ channels: [], roles: [] }));
+  const channel = channels.find((c) => c.id === channelId && c.type === 0);
+  if (!channel) return res.status(400).json({ error: 'The saved changelog channel no longer exists in this server (or is not a text channel) — pick another one first.' });
+  try {
+    const msg = await discordApi.post(`/channels/${channelId}/messages`, buildChangelogMessage(entry), { headers: botHeaders() });
+    try {
+      await setGuildSettings(guildId, { lastChangelogVersion: version });
+    } catch (e) {
+      console.warn('[dashboard] changelog repost: posted but the version could not be recorded:', e.message);
+    }
+    await staffUtils.audit(req.session.user.id, 'changelog.repost', guildId, `v${version} to #${channel.name} msg=${msg.data.id}`).catch(() => {});
+    res.json({ ok: true, version, channelId, channelName: channel.name, messageId: msg.data.id });
+  } catch (e) {
+    const detail = e.response?.data?.message || e.message;
+    const status = e.response?.status === 403 ? 403 : 400;
+    res.status(status).json({ error: `Discord refused the send: ${detail}` });
+  }
+});
+
 // --- Suggestions API ---
 const suggUtils = require('./utils/suggestions');
 app.get('/api/guilds/:id/suggestions', requireAuth, requireGuildAccess, async (req, res) => {

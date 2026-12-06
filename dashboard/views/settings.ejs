@@ -272,7 +272,9 @@
       <select name="changelogChannelId"><option value="">— none —</option>
         <% channels.filter(c => c.type === 0).forEach(c => { %><option value="<%= c.id %>" <%= settings?.changelogChannelId === c.id ? 'selected' : '' %>>#<%= c.name %></option><% }); %>
       </select>
-      <p class="muted">On startup, if the bot's version is newer than the last one announced here, it posts a short embed with the key changes — a few lines, not the full changelog — and only once per version. Leave it on “— none —” and nothing is ever posted.</p>
+      <p class="muted">On startup, if the bot's version is newer than the last one announced here, it posts a short embed with the key changes — a few lines, not the full changelog — and only once per version. Leave it on “— none —” and nothing is ever posted. If the changelog text changes after it was posted, use “Re-post changelog” to send the updated version again.</p>
+      <button class="btn" type="button" id="changelog-repost-btn">Re-post changelog</button>
+      <p id="changelog-repost-result" class="muted"></p>
       <% (logChannelTypes || []).forEach(t => { %>
       <label><%= t.label %> — <span class="muted"><%= t.description %></span></label>
       <select name="log_<%= t.key %>">

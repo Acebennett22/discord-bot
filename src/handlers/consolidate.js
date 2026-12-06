@@ -31,6 +31,7 @@ const PARENT_MAP = {
   automod: 'automod',
   birthdays: 'birthday',
   casino: 'casino',
+  changelog: null, // changelog-refresh (standalone top-level — /tools is at Discord's 25-subcommand cap)
   counting: 'counting',
   customcommands: 'custom',
   economy: 'economy',
