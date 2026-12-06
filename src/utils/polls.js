@@ -16,6 +16,29 @@ try {
 
 const NUMBER_EMOJIS = ['1️⃣', '2️⃣', '3️⃣', '4️⃣', '5️⃣'];
 
+// 1.17.0: mysql2 already parses JSON columns into arrays/objects, so a
+// blind JSON.parse() throws on the parsed value — and the catch below
+// used to wipe the data. That is exactly how poll votes were silently
+// lost: options reset to [], so the vote handler's `idx >= options.length`
+// guard dropped every vote before it saved. Accept both shapes: a JSON
+// string parses, an already-parsed value is used as-is, anything else
+// falls back. Same defensive style as normalizePingRoleIds (1.16.21).
+function parseJsonArray(value, fallback = []) {
+  if (Array.isArray(value)) return value;
+  if (typeof value === 'string' && value.trim()) {
+    try { const parsed = JSON.parse(value); return Array.isArray(parsed) ? parsed : fallback; } catch { return fallback; }
+  }
+  return fallback;
+}
+
+function parseJsonObject(value, fallback = {}) {
+  if (value && typeof value === 'object' && !Array.isArray(value)) return value;
+  if (typeof value === 'string' && value.trim()) {
+    try { const parsed = JSON.parse(value); return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : fallback; } catch { return fallback; }
+  }
+  return fallback;
+}
+
 function tallyVotes(votes, optionCount) {
   const counts = Array(optionCount).fill(0);
   for (const idx of Object.values(votes || {})) {
@@ -47,8 +70,8 @@ async function getPollByMessage(messageId) {
   const rows = await db.query('SELECT * FROM polls WHERE message_id = ?', [messageId]);
   if (!rows?.length) return null;
   const poll = rows[0];
-  try { poll.options = JSON.parse(poll.options); } catch { poll.options = []; }
-  try { poll.votes = JSON.parse(poll.votes); } catch { poll.votes = {}; }
+  poll.options = parseJsonArray(poll.options);
+  poll.votes = parseJsonObject(poll.votes);
   return poll;
 }
 
@@ -132,4 +155,4 @@ function generatePollChart(poll, counts) {
   return canvas.toBuffer('image/png');
 }
 
-module.exports = { NUMBER_EMOJIS, tallyVotes, pollEmbed, getPollByMessage, saveVotes, refreshPollMessage, endPoll, generatePollChart, canvasAvailable };
+module.exports = { NUMBER_EMOJIS, tallyVotes, pollEmbed, getPollByMessage, saveVotes, refreshPollMessage, endPoll, generatePollChart, canvasAvailable, parseJsonArray, parseJsonObject };

@@ -24,6 +24,7 @@ const staffUtils = require('./utils/staff');
 const localAccounts = require('./utils/localAccounts');
 const { staffFlag, requireStaff, requireStaffWrite, requireAdmin, requireOwner, actorId, getLocalAccount, canManageAccounts, handleLocalLogin, createAccountApi, setAccountRoleApi, setAccountStatusApi, resetAccountPasswordApi, deleteAccountApi } = require('./utils/dashboardAuth');
 const { resolveUserLabels, resolveGuildMemberLabels } = require('./utils/userLabels');
+const { parseJsonArray, parseJsonObject } = require('./utils/polls');
 const { createSessionStore, SESSION_MAX_AGE_MS } = require('./utils/sessionStore');
 const errorLogger = require('./utils/errorLogger');
 const { runBackup, retentionDays, BACKUP_DIR } = require('../scripts/backup-db');
@@ -860,8 +861,13 @@ app.get('/guilds/:id/:module', requireAuth, requireGuildAccess, async (req, res)
     if (module === 'polls') {
       pastPolls = await db.query('SELECT * FROM polls WHERE guild_id = ? ORDER BY created_at DESC LIMIT 20', [id]) || [];
       for (const p of pastPolls) {
-        try { p.options = JSON.parse(p.options); p.votes = JSON.parse(p.votes || '{}'); } catch { p.options = []; p.votes = {}; }
-        try { p.finalCounts = p.final_counts ? JSON.parse(p.final_counts) : null; } catch { p.finalCounts = null; }
+        // 1.17.0: same double-parse bug as polls.js — mysql2 already parses
+        // JSON columns, so a blind JSON.parse() threw and the catch wiped
+        // options/votes/finalCounts (the dashboard showed no options and
+        // 0 votes for every poll). Accept both shapes.
+        p.options = parseJsonArray(p.options);
+        p.votes = parseJsonObject(p.votes);
+        p.finalCounts = p.final_counts == null ? null : parseJsonArray(p.final_counts, null);
       }
       // 1.16.23: interactive poll stats — group voters by the option they
       // picked and resolve each voter to a "Name (id)" label (same

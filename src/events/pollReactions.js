@@ -4,8 +4,12 @@
 // Partial reactions are fetched first (index.js enables partials).
 const { Events } = require('discord.js');
 const { NUMBER_EMOJIS, getPollByMessage, saveVotes, refreshPollMessage } = require('../utils/polls');
+const errorLogger = require('../utils/errorLogger');
 
 async function handleVote(reaction, user, added) {
+  // Capture the guild up front so the catch below can log it even if the
+  // failure happens before `message` is assigned.
+  const guildId = reaction.message?.guildId || null;
   try {
     if (user.bot) return;
     if (reaction.partial) await reaction.fetch().catch(() => null);
@@ -33,7 +37,11 @@ async function handleVote(reaction, user, added) {
       await saveVotes(poll);
     } else return;
     await refreshPollMessage(message.client, poll);
-  } catch {}
+  } catch (err) {
+    // 1.17.0: this used to be a silent `catch {}` — the poll-votes bug
+    // failed here for days with nothing logged. Log it like other handlers.
+    await errorLogger.log({ level: 'error', guildId, commandName: 'poll-vote', message: `Poll vote handling failed: ${err?.message || err}`, stack: err?.stack }).catch(() => {});
+  }
 }
 
 module.exports = [
