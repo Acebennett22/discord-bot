@@ -1,7 +1,7 @@
 const { SlashCommandBuilder } = require('discord.js');
 const { errorEmbed, successEmbed } = require('../../utils/embeds');
 const db = require('../../utils/database');
-const { NUMBER_EMOJIS, pollEmbed, pollVoteRow, tallyVotes, hasTimestampOption } = require('../../utils/polls');
+const { NUMBER_EMOJIS, pollEmbed, pollVoteRow, tallyVotes, desiredPollButtons } = require('../../utils/polls');
 const { parseTime } = require('../../utils/timeParse');
 
 module.exports = {
@@ -30,7 +30,7 @@ module.exports = {
       endsAt = parseTime(durationRaw);
       if (!endsAt) return interaction.reply({ embeds: [errorEmbed('Bad duration', 'I couldn\'t understand that time. Try "in 2h", "tomorrow 9am", or "2026-12-25 15:00".')] });
     }
-    const useButtons = !hasTimestampOption(options);
+    const useButtons = desiredPollButtons(options);
     const poll = { question, options, votes: {}, ends_at: endsAt, ended: false, buttons: useButtons };
     // Post the poll embed, then attach the voting UI. Button polls get
     // their buttons with an edit (the buttons need the message id in their

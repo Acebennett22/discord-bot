@@ -6,6 +6,14 @@ in `package.json` is the source of truth for the current release — every
 version below must match a `package.json` version, and the dashboard
 `/version` page renders from this file.
 
+## [2.0.2] - 2026-12-06
+
+### Fixed
+- Poll refresh re-evaluates the poll kind (2.0.2). A poll created before 2.0.1 was stored as a button poll even when its options use Discord timestamp markdown, and `/poll-refresh` only re-rendered the stored kind — it never re-checked, so refreshing a pre-2.0.1 timestamp poll left it on buttons. Refresh now re-evaluates the kind from the poll's current stored options with the same detection rule as `/poll` before rendering: a button poll with timestamps switches to a reaction poll (buttons removed, number-emoji setup reactions added, stored flag updated), and a reaction poll with no timestamps switches to a button poll (reactions removed, buttons attached). `/poll-edit` now routes its kind computation through the same shared rule (it already re-evaluated from the final options in 2.0.1 — this just makes it one code path), and `/poll` itself does too. Votes are keyed by option index, so they survive a kind switch untouched. Ended polls never switch kinds — they re-render only, and are never re-armed with reactions.
+
+### Deploy notes
+- Server needs `git pull` + restart BOTH the bot and the dashboard. No `npm run deploy` (no command definitions changed) and no `npm install`.
+
 ## [2.0.1] - 2026-12-06
 
 ### Added

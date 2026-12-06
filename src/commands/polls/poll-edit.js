@@ -4,17 +4,18 @@
 // option can be appended (only at the end, and only while the poll has
 // fewer than 5 options); the option list can never shrink or exceed 5.
 // Votes are keyed by option index, so renaming options keeps existing
-// votes valid — votes are never cleared by an edit. If the edit changes
-// whether any option contains timestamp markdown, the poll kind is
-// re-evaluated with the same rule as /poll: a button poll that gains a
-// timestamp becomes a reaction poll (buttons removed, number reactions
-// added), and a reaction poll that loses all timestamps becomes a button
-// poll (reactions removed, buttons attached). Only the poll creator or a
-// member with Manage Messages may use it.
+// votes valid — votes are never cleared by an edit. The poll kind is
+// always re-evaluated from the final options (2.0.2, via the shared
+// desiredPollButtons rule): a button poll that gains a timestamp becomes a
+// reaction poll (buttons removed, number reactions added), and a reaction
+// poll that loses all timestamps becomes a button poll (reactions removed,
+// buttons attached) — including a pre-2.0.1 button poll with timestamps,
+// which switches on any edit. Only the poll creator or a member with
+// Manage Messages may use it.
 const { SlashCommandBuilder, MessageFlags } = require('discord.js');
 const db = require('../../utils/database');
 const { errorEmbed, successEmbed } = require('../../utils/embeds');
-const { hasTimestampOption, renderPollMessage } = require('../../utils/polls');
+const { desiredPollButtons, renderPollMessage } = require('../../utils/polls');
 const { resolveManagedPoll } = require('../../utils/pollManage');
 
 module.exports = {
@@ -59,7 +60,9 @@ module.exports = {
 
     // Votes are keyed by option index, so they stay valid through a rename
     // — the UPDATE touches only question, options, and the buttons flag.
-    const newButtons = !hasTimestampOption(newOptions);
+    // The kind is always re-evaluated from the final options (2.0.2),
+    // not only when the edit itself adds or removes a timestamp.
+    const newButtons = desiredPollButtons(newOptions);
     const kindChanged = newButtons !== !!poll.buttons;
     const updated = { ...poll, question: newQuestion || poll.question, options: newOptions, buttons: newButtons };
     await db.query(

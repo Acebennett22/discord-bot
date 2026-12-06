@@ -6,6 +6,9 @@
 // from tools like sesh.fyi/timestamp) vote by reactions instead of
 // buttons — button labels are plain text and can't render the markdown,
 // but the embed renders timestamps natively.
+// 2.0.2: /poll-refresh and /poll-edit re-evaluate the kind from the
+// poll's current options before rendering, so a pre-2.0.1 button poll
+// with timestamps switches to reactions instead of staying buttons.
 // Poll results chart (1.8.1): when a poll ends, a canvas bar chart is
 // drawn (node-canvas is installed — same dependency as the welcome cards)
 // and attached to the results message; final tallies are stored in
@@ -30,6 +33,14 @@ const NUMBER_EMOJIS = ['1️⃣', '2️⃣', '3️⃣', '4️⃣', '5️⃣'];
 const TIMESTAMP_MARKDOWN = /<t:\d+(?::[tTdDfFR])?>/;
 function hasTimestampOption(options) {
   return (options || []).some((opt) => TIMESTAMP_MARKDOWN.test(String(opt)));
+}
+
+// The kind a poll should be from its options (2.0.2): timestamp options
+// vote by reactions, everything else by buttons. Shared by /poll,
+// /poll-edit and syncPollKind below, so the rule lives in exactly one
+// place instead of being re-derived in three spots.
+function desiredPollButtons(options) {
+  return !hasTimestampOption(options);
 }
 
 // 1.17.0: mysql2 already parses JSON columns into arrays/objects, so a
@@ -146,6 +157,24 @@ async function refreshPollMessage(client, poll) {
   } catch {}
 }
 
+// Kind re-evaluation (2.0.2): a poll created before 2.0.1 was stored as
+// a button poll even when its options use timestamp markdown, and
+// /poll-refresh only re-rendered the stored kind — it never re-checked,
+// so Ace's pre-2.0.1 timestamp poll stayed on buttons after a refresh.
+// Refresh (and edit) now always re-evaluate the kind from the poll's
+// current stored options with the same rule as /poll, and switch the
+// stored flag when it mismatches. Votes are keyed by option index, so
+// they survive a switch untouched. Ended polls never switch — they
+// re-render only. Returns true when the kind actually switched.
+async function syncPollKind(poll) {
+  if (poll.ended) return false;
+  const newButtons = desiredPollButtons(poll.options);
+  if (newButtons === !!poll.buttons) return false;
+  await db.query('UPDATE polls SET buttons = ? WHERE id = ?', [newButtons ? 1 : 0, poll.id]);
+  poll.buttons = newButtons;
+  return true;
+}
+
 // Full re-render of a poll message from the stored row (2.0.1) — the embed
 // with the current tally, plus the current buttons (fresh counts) for
 // button polls. Used by /poll-refresh and /poll-edit, where the display may
@@ -252,4 +281,4 @@ function generatePollChart(poll, counts) {
   return canvas.toBuffer('image/png');
 }
 
-module.exports = { NUMBER_EMOJIS, TIMESTAMP_MARKDOWN, hasTimestampOption, tallyVotes, pollEmbed, pollVoteRow, getPollByMessage, saveVotes, setVote, removeVote, refreshPollMessage, renderPollMessage, endPoll, generatePollChart, canvasAvailable, parseJsonArray, parseJsonObject };
+module.exports = { NUMBER_EMOJIS, TIMESTAMP_MARKDOWN, hasTimestampOption, desiredPollButtons, syncPollKind, tallyVotes, pollEmbed, pollVoteRow, getPollByMessage, saveVotes, setVote, removeVote, refreshPollMessage, renderPollMessage, endPoll, generatePollChart, canvasAvailable, parseJsonArray, parseJsonObject };
