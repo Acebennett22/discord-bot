@@ -228,6 +228,8 @@ async function runMigrations(dbName) {
   }
   await ensureHeistsRefundedStatus(dbName);
   await ensureReactionRolesEmojiCollation(dbName);
+  await ensureMessageLogsBulkAction(dbName);
+  await ensureTempBansActiveKey(dbName);
 }
 
 // 1.15.39: reaction_roles.emoji is compared by the UNIQUE KEY
@@ -276,6 +278,60 @@ async function ensureHeistsRefundedStatus(dbName) {
     console.log('[db] Migration: heists.status gained the refunded value.');
   } catch (err) {
     console.warn('[db] Migration: could not add heists.status refunded value:', err.message);
+  }
+}
+
+// 2.0.0 (M-21): message_logs.action gains 'bulk_deleted' for the
+// MessageBulkDelete summary row (sql/premium.sql has it for fresh
+// installs). Existing installs get the ALTER here on startup; a failure
+// only warns — the bulk handler's INSERT then fails silently, exactly as
+// an unlogged bulk delete did before, and the modlog embed still posts.
+async function ensureMessageLogsBulkAction(dbName) {
+  try {
+    const [rows] = await pool.execute(
+      'SELECT COLUMN_TYPE FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ? AND COLUMN_NAME = ?',
+      [dbName, 'message_logs', 'action'],
+    );
+    const columnType = rows?.[0]?.COLUMN_TYPE;
+    if (!columnType) return; // Table/column absent — nothing to fix.
+    if (columnType.includes('bulk_deleted')) return;
+    await pool.execute("ALTER TABLE `message_logs` MODIFY `action` ENUM('deleted','edited','bulk_deleted') NOT NULL");
+    console.log('[db] Migration: message_logs.action gained bulk_deleted (M-21).');
+  } catch (err) {
+    console.warn('[db] Migration: could not add bulk_deleted to message_logs.action:', err.message);
+  }
+}
+
+// 2.0.0 (L-17): temp_bans gains a unique key on active rows so two
+// concurrent /tempban calls cannot insert duplicate active rows for the
+// same user in the same guild. MySQL has no partial unique index, so the
+// key is on a generated column that holds 'guild_id:user_id' while the
+// row is active (unbanned = 0 AND cancelled = 0) and NULL otherwise —
+// NULLs never collide in a unique index, so expired/cancelled rows (and
+// a later tempban for the same user) are unaffected. Fresh installs get
+// both from sql/schema.sql. A failure only warns; recordTempban's
+// duplicate-key handling covers the race meanwhile.
+async function ensureTempBansActiveKey(dbName) {
+  try {
+    const [indexRows] = await pool.execute(
+      'SELECT COUNT(*) AS n FROM INFORMATION_SCHEMA.STATISTICS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ? AND INDEX_NAME = ?',
+      [dbName, 'temp_bans', 'uq_temp_bans_active'],
+    );
+    if (indexRows?.[0]?.n) return; // Already there.
+    const [colRows] = await pool.execute(
+      'SELECT COUNT(*) AS n FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ? AND COLUMN_NAME = ?',
+      [dbName, 'temp_bans', 'active_key'],
+    );
+    if (!colRows?.[0]?.n) {
+      await pool.execute(
+        'ALTER TABLE `temp_bans` ADD COLUMN `active_key` VARCHAR(70) GENERATED ALWAYS AS '
+        + "(CASE WHEN unbanned = 0 AND cancelled = 0 THEN CONCAT(guild_id, ':', user_id) ELSE NULL END) STORED",
+      );
+    }
+    await pool.execute('ALTER TABLE `temp_bans` ADD UNIQUE KEY `uq_temp_bans_active` (`active_key`)');
+    console.log('[db] Migration: temp_bans gained unique key uq_temp_bans_active (L-17).');
+  } catch (err) {
+    console.warn('[db] Migration: could not add temp_bans active unique key:', err.message);
   }
 }
 

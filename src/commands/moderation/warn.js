@@ -18,14 +18,45 @@ module.exports = {
     const user = interaction.options.getUser('user');
     if (sub === 'add') {
       const reason = interaction.options.getString('reason');
+      // Self / bot / owner / hierarchy checks (M-26, H-11): /warn add had
+      // none, so a mod could warn the server owner or themselves and
+      // inflate counts toward the threshold. Same checks as /tempban.
+      if (user.id === interaction.user.id) {
+        return interaction.reply({ embeds: [errorEmbed('Warn failed', 'You cannot warn yourself.')] });
+      }
+      if (interaction.client?.user && user.id === interaction.client.user.id) {
+        return interaction.reply({ embeds: [errorEmbed('Warn failed', 'You cannot warn me.')] });
+      }
+      if (user.id === interaction.guild.ownerId) {
+        return interaction.reply({ embeds: [errorEmbed('Warn failed', 'You cannot warn the server owner.')] });
+      }
+      const target = interaction.guild.members.cache.get(user.id)
+        || await interaction.guild.members.fetch(user.id).catch(() => null);
+      if (target && interaction.user.id !== interaction.guild.ownerId
+        && target.roles.highest.position >= interaction.member.roles.highest.position) {
+        return interaction.reply({ embeds: [errorEmbed('Warn failed', 'That member has a higher or equal top role than you.')] });
+      }
       const warns = addWarn(interaction.guildId, user.id, { reason, moderator: interaction.user.tag });
       // Auto-action: if the guild set a warn threshold (dashboard / /setup),
       // apply it once the count is reached.
       let actionNote = '';
       const settings = await getGuildSettings(interaction.guildId);
-      if (settings.warnThreshold && warns.length >= settings.warnThreshold && settings.warnAction) {
-        const member = interaction.guild.members.cache.get(user.id)
+      // M-26: fire exactly when the threshold is reached, not on every
+      // warn past it — `>=` re-applied the timeout/kick/ban on the 4th,
+      // 5th, ... warn.
+      if (settings.warnThreshold && warns.length === settings.warnThreshold && settings.warnAction) {
+        const member = target
+          || interaction.guild.members.cache.get(user.id)
           || await interaction.guild.members.fetch(user.id).catch(() => null);
+        // H-11: the auto-action is the invoker's action too — never apply
+        // it to someone above the invoker (the checks above already refuse
+        // the warn itself in that case, so this is a belt-and-braces guard
+        // for a threshold lowered after the warn was added).
+        const hierarchyOk = !member || interaction.user.id === interaction.guild.ownerId
+          || member.roles.highest.position < interaction.member.roles.highest.position;
+        if (!hierarchyOk) {
+          actionNote = `\n⚠️ Warn threshold reached (${warns.length}/${settings.warnThreshold}), but the auto-action was skipped — that member has a higher or equal top role than you.`;
+        } else {
         try {
           if (settings.warnAction === 'timeout' && member?.moderatable) {
             await member.timeout(10 * 60_000, `Reached ${warns.length} warnings`);
@@ -38,6 +69,7 @@ module.exports = {
             actionNote = `\n⚠️ Warn threshold reached (${warns.length}/${settings.warnThreshold}) — member banned.`;
           }
         } catch (err) { actionNote = `\n⚠️ Warn threshold reached, but the auto-action failed: ${err.message}`; }
+        }
       }
       return interaction.reply({  embeds: [successEmbed('Member warned', `**${user.tag}** was warned.\nReason: ${reason}\nThey now have **${warns.length}** warning(s).${actionNote}`)] });
     }

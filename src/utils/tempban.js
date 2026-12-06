@@ -27,12 +27,29 @@ function getExpiry(durationStr, from = Date.now()) {
 }
 
 async function recordTempban(guildId, userId, bannedBy, reason, expiresAt) {
-  const rows = await db.query(
+  // Insert via queryDetailed: two concurrent /tempban calls for the same
+  // user can both pass the command's getActiveTempban check, so the
+  // uq_temp_bans_active unique key (L-17) is the real guard. On a
+  // duplicate-key error the other call's row is the live one — extend its
+  // expiry to the later of the two and return its id, so the caller still
+  // reports a recorded expiry instead of wrongly warning that the user
+  // will never be auto-unbanned.
+  const { rows, error } = await db.queryDetailed(
     'INSERT INTO temp_bans (guild_id, user_id, banned_by, reason, banned_at, expires_at, unbanned, cancelled) VALUES (?, ?, ?, ?, NOW(), ?, 0, 0)',
     [guildId, userId, bannedBy, reason || 'No reason given', expiresAt],
   );
-  if (!rows) return null; // DB down/unconfigured — caller must say so in its reply.
-  return rows.insertId ?? null;
+  if (rows) return rows.insertId ?? null;
+  if (error && (error.errno === 1062 || error.code === 'ER_DUP_ENTRY')) {
+    const existing = await getActiveTempban(guildId, userId).catch(() => null);
+    if (existing) {
+      await db.query(
+        'UPDATE temp_bans SET expires_at = GREATEST(expires_at, ?) WHERE id = ?',
+        [expiresAt, existing.id],
+      ).catch(() => {});
+      return existing.id;
+    }
+  }
+  return null; // DB down/unconfigured — caller must say so in its reply.
 }
 
 async function getActiveTempbans(guildId) {
@@ -77,9 +94,26 @@ async function processExpiredTempbans(client) {
   let unbanned = 0;
   for (const row of rows) {
     try {
-      const guild = await client.guilds.fetch(row.guild_id).catch(() => null);
+      // L-17: distinguish "the bot is no longer in this guild" from a
+      // transient fetch failure. A guild fetch for a guild the bot was
+      // kicked from fails with Unknown Guild (10004) / 404 / 403 — that
+      // row can never be actioned, so mark it done instead of logging
+      // "skipped" on every 5-minute tick forever. Anything else (network,
+      // 5xx) is transient: warn and retry next tick.
+      let guild = null;
+      let guildGone = false;
+      try {
+        guild = await client.guilds.fetch(row.guild_id);
+      } catch (err) {
+        guildGone = err?.code === 10004 || err?.status === 404 || err?.status === 403;
+      }
       if (!guild) {
-        await logWarn('Tempban expiry skipped: guild not found', { guildId: row.guild_id, userId: row.user_id, tempbanId: row.id });
+        if (guildGone) {
+          await markUnbanned(row.id);
+          await logWarn('Tempban expiry: guild gone, row closed', { guildId: row.guild_id, userId: row.user_id, tempbanId: row.id });
+        } else {
+          await logWarn('Tempban expiry skipped: guild not found', { guildId: row.guild_id, userId: row.user_id, tempbanId: row.id });
+        }
         continue;
       }
       // Guard: only unban if still banned.

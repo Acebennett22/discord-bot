@@ -115,17 +115,38 @@ function countLinks(content) {
 
 // --- Settings -----------------------------------------------------------------
 
+// L-21: 60 s cache for automod settings, same TTL/invalidation pattern as
+// guildSettings.js (src/utils/guildSettings.js:138-141). handleMessage
+// used to cost an uncached automod_settings query per message — plus a
+// second getSettings call in the new-member link path — against a
+// 10-connection pool.
+const settingsCache = new Map(); // guildId -> { settings, at }
+const SETTINGS_CACHE_TTL_MS = 60_000;
+
+function invalidateSettings(guildId) { settingsCache.delete(guildId); }
+function resetSettingsCache() { settingsCache.clear(); }
+
 async function getSettings(guildId) {
-  if (!db.isEnabled()) return { ...DEFAULTS };
+  const hit = settingsCache.get(guildId);
+  if (hit && Date.now() - hit.at < SETTINGS_CACHE_TTL_MS) return hit.settings;
+  if (!db.isEnabled()) {
+    const settings = { ...DEFAULTS };
+    settingsCache.set(guildId, { settings, at: Date.now() });
+    return settings;
+  }
   const rows = await db.query('SELECT * FROM automod_settings WHERE guild_id = ?', [guildId]);
   const r = rows?.[0];
-  if (!r) return { ...DEFAULTS };
+  if (!r) {
+    const settings = { ...DEFAULTS };
+    settingsCache.set(guildId, { settings, at: Date.now() });
+    return settings;
+  }
   // 2.0.0 (H-01): mysql2 returns JSON columns already parsed — a bare
   // JSON.parse() on the array throws and the catch wiped the lists, so
   // exempt roles/channels never exempted anyone. parseJsonArray accepts
   // both the parsed array and a JSON string.
   const parseList = (v) => parseJsonArray(v, []);
-  return {
+  const settings = {
     enabled: Boolean(r.enabled),
     spamMaxMessages: r.spam_max_messages,
     spamWindowSeconds: r.spam_window_seconds,
@@ -147,6 +168,8 @@ async function getSettings(guildId) {
     linkMax: r.link_max ?? DEFAULTS.linkMax,
     antispamAction: r.antispam_action || DEFAULTS.antispamAction,
   };
+  settingsCache.set(guildId, { settings, at: Date.now() });
+  return settings;
 }
 
 async function setSettings(guildId, patch) {
@@ -182,6 +205,9 @@ async function setSettings(guildId, patch) {
   // channel actually changed, so a save that only flips filters never
   // touches it.
   await mirrorLogChannel(guildId, 'automod', current.logChannelId, next.logChannelId);
+  // L-21: keep the cache in sync with the save (same as guildSettings —
+  // the next handleMessage sees the new settings immediately).
+  settingsCache.set(guildId, { settings: next, at: Date.now() });
   return { saved: true, settings: next };
 }
 
@@ -236,6 +262,43 @@ async function applyAction(message, settings, reason, actionOverride) {
   return { deleted, action };
 }
 
+// M-22: per-user action cooldown for the content rules (caps, mentions,
+// link-count, content filter, banned words, invites, links). Spam and
+// duplicates already action once per burst by resetting their windows,
+// but a content rule actioned on EVERY message — 20 warns for 20 messages
+// with a banned word, and a delete_timeout re-extended on each one. One
+// action per user per 60 s per rule: while cooling down, the offending
+// message is still deleted when the rule's action includes deletion, but
+// no warn, timeout, or automod_actions row is repeated.
+const CONTENT_ACTION_COOLDOWN_MS = 60_000;
+const contentActionCooldowns = new Map(); // `${guildId}:${userId}:${rule}` -> epoch ms
+
+function contentActionOnCooldown(guildId, userId, rule, now = Date.now()) {
+  const key = `${guildId}:${userId}:${rule}`;
+  // Prune stale entries so the map stays bounded.
+  for (const [k, at] of contentActionCooldowns) {
+    if (now - at >= CONTENT_ACTION_COOLDOWN_MS) contentActionCooldowns.delete(k);
+  }
+  const last = contentActionCooldowns.get(key);
+  if (last && now - last < CONTENT_ACTION_COOLDOWN_MS) return true;
+  contentActionCooldowns.set(key, now);
+  return false;
+}
+
+function resetContentActionCooldowns() { contentActionCooldowns.clear(); }
+
+// Same as applyAction, but gated on the per-user per-rule cooldown above.
+async function applyContentAction(message, settings, reason, action, rule) {
+  if (contentActionOnCooldown(message.guild.id, message.author.id, rule)) {
+    let deleted = false;
+    if (String(action).startsWith('delete')) {
+      try { markBotDeleted(message.id); await message.delete(); deleted = true; } catch {}
+    }
+    return { deleted, action, cooledDown: true };
+  }
+  return applyAction(message, settings, reason, action);
+}
+
 // --- Message handler (called from messageCreate) ------------------------------
 // Returns { deleted: true, reason } when a message was actioned, else null.
 // A message that trips several rules is only actioned once (first match wins:
@@ -254,7 +317,12 @@ async function handleMessage(message) {
     const days = joinedAt ? Math.floor((Date.now() - joinedAt) / 86_400_000) : 0;
     const isExemptHere = await getSettings(message.guild.id).then((s) => isExempt(message, s)).catch(() => false);
     if (days < (guildSettings.newMemberLinkDays ?? 7) && !isExemptHere && (containsLink(message.content) || containsInvite(message.content))) {
+      // M-22: same per-user cooldown as the content rules — a new member
+      // pasting links gets one warning/log per 60 s, not one per message.
+      // The message itself is still deleted every time.
+      const onCooldown = contentActionOnCooldown(message.guild.id, message.author.id, 'newmember_link');
       try { await message.delete(); } catch {}
+      if (onCooldown) return { deleted: true, reason: 'new-member link block', cooledDown: true };
       const warn = await message.channel.send(`⚠️ <@${message.author.id}>, new members can't post links until they've been here ${guildSettings.newMemberLinkDays ?? 7} days.`).catch(() => null);
       if (warn) setTimeout(() => warn.delete().catch(() => {}), 10_000);
       await logAction(message.guild, message.author.id, 'delete', `new-member link block (${days}d in server)`, message, message.channelId).catch(() => {});
@@ -291,13 +359,13 @@ async function handleMessage(message) {
   }
   if (settings.capsEnabled && detectCaps(message.content, settings.capsMinLength, settings.capsPercent)) {
     const { letters, ratio } = capsRatio(message.content);
-    return applyAction(message, settings, `caps spam: ${Math.round(ratio * 100)}% uppercase across ${letters} letters`, settings.antispamAction);
+    return applyContentAction(message, settings, `caps spam: ${Math.round(ratio * 100)}% uppercase across ${letters} letters`, settings.antispamAction, 'caps');
   }
   if (settings.mentionEnabled && countMentions(message) > settings.mentionMax) {
-    return applyAction(message, settings, `mention spam: ${countMentions(message)} mentions (max ${settings.mentionMax})`, settings.antispamAction);
+    return applyContentAction(message, settings, `mention spam: ${countMentions(message)} mentions (max ${settings.mentionMax})`, settings.antispamAction, 'mention');
   }
   if (settings.linkMax > 0 && countLinks(message.content) > settings.linkMax) {
-    return applyAction(message, settings, `link spam: ${countLinks(message.content)} links (max ${settings.linkMax})`, settings.antispamAction);
+    return applyContentAction(message, settings, `link spam: ${countLinks(message.content)} links (max ${settings.linkMax})`, settings.antispamAction, 'link_count');
   }
 
   // 1c. Content filter (1.14.5): per-entry blocked words and harmful-link
@@ -307,24 +375,25 @@ async function handleMessage(message) {
   const filterHit = filterRules.length ? contentFilter.findHit(message.content, filterRules) : null;
   if (filterHit) {
     const { rule, matched } = filterHit;
-    return applyAction(message, settings,
-      `content filter (${rule.severity}): ${rule.type} "${matched}"`, rule.action);
+    return applyContentAction(message, settings,
+      `content filter (${rule.severity}): ${rule.type} "${matched}"`, rule.action,
+      `content_filter:${rule.id ?? `${rule.type}:${rule.value}`}`);
   }
 
   // 2. Banned words.
   const badWord = containsBannedWord(message.content, settings.bannedWords);
   if (badWord) {
-    return applyAction(message, settings, `banned word: "${badWord}"`);
+    return applyContentAction(message, settings, `banned word: "${badWord}"`, settings.spamAction, `banned_word:${badWord}`);
   }
 
   // 3. Discord invites (checked before generic links so the reason is exact).
   if (settings.blockInvites && containsInvite(message.content)) {
-    return applyAction(message, settings, 'Discord invite link');
+    return applyContentAction(message, settings, 'Discord invite link', settings.spamAction, 'invite');
   }
 
   // 4. Links.
   if (settings.blockLinks && containsLink(message.content)) {
-    return applyAction(message, settings, 'link');
+    return applyContentAction(message, settings, 'link', settings.spamAction, 'link');
   }
 
   return null;
@@ -335,4 +404,7 @@ module.exports = {
   detectSpam, containsBannedWord, containsLink, containsInvite,
   detectDuplicate, normalizeForDup, capsRatio, detectCaps, countMentions, countLinks,
   handleMessage, logAction,
+  invalidateSettings, resetSettingsCache,
+  contentActionOnCooldown, resetContentActionCooldowns, CONTENT_ACTION_COOLDOWN_MS,
+  applyContentAction,
 };

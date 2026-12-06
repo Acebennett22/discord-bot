@@ -32,6 +32,6 @@ module.exports = {
       channel_id: channel.id, day_seconds: preset.daySeconds, night_seconds: preset.nightSeconds,
       night_start_hour: preset.nightStart, night_end_hour: preset.nightEnd,
     }).catch(() => {});
-    return interaction.reply({ embeds: [successEmbed('Slowmode schedule set', `<#${channel.id}> — day **${preset.daySeconds}s**, night **${preset.nightSeconds}s** (${preset.nightStart}:00–${preset.nightEnd}:00). The timer re-applies it every 15 minutes.`)] });
+    return interaction.reply({ embeds: [successEmbed('Slowmode schedule set', `<#${channel.id}> — day **${preset.daySeconds}s**, night **${preset.nightSeconds}s** (${preset.nightStart}:00–${preset.nightEnd}:00). The timer re-applies it every 15 minutes.\n\n⏰ Night hours follow the bot host's local time — there is no per-server timezone setting.`)] });
   },
 };

@@ -1118,7 +1118,13 @@ CREATE TABLE IF NOT EXISTS temp_bans (
   unbanned TINYINT(1) NOT NULL DEFAULT 0,
   unbanned_at TIMESTAMP NULL,
   cancelled TINYINT(1) NOT NULL DEFAULT 0,
+  -- 2.0.0 (L-17): 'guild_id:user_id' while the row is active, else NULL —
+  -- the unique key below then allows only one active tempban per user per
+  -- guild (MySQL has no partial unique index; NULLs never collide).
+  -- Existing installs get this from the startup migration in database.js.
+  active_key VARCHAR(70) GENERATED ALWAYS AS (CASE WHEN unbanned = 0 AND cancelled = 0 THEN CONCAT(guild_id, ':', user_id) ELSE NULL END) STORED,
   PRIMARY KEY (id),
+  UNIQUE KEY uq_temp_bans_active (active_key),
   INDEX idx_temp_bans_guild (guild_id),
   INDEX idx_temp_bans_expiry (unbanned, cancelled, expires_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

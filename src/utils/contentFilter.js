@@ -12,9 +12,22 @@ const db = require('./database');
 const ACTIONS = ['delete', 'warn', 'timeout', 'delete_warn', 'delete_timeout'];
 const SEVERITIES = ['low', 'medium', 'high'];
 
+// L-21: 60 s cache for the per-guild rules, same TTL/invalidation pattern
+// as guildSettings.js — automod.handleMessage used to query
+// content_filter_rules on every message.
+const rulesCache = new Map(); // guildId -> { rules, at }
+const RULES_CACHE_TTL_MS = 60_000;
+
+function invalidateRules(guildId) { rulesCache.delete(guildId); }
+function resetRulesCache() { rulesCache.clear(); }
+
 async function getRules(guildId) {
+  const hit = rulesCache.get(guildId);
+  if (hit && Date.now() - hit.at < RULES_CACHE_TTL_MS) return hit.rules;
   if (!db.isEnabled()) return [];
-  return (await db.query('SELECT * FROM content_filter_rules WHERE guild_id = ? ORDER BY type, severity, value', [guildId])) || [];
+  const rules = (await db.query('SELECT * FROM content_filter_rules WHERE guild_id = ? ORDER BY type, severity, value', [guildId])) || [];
+  rulesCache.set(guildId, { rules, at: Date.now() });
+  return rules;
 }
 
 // Word-boundary match, same as the legacy banned-words check, so "class"
@@ -53,4 +66,4 @@ function findHit(content, rules) {
   return null;
 }
 
-module.exports = { ACTIONS, SEVERITIES, getRules, wordHit, domainHit, findHit };
+module.exports = { ACTIONS, SEVERITIES, getRules, wordHit, domainHit, findHit, invalidateRules, resetRulesCache };

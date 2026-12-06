@@ -15,6 +15,13 @@ module.exports = {
     if (!member) return interaction.reply({ embeds: [errorEmbed('Kick failed', 'That user is not in this server.')] });
     if (!member.kickable) return interaction.reply({ embeds: [errorEmbed('Kick failed', 'I cannot kick that member — check my role position and permissions.')] });
     if (member.id === interaction.user.id) return interaction.reply({ embeds: [errorEmbed('Kick failed', 'You cannot kick yourself.')] });
+    // Role hierarchy (H-11): kickable only tests the bot's own position —
+    // a lower mod must not be able to kick someone above them. Same check
+    // as /tempban; the guild owner is exempt.
+    if (interaction.user.id !== interaction.guild.ownerId
+      && member.roles.highest.position >= interaction.member.roles.highest.position) {
+      return interaction.reply({ embeds: [errorEmbed('Kick failed', 'That member has a higher or equal top role than you.')] });
+    }
     await member.kick(reason);
     return interaction.reply({  embeds: [successEmbed('Member kicked', `**${user.tag}** was kicked.\nReason: ${reason}`)] });
   },
