@@ -61,9 +61,9 @@ for (const { file, json: j } of all) {
   checkOpts(j.options, '');
 }
 
-if (leafCount !== 268) problems.push(`LEAF COUNT ${leafCount} != 268 chat-input children (some flat commands unreachable or duplicated)`);
+if (leafCount !== 270) problems.push(`LEAF COUNT ${leafCount} != 270 chat-input children (some flat commands unreachable or duplicated)`);
 if (contextCount !== 2) problems.push(`CONTEXT MENU COUNT ${contextCount} != 2`);
-if (flatCount !== 270) problems.push(`FLAT COUNT ${flatCount} != 270`);
+if (flatCount !== 272) problems.push(`FLAT COUNT ${flatCount} != 272`);
 
 console.log(`top-level commands: ${all.length} (${parentCount} parents, ${all.length - parentCount} standalone/context)`);
 console.log(`grouped subcommands: ${childCount} (flat chat children reachable: ${leafCount})`);

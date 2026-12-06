@@ -46,6 +46,7 @@ const PARENT_MAP = {
   modmail: 'modmail',
   music: 'music',
   owner: 'owner',
+  polls: null, // poll-refresh, poll-edit (standalone top-level — /tools is at Discord's 25-subcommand cap)
   reactionroles: 'reactionroles',
   roles: 'role',
   staff: 'staff',

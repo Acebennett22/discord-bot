@@ -1,7 +1,7 @@
 const { SlashCommandBuilder } = require('discord.js');
 const { errorEmbed, successEmbed } = require('../../utils/embeds');
 const db = require('../../utils/database');
-const { pollEmbed, pollVoteRow, tallyVotes } = require('../../utils/polls');
+const { NUMBER_EMOJIS, pollEmbed, pollVoteRow, tallyVotes, hasTimestampOption } = require('../../utils/polls');
 const { parseTime } = require('../../utils/timeParse');
 
 module.exports = {
@@ -30,16 +30,26 @@ module.exports = {
       endsAt = parseTime(durationRaw);
       if (!endsAt) return interaction.reply({ embeds: [errorEmbed('Bad duration', 'I couldn\'t understand that time. Try "in 2h", "tomorrow 9am", or "2026-12-25 15:00".')] });
     }
-    const poll = { question, options, votes: {}, ends_at: endsAt, ended: false, buttons: true };
-    // Post the poll embed, then attach the vote buttons. The buttons need
-    // the message id in their customId, so they can only go on with an
-    // edit after the message exists. No setup reactions anymore (1.17.1).
-    const sent = await interaction.channel.send({ embeds: [pollEmbed(poll, tallyVotes({}, options.length), true)] });
+    const useButtons = !hasTimestampOption(options);
+    const poll = { question, options, votes: {}, ends_at: endsAt, ended: false, buttons: useButtons };
+    // Post the poll embed, then attach the voting UI. Button polls get
+    // their buttons with an edit (the buttons need the message id in their
+    // customId, so they can only go on after the message exists).
+    // Timestamp polls (2.0.1) vote by emoji reactions instead: button
+    // labels are plain text and can't render `<t:...>` markdown, but the
+    // embed renders timestamps natively.
+    const sent = await interaction.channel.send({ embeds: [pollEmbed(poll, tallyVotes({}, options.length), useButtons)] });
     poll.message_id = sent.id;
-    await sent.edit({ components: [pollVoteRow(poll, tallyVotes({}, options.length))] }).catch(() => {});
+    if (useButtons) {
+      await sent.edit({ components: [pollVoteRow(poll, tallyVotes({}, options.length))] }).catch(() => {});
+    } else {
+      for (let i = 0; i < options.length; i++) {
+        await sent.react(NUMBER_EMOJIS[i]).catch(() => {});
+      }
+    }
     const result = await db.query(
       'INSERT INTO polls (guild_id, message_id, channel_id, question, options, votes, ends_at, created_by, buttons) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-      [interaction.guildId, sent.id, interaction.channelId, question, JSON.stringify(options), '{}', endsAt, interaction.user.id, 1],
+      [interaction.guildId, sent.id, interaction.channelId, question, JSON.stringify(options), '{}', endsAt, interaction.user.id, useButtons ? 1 : 0],
     );
     // Auto-end timer for polls with a duration.
     if (endsAt) {

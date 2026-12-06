@@ -6,6 +6,19 @@ in `package.json` is the source of truth for the current release — every
 version below must match a `package.json` version, and the dashboard
 `/version` page renders from this file.
 
+## [2.0.1] - 2026-12-06
+
+### Added
+- Timestamp polls vote by reactions (2.0.1). Button labels are plain text and can't render Discord timestamp markdown (`<t:UNIX>` / `<t:UNIX:STYLE>`, from tools like sesh.fyi/timestamp), so a poll whose options use timestamps would have shown the raw `<t:...>` code on its buttons. `/poll` now detects timestamp markdown in the options before posting: if any option contains one, the poll is created as a reaction poll (setup number-emoji reactions, `buttons=0`, the embed footer reads "React to vote"); all other polls keep buttons (`buttons=1`) exactly as in 1.17.1. The embed renders timestamps natively either way, and `/poll-end` and `/poll-results` work unchanged for both kinds. No database change — the `polls.buttons` flag from 1.17.1 is reused.
+- `/poll-refresh` and `/poll-edit` (2.0.1, standalone top-level commands). `/poll-refresh` re-renders a poll message from the stored database row — the embed with the current tally, plus the current buttons (fresh counts) for button polls, or the reactions for reaction polls — fixing a stale or out-of-sync display. `/poll-edit` changes a poll's question and/or option texts (matched by position — option 1 replaces option 1; a brand-new option can be appended at the end while the poll has fewer than 5, and the list can never shrink or exceed 5). Only the fields provided change; votes are keyed by option index, so renaming options keeps existing votes valid and votes are never cleared by an edit. If the edit changes whether any option contains timestamp markdown, the poll kind is re-evaluated with the same detection rule as `/poll`: a button poll that gains a timestamp becomes a reaction poll (buttons removed, number reactions added), and a reaction poll that loses all timestamps becomes a button poll (reactions removed, buttons attached). Both commands are usable only by the poll creator or a member with Manage Messages (anyone else gets an ephemeral denial), reply ephemerally, and refuse to edit an ended poll. They are standalone top-level commands because `/tools` is already at Discord's 25-subcommand cap (see Changed).
+- Shared poll re-render (2.0.1). `renderPollMessage` in `src/utils/polls.js` re-renders a poll message from the stored row (embed + buttons, or embed + reactions for live reaction polls, re-adding any missing setup reactions and removing the bot's own leftover number reactions after a button-poll switch); `/poll-refresh` and `/poll-edit` use it, while the vote path keeps using `refreshPollMessage`, which never touches reactions.
+
+### Changed
+- The `/tools` parent is at Discord's 25-subcommand cap, so the two new poll commands are standalone top-level commands (`/poll-refresh`, `/poll-edit`) from a new `src/commands/polls/` folder (`polls: null` in the consolidation map) instead of subcommands under `/tools`. Top-level commands go 39 → 41; the deploy-count guard in `check-deploy.js` goes flat 270 → 272, leaf 268 → 270.
+
+### Deploy notes
+- Server needs `git pull` + restart BOTH the bot and the dashboard, **plus `npm run deploy`** (two new commands: `/poll-refresh`, `/poll-edit`). No `npm install` (no dependency changed). After the restarts, start a test poll with a `<t:...>` option and confirm it reacts instead of showing buttons and that voting by reaction counts; then run `/poll-refresh` on it and edit an option with `/poll-edit` to confirm the re-render and the kind switch.
+
 ## [2.0.0] - 2026-12-06
 
 ### Added
