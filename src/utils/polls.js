@@ -1,10 +1,12 @@
-// Polls: reaction-based voting (1️⃣–5️⃣), one vote per user, live tally
-// stored in MySQL. The embed is re-rendered on every vote and on end.
+// Polls: button voting for new polls (1.17.1) — one vote per user, live
+// tally stored in MySQL. The embed AND the buttons are re-rendered on
+// every vote. Old reaction polls (1️⃣–5️⃣) still vote by reaction through
+// src/events/pollReactions.js, which is kept as-is.
 // Poll results chart (1.8.1): when a poll ends, a canvas bar chart is
 // drawn (node-canvas is installed — same dependency as the welcome cards)
 // and attached to the results message; final tallies are stored in
 // polls.final_counts so results survive restarts.
-const { EmbedBuilder, AttachmentBuilder } = require('discord.js');
+const { EmbedBuilder, AttachmentBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
 const db = require('./database');
 
 let createCanvas = null;
@@ -47,7 +49,7 @@ function tallyVotes(votes, optionCount) {
   return counts;
 }
 
-function pollEmbed(poll, counts) {
+function pollEmbed(poll, counts, useButtons = false) {
   const options = poll.options;
   const total = counts.reduce((a, b) => a + b, 0);
   const lines = options.map((opt, i) => {
@@ -60,9 +62,33 @@ function pollEmbed(poll, counts) {
     .setColor(0x5865f2)
     .setTitle(`📊 ${poll.question}`)
     .setDescription(lines.join('\n\n'))
-    .setFooter({ text: poll.ended ? `Poll ended • ${total} total vote${total === 1 ? '' : 's'}` : `Poll • ${total} total vote${total === 1 ? '' : 's'} • React to vote` })
+    .setFooter({ text: poll.ended ? `Poll ended • ${total} total vote${total === 1 ? '' : 's'}` : `Poll • ${total} total vote${total === 1 ? '' : 's'} • ${useButtons ? 'Click a button below to vote' : 'React to vote'}` })
     .setTimestamp(poll.ends_at ? new Date(poll.ends_at) : new Date());
   return embed;
+}
+
+// Button voting (1.17.1): one ActionRow, one button per option. The label
+// carries the option text AND the live count (e.g. `PC — 7`); Discord caps
+// button labels at 80 characters, so long option text is truncated to fit.
+// All buttons share one style (Secondary) — per-user highlighting isn't
+// possible, components are the same for everyone. Buttons are disabled
+// once the poll ends.
+const MAX_BUTTON_LABEL = 80;
+function pollVoteRow(poll, counts) {
+  const row = new ActionRowBuilder();
+  poll.options.forEach((opt, i) => {
+    const count = counts[i] || 0;
+    const suffix = ` — ${count}`;
+    const label = `${String(opt).slice(0, MAX_BUTTON_LABEL - suffix.length)}${suffix}`;
+    row.addComponents(
+      new ButtonBuilder()
+        .setCustomId(`poll_vote:${poll.message_id}:${i}`)
+        .setLabel(label)
+        .setStyle(ButtonStyle.Secondary)
+        .setDisabled(!!poll.ended),
+    );
+  });
+  return row;
 }
 
 async function getPollByMessage(messageId) {
@@ -72,11 +98,36 @@ async function getPollByMessage(messageId) {
   const poll = rows[0];
   poll.options = parseJsonArray(poll.options);
   poll.votes = parseJsonObject(poll.votes);
+  // Button polls (1.17.1) carry a `buttons` flag; old reaction polls have
+  // 0, and rows from a database not yet migrated have no column at all.
+  poll.buttons = poll.buttons === 1 || poll.buttons === true;
   return poll;
 }
 
 async function saveVotes(poll) {
   await db.query('UPDATE polls SET votes = ? WHERE id = ?', [JSON.stringify(poll.votes), poll.id]);
+}
+
+// Atomic single-vote writes (code-review finding M-11): voting used to be
+// read-modify-write through saveVotes — load the whole votes JSON, change
+// one entry, save it back — so two votes landing at the same instant could
+// lose one. These update just that user's entry in a single statement
+// (JSON_SET adds or replaces the key, JSON_REMOVE drops it), so concurrent
+// votes can't clobber each other. The caller's in-memory poll is stale
+// after this — re-read the poll before rendering a tally. saveVotes stays
+// for the reaction handler, which still does read-modify-write.
+async function setVote(poll, userId, idx) {
+  await db.query(
+    'UPDATE polls SET votes = JSON_SET(COALESCE(votes, ?), ?, ?) WHERE id = ?',
+    ['{}', `$.\"${userId}\"`, idx, poll.id],
+  );
+}
+
+async function removeVote(poll, userId) {
+  await db.query(
+    'UPDATE polls SET votes = JSON_REMOVE(COALESCE(votes, ?), ?) WHERE id = ?',
+    ['{}', `$.\"${userId}\"`, poll.id],
+  );
 }
 
 async function refreshPollMessage(client, poll) {
@@ -86,7 +137,9 @@ async function refreshPollMessage(client, poll) {
     const msg = await channel.messages.fetch(poll.message_id).catch(() => null);
     if (!msg) return;
     const counts = tallyVotes(poll.votes, poll.options.length);
-    await msg.edit({ embeds: [pollEmbed(poll, counts)] }).catch(() => {});
+    const edit = { embeds: [pollEmbed(poll, counts, !!poll.buttons)] };
+    if (poll.buttons) edit.components = [pollVoteRow(poll, counts)];
+    await msg.edit(edit).catch(() => {});
   } catch {}
 }
 
@@ -105,7 +158,11 @@ async function endPoll(client, poll) {
     if (channel?.isTextBased()) {
       const msg = await channel.messages.fetch(poll.message_id).catch(() => null);
       if (msg) {
-        await msg.edit({ embeds: [pollEmbed(poll, counts)] }).catch(() => {});
+        const edit = { embeds: [pollEmbed(poll, counts, !!poll.buttons)] };
+        // Button polls: disable the vote buttons so no more votes can come
+        // in. Reaction polls have no components to disable.
+        if (poll.buttons) edit.components = [pollVoteRow(poll, counts)];
+        await msg.edit(edit).catch(() => {});
         await msg.reactions.removeAll().catch(() => {});
       }
       const chart = generatePollChart(poll, counts);
@@ -155,4 +212,4 @@ function generatePollChart(poll, counts) {
   return canvas.toBuffer('image/png');
 }
 
-module.exports = { NUMBER_EMOJIS, tallyVotes, pollEmbed, getPollByMessage, saveVotes, refreshPollMessage, endPoll, generatePollChart, canvasAvailable, parseJsonArray, parseJsonObject };
+module.exports = { NUMBER_EMOJIS, tallyVotes, pollEmbed, pollVoteRow, getPollByMessage, saveVotes, setVote, removeVote, refreshPollMessage, endPoll, generatePollChart, canvasAvailable, parseJsonArray, parseJsonObject };

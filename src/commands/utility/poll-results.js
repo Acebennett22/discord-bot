@@ -17,7 +17,7 @@ module.exports = {
     const poll = await polls.getPollByMessage(messageId);
     if (!poll || poll.guild_id !== interaction.guildId) return interaction.reply({ embeds: [errorEmbed('Not found', 'No poll with that message ID in this server.')] });
     const counts = polls.tallyVotes(poll.votes, poll.options.length);
-    const embed = polls.pollEmbed(poll, counts);
+    const embed = polls.pollEmbed(poll, counts, !!poll.buttons);
     const chart = polls.generatePollChart(poll, counts);
     const files = chart ? [new AttachmentBuilder(chart, { name: 'poll-results.png' })] : [];
     if (chart) embed.setImage('attachment://poll-results.png');

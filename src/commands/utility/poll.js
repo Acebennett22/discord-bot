@@ -1,13 +1,13 @@
 const { SlashCommandBuilder } = require('discord.js');
 const { errorEmbed, successEmbed } = require('../../utils/embeds');
 const db = require('../../utils/database');
-const { NUMBER_EMOJIS, pollEmbed, tallyVotes } = require('../../utils/polls');
+const { pollEmbed, pollVoteRow, tallyVotes } = require('../../utils/polls');
 const { parseTime } = require('../../utils/timeParse');
 
 module.exports = {
   data: new SlashCommandBuilder()
     .setName('poll')
-    .setDescription('Start a poll with up to 5 options (reactions, one vote each).')
+    .setDescription('Start a poll with up to 5 options (buttons, one vote each).')
     .addStringOption((o) => o.setName('question').setDescription('The poll question').setRequired(true).setMaxLength(256))
     .addStringOption((o) => o.setName('option1').setDescription('First option').setRequired(true).setMaxLength(100))
     .addStringOption((o) => o.setName('option2').setDescription('Second option').setRequired(true).setMaxLength(100))
@@ -30,15 +30,16 @@ module.exports = {
       endsAt = parseTime(durationRaw);
       if (!endsAt) return interaction.reply({ embeds: [errorEmbed('Bad duration', 'I couldn\'t understand that time. Try "in 2h", "tomorrow 9am", or "2026-12-25 15:00".')] });
     }
-    const poll = { question, options, votes: {}, ends_at: endsAt, ended: false };
-    // Post the poll embed in the channel — polls are public so everyone can react.
-    const sent = await interaction.channel.send({ embeds: [pollEmbed(poll, tallyVotes({}, options.length))] });
-    for (let i = 0; i < options.length; i++) {
-      await sent.react(NUMBER_EMOJIS[i]).catch(() => {});
-    }
+    const poll = { question, options, votes: {}, ends_at: endsAt, ended: false, buttons: true };
+    // Post the poll embed, then attach the vote buttons. The buttons need
+    // the message id in their customId, so they can only go on with an
+    // edit after the message exists. No setup reactions anymore (1.17.1).
+    const sent = await interaction.channel.send({ embeds: [pollEmbed(poll, tallyVotes({}, options.length), true)] });
+    poll.message_id = sent.id;
+    await sent.edit({ components: [pollVoteRow(poll, tallyVotes({}, options.length))] }).catch(() => {});
     const result = await db.query(
-      'INSERT INTO polls (guild_id, message_id, channel_id, question, options, votes, ends_at, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-      [interaction.guildId, sent.id, interaction.channelId, question, JSON.stringify(options), '{}', endsAt, interaction.user.id],
+      'INSERT INTO polls (guild_id, message_id, channel_id, question, options, votes, ends_at, created_by, buttons) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [interaction.guildId, sent.id, interaction.channelId, question, JSON.stringify(options), '{}', endsAt, interaction.user.id, 1],
     );
     // Auto-end timer for polls with a duration.
     if (endsAt) {
