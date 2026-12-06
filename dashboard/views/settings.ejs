@@ -268,6 +268,11 @@
         <% channels.filter(c => c.type === 0).forEach(c => { %><option value="<%= c.id %>" <%= logChannels?.master === c.id ? 'selected' : '' %>>#<%= c.name %></option><% }); %>
       </select>
       <% if (!logChannels?.master) { %><p class="muted">No master channel set — types on “Use master” are not logged anywhere.</p><% } %>
+      <label>Changelog channel — where the bot posts a short summary of each new version</label>
+      <select name="changelogChannelId"><option value="">— none —</option>
+        <% channels.filter(c => c.type === 0).forEach(c => { %><option value="<%= c.id %>" <%= settings?.changelogChannelId === c.id ? 'selected' : '' %>>#<%= c.name %></option><% }); %>
+      </select>
+      <p class="muted">On startup, if the bot's version is newer than the last one announced here, it posts a short embed with the key changes — a few lines, not the full changelog — and only once per version. Leave it on “— none —” and nothing is ever posted.</p>
       <% (logChannelTypes || []).forEach(t => { %>
       <label><%= t.label %> — <span class="muted"><%= t.description %></span></label>
       <select name="log_<%= t.key %>">

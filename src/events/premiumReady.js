@@ -22,6 +22,7 @@ const { startStatusRoleSweep } = require('../utils/statusRoles');
 const { startReengageChecker } = require('../utils/reengage');
 const { runStartupSweep } = require('../utils/startupSweep');
 const { startTempVcSweep } = require('../utils/tempvc');
+const { postChangelogsOnStartup } = require('../utils/changelogPoster');
 
 // 2.0.0 (M-05): each starter runs in its own try/catch — one failing
 // subsystem must not skip the remaining starters or reject the whole
@@ -44,6 +45,11 @@ module.exports = {
     // 2.0.0 (L-06): resolve due work the in-memory timers lost on
     // restart (due polls, closed ticket channels, expired trades).
     await runStartupSweep(client).catch(() => {});
+    // Changelog announcements (2.0.0): post a short summary of this
+    // version's changelog entry in each guild's configured channel,
+    // once per version per guild. safeStart: a failure here (or in the
+    // poster itself) must not block the remaining starters.
+    safeStart('changelog announcements', () => postChangelogsOnStartup(client));
     safeStart('scheduler', () => startScheduler(client));
     // Rotating Discord presence (global stats as the bot's status).
     safeStart('presence', () => startPresence(client));

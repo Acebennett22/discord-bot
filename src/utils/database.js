@@ -74,6 +74,10 @@ const MISSING_COLUMNS = [
   ['guild_settings', 'ticket_ping_role_ids', 'JSON NULL'],
   ['ticket_panels', 'ping_role_ids', 'JSON NULL'],
   ['guild_settings', 'prefix', 'VARCHAR(32) NULL'],
+  // 2.0.0: changelog announcements — channel the admin picks on the
+  // Log Channels tab, and the last version posted there.
+  ['guild_settings', 'changelog_channel_id', 'VARCHAR(32) NULL'],
+  ['guild_settings', 'last_changelog_version', 'VARCHAR(16) NULL'],
   // 2.0.0 (H-02): scheduler retry/dead-letter + atomic claim columns.
   ['scheduled_messages', 'attempts', 'INT UNSIGNED NOT NULL DEFAULT 0'],
   ['scheduled_messages', 'last_error', 'VARCHAR(500) NULL'],

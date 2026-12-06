@@ -142,6 +142,8 @@ CREATE TABLE IF NOT EXISTS guild_settings (
   reengage_days INT NOT NULL DEFAULT 30,
   reengage_channel_id VARCHAR(32) NULL,
   prefix VARCHAR(32) NULL,
+  changelog_channel_id VARCHAR(32) NULL,
+  last_changelog_version VARCHAR(16) NULL,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (guild_id)

@@ -119,7 +119,7 @@
       // update without a reload.
       'log-channels-form': async () => {
         const fd = new FormData(form);
-        const body = { masterChannelId: fd.get('masterChannelId') || '' };
+        const body = { masterChannelId: fd.get('masterChannelId') || '', changelogChannelId: fd.get('changelogChannelId') || '' };
         for (const t of ['member', 'message', 'moderation', 'ticket', 'invite', 'antinuke', 'automod']) body['log_' + t] = fd.get('log_' + t) || 'master';
         const res = await AceBot.postJSON(api('/log-channels'), body);
         if (res && res.effectiveLabels) {

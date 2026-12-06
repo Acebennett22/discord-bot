@@ -2634,6 +2634,20 @@ app.post('/api/guilds/:id/log-channels', requireAuth, requireGuildAccess, async 
     else if (typeof v === 'string' && channelIds.has(v)) patch[t.key] = v;
     else rejected.push(key);
   }
+  // 2.0.0: changelog announcements channel — a guild_settings column, not
+  // a log_channels row, but it lives on this tab, so it saves through this
+  // same POST (validated against the guild's real text channels, '' clears
+  // it, unknown ids rejected with a 400 like the log channels above).
+  const { isValidChangelogChannelId } = require('./utils/changelogPoster');
+  const textChannelIds = new Set(channels.filter((c) => c.type === 0).map((c) => c.id));
+  let changelogChannelId;
+  let changelogTouched = false;
+  if ('changelogChannelId' in body) {
+    changelogTouched = true;
+    const v = body.changelogChannelId;
+    if (typeof v === 'string' && isValidChangelogChannelId(v, textChannelIds)) changelogChannelId = v;
+    else rejected.push('changelogChannelId');
+  }
   if (rejected.length) return res.status(400).json({ error: `Invalid value for: ${rejected.join(', ')} — nothing was saved.` });
   let savedChannels;
   try {
@@ -2643,18 +2657,27 @@ app.post('/api/guilds/:id/log-channels', requireAuth, requireGuildAccess, async 
   } catch (err) {
     return res.status(500).json({ error: `Could not save log channels: ${err.message}` });
   }
+  if (changelogTouched) {
+    try {
+      const { saved, settings: nextSettings } = await setGuildSettings(req.params.id, { changelogChannelId });
+      if (!saved) return res.status(503).json({ error: 'Settings saved in memory only — MySQL is not connected.' });
+      changelogChannelId = nextSettings.changelogChannelId;
+    } catch (err) {
+      return res.status(500).json({ error: `Could not save changelog channel: ${err.message}` });
+    }
+  }
   const effective = {};
   const effectiveLabels = {};
   for (const t of logChannelsUtils.LOG_TYPES) {
     effective[t.key] = logChannelsUtils.resolveFromChannels(savedChannels, t.key);
     effectiveLabels[t.key] = effective[t.key] ? `#${channelNames.get(effective[t.key]) || effective[t.key]}` : 'nowhere';
   }
-  await staffUtils.audit(req.session.user.id, 'log-channels.save', req.params.id, `master=${savedChannels.master || 'none'} ${logChannelsUtils.LOG_TYPES.map((t) => `${t.key}=${savedChannels[t.key] === '' ? 'off' : savedChannels[t.key] || 'master'}`).join(' ')}`).catch(() => {});
+  await staffUtils.audit(req.session.user.id, 'log-channels.save', req.params.id, `master=${savedChannels.master || 'none'} ${logChannelsUtils.LOG_TYPES.map((t) => `${t.key}=${savedChannels[t.key] === '' ? 'off' : savedChannels[t.key] || 'master'}`).join(' ')}${changelogTouched ? ` changelog=${changelogChannelId || 'none'}` : ''}`).catch(() => {});
   if (isFormPost) {
     const back = (req.get('Referer') || `/guilds/${req.params.id}/logs`).split('?')[0];
     return res.redirect(`${back}?saved=1`);
   }
-  res.json({ ok: true, channels: savedChannels, effective, effectiveLabels });
+  res.json({ ok: true, channels: savedChannels, effective, effectiveLabels, ...(changelogTouched ? { changelogChannelId } : {}) });
 });
 
 // --- Suggestions API ---
