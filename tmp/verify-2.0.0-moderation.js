@@ -169,6 +169,7 @@ async function main() {
   console.log('H-09: resolveExecutor has no wrong-person fallback');
   // ==========================================================================
   const auditGuild = {
+    id: 'g-audit',
     fetchAuditLogs: async () => ({
       entries: new Collection([
         ['e1', { id: 'e1', target: { id: 'chan-X' }, executor: { id: 'userA' }, createdTimestamp: Date.now() }],
@@ -184,6 +185,7 @@ async function main() {
   });
   await check('stale-only matching entry returns null', async () => {
     const staleGuild = {
+      id: 'g-stale',
       fetchAuditLogs: async () => ({
         entries: new Collection([
           ['e1', { id: 'e1', target: { id: 'chan-X' }, executor: { id: 'userA' }, createdTimestamp: Date.now() - 120_000 }],
@@ -193,7 +195,7 @@ async function main() {
     assert.strictEqual(await antinukeEvents.resolveExecutor(staleGuild, 0, 'chan-X'), null);
   });
   await check('audit fetch failure returns null', async () => {
-    const badGuild = { fetchAuditLogs: async () => { throw new Error('no perms'); } };
+    const badGuild = { id: 'g-bad', fetchAuditLogs: async () => { throw new Error('no perms'); } };
     assert.strictEqual(await antinukeEvents.resolveExecutor(badGuild, 0, 'chan-X'), null);
   });
 

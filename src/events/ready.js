@@ -46,8 +46,10 @@ module.exports = {
     safeStart('giveaway checker', () => startGiveawayChecker(client));
     // Heists orphaned by a restart (status 'forming', in-memory lobby
     // gone): refund the buy-ins. Polls/tickets/trades have their own
-    // startup sweeps elsewhere.
-    sweepOrphanedHeists(client).catch(() => {});
+    // startup sweeps elsewhere. Wrapped like every other starter (M-05):
+    // a bare .catch() call would abort the rest of startup if the call
+    // itself ever threw synchronously.
+    safeStart('heist sweep', () => sweepOrphanedHeists(client));
     // Game server status checker (every gameServers.checkIntervalMinutes).
     safeStart('game server checker', () => startGameServerChecker(client));
     // Invite tracker: prime the per-guild invite caches.

@@ -387,7 +387,7 @@ const polls = require(path.join(ROOT, 'src/utils/polls'));
     const ejs = require('ejs');
     const tpl = fs.readFileSync(path.join(ROOT, 'dashboard/views/settings.ejs'), 'utf8');
     const base = {
-      guild: { id: '123' }, user: {}, inviteUrl: '', isStaff: false, saved: false,
+      guild: { id: '123' }, user: {}, inviteUrl: '', isStaff: false, saved: false, csrfToken: 'test-csrf-token', cspNonce: 'test-nonce',
       channels: [{ id: 'c1', name: 'general', type: 0 }, { id: 'c2', name: 'cat', type: 4 }],
       roles: [{ id: 'r1', name: 'Mod' }, { id: 'r2', name: 'VIP' }, { id: 'r3', name: 'Helper' }],
       settings: { ticketPingRoleIds: ['r1', 'r2'], ticketCategoryId: '', ticketSupportRoleId: '', ticketLogChannelId: '', ticketButtonLabel: '' },

@@ -33,6 +33,7 @@ const origExit = process.exit;
 const exitCalls = [];
 const configPath = path.join(ROOT, 'config.json');
 const hadConfig = fs.existsSync(configPath);
+const origConfig = hadConfig ? fs.readFileSync(configPath) : null;
 const fakebinOk = path.join(__dirname, 'fakebin-ok');
 const fakebinFail = path.join(__dirname, 'fakebin-fail');
 const backupsDir = path.join(ROOT, 'backups');
@@ -45,7 +46,7 @@ const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sb-verify-'));
 function cleanup() {
   try { process.env.PATH = origPath; } catch {}
   try { process.exit = origExit; } catch {}
-  try { if (!hadConfig && fs.existsSync(configPath)) fs.unlinkSync(configPath); } catch {}
+  try { if (hadConfig) fs.writeFileSync(configPath, origConfig); else if (fs.existsSync(configPath)) fs.unlinkSync(configPath); } catch {}
   try { fs.rmSync(fakebinOk, { recursive: true, force: true }); } catch {}
   try { fs.rmSync(fakebinFail, { recursive: true, force: true }); } catch {}
   try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch {}
@@ -55,10 +56,12 @@ function cleanup() {
   try { if (fs.existsSync(logsDir) && fs.readdirSync(logsDir).length === 0 && logsBefore.size === 0) fs.rmdirSync(logsDir); } catch {}
 }
 
-// Throwaway config (config.json is gitignored; removed in cleanup).
+// Throwaway config (config.json is gitignored; the pre-existing file, if
+// any, is restored in cleanup). Always written — runBackup refuses to run
+// without a database password, and the checked-in placeholder config has
+// none.
 process.env.ALLOW_PLACEHOLDER_CONFIG = '1';
-if (!hadConfig) {
-  fs.writeFileSync(configPath, JSON.stringify({
+fs.writeFileSync(configPath, JSON.stringify({
     token: 'YOUR_DISCORD_BOT_TOKEN_HERE',
     clientId: 'YOUR_CLIENT_ID_HERE',
     ownerId: 'owner1',
@@ -66,7 +69,6 @@ if (!hadConfig) {
     dashboard: { port: 3010 },
     backups: { time: '03:00', retentionDays: 30 },
   }, null, 2));
-}
 const config = require(path.join(ROOT, 'src', 'utils', 'config'));
 
 // Fake mysqldump binaries.
@@ -115,6 +117,13 @@ Module._load = function (request, parent, isMain) {
   }
   if (/[/\\]ready\.js$/.test(parentFile) && request === '../../scripts/backup-db') {
     return utilStub(request, readyCalls, null);
+  }
+  if (/[/\\]premiumReady\.js$/.test(parentFile) && request === '../utils/startupSweep') {
+    // 2.0.0 (L-06, merged after this script was written): premiumReady
+    // awaits runStartupSweep first — the generic utilStub below returns
+    // undefined, and .catch on undefined would throw before any starter
+    // runs. The real function is async, so a resolving stub is faithful.
+    return { runStartupSweep: async () => {} };
   }
   if (/[/\\]premiumReady\.js$/.test(parentFile) && request.startsWith('../utils/')) {
     return utilStub(request, premiumCalls, 'startAnalytics');
