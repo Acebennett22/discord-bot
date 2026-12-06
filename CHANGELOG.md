@@ -6,6 +6,11 @@ in `package.json` is the source of truth for the current release — every
 version below must match a `package.json` version, and the dashboard
 `/version` page renders from this file.
 
+## [1.16.22] - 2026-12-06
+
+### Added
+- User names in the dashboard Birthdays list (1.16.22). The 🎂 Birthdays tab's "Upcoming birthdays" list used to show only the raw user ID as a `<@id>` code snippet plus the date, so you had to guess who each row was. Each row now shows the member's name as a "Name (id)" label next to the date (the date and year render exactly as before, and the ID stays in the label). Names resolve through a new `resolveGuildMemberLabels` in `src/utils/userLabels.js` (same shape as the existing `resolveUserLabels` used by the staff list and analytics leaderboards, and exported alongside it): one `GET /guilds/{guildId}/members/{userId}` call per unique ID via the dashboard's bot-token REST client, preferring the server nickname, then the global display name, then the username. A member who left the server (or any failed lookup) falls back to "id (unknown user)", and the template falls back to the raw ID if a row was never enriched — a failed lookup can never break the page. Lookups only happen on the Birthdays tab itself, so no other settings tab pays for them, and the list is capped at 50 with IDs de-duplicated inside the resolver. No database changes (the birthdays table already has user_id), no new routes, and no change to birthday announcements, the /birthday commands, or the birthday role — dashboard display only. Verified by `tmp/verify-1.16.22.js` (resolver: nickname preferred, then global name, then username, unknown-user fallback, de-duplication, fetch-throw safety; route enrichment shape; template render of the birthdays rows) and `check-deploy.js` (exit 1 in this sandbox, same as the 1.16.21 baseline — placeholder token in config.json, not this change; no command definition changed). Server needs `git pull` + restart BOTH the bot and the dashboard (the change lives in the dashboard route, the label util, and the settings template); no `npm install` (no dependency changed), no `npm run deploy` (no command definition changed). After the restarts, open the dashboard's 🎂 Birthdays tab and confirm each upcoming birthday shows the member's name next to the date.
+
 ## [1.16.21] - 2026-12-06
 
 ### Added

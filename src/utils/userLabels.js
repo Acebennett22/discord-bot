@@ -3,6 +3,10 @@
 // names come from the bot REST API (GET /users/{id}) — the same pattern
 // botGuilds() in dashboard.js uses. Lookups are de-duplicated per call so
 // the same ID is never fetched twice for one page render.
+//
+// resolveGuildMemberLabels is the guild-aware variant (birthdays tab):
+// GET /guilds/{guildId}/members/{id}, preferring the server nickname,
+// then the global display name, then the username.
 const axios = require('axios');
 const config = require('./config');
 
@@ -18,6 +22,35 @@ async function fetchUser(id) {
 function displayName(user) {
   if (!user) return null;
   return user.global_name || user.username || null;
+}
+
+async function fetchGuildMember(guildId, id) {
+  try {
+    const res = await discordApi.get(`/guilds/${guildId}/members/${id}`, { headers: { Authorization: `Bot ${config.token}` } });
+    return res.data || null;
+  } catch { return null; }
+}
+
+function memberDisplayName(member) {
+  if (!member) return null;
+  return member.nick || member.user?.global_name || member.user?.username || null;
+}
+
+// guildId: Discord guild ID; ids: array of Discord user IDs (nulls/empties
+// ignored). Returns a Map of String(id) -> "Name (id)", or "id (unknown
+// user)" when the member cannot be resolved (left the server, fetch
+// failed, bad token). fetchMemberFn is injectable for tests; defaults to
+// the REST lookup.
+async function resolveGuildMemberLabels(guildId, ids, fetchMemberFn = fetchGuildMember) {
+  const unique = [...new Set((ids || []).filter(Boolean).map(String))];
+  const out = new Map();
+  await Promise.all(unique.map(async (id) => {
+    let member = null;
+    try { member = await fetchMemberFn(guildId, id); } catch { member = null; }
+    const name = memberDisplayName(member);
+    out.set(id, name ? `${name} (${id})` : `${id} (unknown user)`);
+  }));
+  return out;
 }
 
 // ids: array of Discord user IDs (nulls/empties ignored).
@@ -36,4 +69,4 @@ async function resolveUserLabels(ids, fetchUserFn = fetchUser) {
   return out;
 }
 
-module.exports = { resolveUserLabels, fetchUser, displayName };
+module.exports = { resolveUserLabels, resolveGuildMemberLabels, fetchUser, fetchGuildMember, displayName, memberDisplayName };

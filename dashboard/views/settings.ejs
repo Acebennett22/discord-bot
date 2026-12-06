@@ -764,7 +764,7 @@
     <h2>Upcoming birthdays</h2>
     <% if (!birthdays.length) { %><p class="muted">No birthdays saved yet.</p><% } %>
     <% birthdays.forEach(b => { %>
-      <div class="card card-block" style="margin-bottom:8px"><code>&lt;@<%= b.user_id %>&gt;</code> — <%= b.month %>/<%= b.day %><%= b.year ? `, ${b.year}` : '' %></div>
+      <div class="card card-block" style="margin-bottom:8px"><%= b.user_label || b.user_id %> — <%= b.month %>/<%= b.day %><%= b.year ? `, ${b.year}` : '' %></div>
     <% }); %>
     <% } %>
 

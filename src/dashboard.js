@@ -23,7 +23,7 @@ const { getGuildSettings, setGuildSettings } = require('./utils/guildSettings');
 const staffUtils = require('./utils/staff');
 const localAccounts = require('./utils/localAccounts');
 const { staffFlag, requireStaff, requireStaffWrite, requireAdmin, requireOwner, actorId, getLocalAccount, canManageAccounts, handleLocalLogin, createAccountApi, setAccountRoleApi, setAccountStatusApi, resetAccountPasswordApi, deleteAccountApi } = require('./utils/dashboardAuth');
-const { resolveUserLabels } = require('./utils/userLabels');
+const { resolveUserLabels, resolveGuildMemberLabels } = require('./utils/userLabels');
 const { createSessionStore, SESSION_MAX_AGE_MS } = require('./utils/sessionStore');
 const errorLogger = require('./utils/errorLogger');
 const { runBackup, retentionDays, BACKUP_DIR } = require('../scripts/backup-db');
@@ -692,6 +692,17 @@ app.get('/guilds/:id/:module', requireAuth, requireGuildAccess, async (req, res)
       for (const u of [...analyticsData.topXp, ...analyticsData.topCommandUsers]) {
         u.user_label = labels.get(String(u.user_id));
       }
+    }
+    // Birthdays (1.16.22): show the user's name next to the date in the
+    // Upcoming birthdays list. Guild display name first (server nickname,
+    // else global name, else username); unresolvable IDs fall back to the
+    // raw ID with an "unknown user" note — never crash the page. Only
+    // resolved for the Birthdays tab, so other tabs never pay for the
+    // lookups (the list is capped at 50, de-duplicated inside the
+    // resolver).
+    if (module === 'birthdays' && birthdays.length) {
+      const labels = await resolveGuildMemberLabels(id, birthdays.map((b) => b.user_id)).catch(() => new Map());
+      for (const b of birthdays) b.user_label = labels.get(String(b.user_id)) || String(b.user_id);
     }
     if (module === 'giveaways') {
       giveaways = await db.query("SELECT * FROM giveaways WHERE guild_id = ? ORDER BY ends_at DESC LIMIT 20", [id]) || [];
