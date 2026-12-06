@@ -37,8 +37,9 @@ module.exports = {
     if (remaining > 0) return interaction.reply({ embeds: [errorEmbed('Slow down', `Wait **${Math.ceil(remaining / 1000)}s** between casino games.`)] });
     const check = await casino.validateBet(interaction.guildId, interaction.user.id, bet);
     if (!check.ok) return interaction.reply({ embeds: [errorEmbed('Bet rejected', check.error)] });
+    const placed = await casino.placeBet(interaction.guildId, interaction.user.id, bet);
+    if (!placed) return interaction.reply({ embeds: [errorEmbed('Bet rejected', 'Your balance changed before the bet went through — try again.')] });
     casino.markPlayed(interaction.user.id);
-    await casino.placeBet(interaction.guildId, interaction.user.id, bet);
 
     const game = createGame({ guildId: interaction.guildId, userId: interaction.user.id, bet });
     const playerValue = handValue(game.player);
@@ -70,7 +71,10 @@ module.exports = {
     setTimeout(async () => {
       const stillThere = require('../../utils/blackjack').getGame(game.id);
       if (!stillThere || stillThere.over) return;
+      // L-07: claim the hand (over + out of the map) BEFORE any payout,
+      // so a racing Hit/Stand click can never settle — and pay — it too.
       stillThere.over = true;
+      endGame(game.id);
       try {
         dealerPlay(stillThere);
         const pv = handValue(stillThere.player);
@@ -80,7 +84,6 @@ module.exports = {
         else if (pv === dv) { await casino.refund(stillThere.guildId, stillThere.userId, bet); title = '🃏 Blackjack — push (auto-stand)'; }
         await interaction.editReply({ embeds: [gameEmbed(stillThere, true, title)], components: [] });
       } catch { /* interaction may be gone; nothing to do */ }
-      endGame(game.id);
     }, 120000).unref?.();
   },
 };

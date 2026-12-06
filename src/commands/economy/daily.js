@@ -56,8 +56,25 @@ module.exports = {
       return interaction.reply({ embeds: [errorEmbed('Daily already claimed', `Come back in **${formatRemaining(remaining)}** for your next daily reward.`)] });
     }
     const amount = randInt(settings.economyDailyMin, settings.economyDailyMax);
-    await addCoins(interaction.guildId, interaction.user.id, amount, 'daily', 'Daily reward');
-    await db.query('UPDATE economy_users SET last_daily = NOW() WHERE guild_id = ? AND user_id = ?', [interaction.guildId, interaction.user.id]);
+    // Atomic claim: only the invocation whose UPDATE flips last_daily
+    // proceeds — a concurrent /daily loses the race here instead of
+    // paying twice. The pre-check above is only the friendly message.
+    const claimed = await db.query(
+      'UPDATE economy_users SET last_daily = NOW() WHERE guild_id = ? AND user_id = ? AND (last_daily IS NULL OR last_daily <= NOW() - INTERVAL 24 HOUR)',
+      [interaction.guildId, interaction.user.id],
+    );
+    if (!claimed || claimed.affectedRows !== 1) {
+      const fresh = await getBalance(interaction.guildId, interaction.user.id);
+      const left = cooldownRemaining(fresh?.last_daily, 24 * 60 * 60_000);
+      return interaction.reply({ embeds: [errorEmbed('Daily already claimed', left > 0 ? `Come back in **${formatRemaining(left)}** for your next daily reward.` : 'Your daily reward was already claimed — try again.')] });
+    }
+    const paid = await addCoins(interaction.guildId, interaction.user.id, amount, 'daily', 'Daily reward');
+    if (!paid) {
+      // The claim stamped but the pay failed — roll the claim back so
+      // the user can retry instead of losing the day.
+      await db.query('UPDATE economy_users SET last_daily = ? WHERE guild_id = ? AND user_id = ?', [bal.last_daily || null, interaction.guildId, interaction.user.id]);
+      return interaction.reply({ embeds: [errorEmbed('Daily failed', 'Could not pay your daily reward — the database hiccuped. Try again.')] });
+    }
     // Daily streak (1.6.3): consecutive days scale the reward.
     const gSettings = await getGuildSettings(interaction.guildId).catch(() => null);
     const { streak, best } = await recordDailyClaim(interaction.guildId, interaction.user.id);

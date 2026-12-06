@@ -3,6 +3,7 @@ const config = require('../utils/config');
 const { updateServerStats } = require('../utils/serverStats');
 const { startStreamChecker } = require('../utils/streamNotifier');
 const { startGiveawayChecker } = require('../utils/giveaways');
+const { sweepOrphanedHeists } = require('../utils/heist');
 const { startGameServerChecker } = require('../utils/gameServers');
 const { initInviteTracker } = require('../utils/inviteTracker');
 const { startBackupSchedule } = require('../../scripts/backup-db');
@@ -27,6 +28,10 @@ module.exports = {
     startStreamChecker(client);
     // Giveaway end checker (every 30s).
     startGiveawayChecker(client);
+    // Heists orphaned by a restart (status 'forming', in-memory lobby
+    // gone): refund the buy-ins. Polls/tickets/trades have their own
+    // startup sweeps elsewhere.
+    sweepOrphanedHeists(client).catch(() => {});
     // Game server status checker (every gameServers.checkIntervalMinutes).
     startGameServerChecker(client);
     // Invite tracker: prime the per-guild invite caches.

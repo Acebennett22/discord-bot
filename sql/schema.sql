@@ -233,6 +233,17 @@ CREATE TABLE IF NOT EXISTS giveaway_entries (
   PRIMARY KEY (giveaway_id, user_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- 2.0.0 (M-37): winners of each giveaway, so a reroll can exclude the
+-- people who already won (falling back to the full pool only when
+-- everyone has already won).
+CREATE TABLE IF NOT EXISTS giveaway_winners (
+  giveaway_id BIGINT UNSIGNED NOT NULL,
+  user_id VARCHAR(32) NOT NULL,
+  won_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (giveaway_id, user_id),
+  INDEX idx_giveaway_winners_giveaway (giveaway_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- 1.15.39: reaction_roles.emoji is utf8mb4_bin, NOT the table default
 -- utf8mb4_unicode_ci. Under utf8mb4_unicode_ci (UCA 4.0) every emoji added
 -- after Unicode 4.0 has the SAME collation weight, so the UNIQUE KEY
@@ -979,13 +990,15 @@ CREATE TABLE IF NOT EXISTS trivia_scores (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- v1.10.3 (2026-11-13): economy heists.
+-- 2.0.0 (H-07): 'refunded' — a forming heist whose buy-ins were
+-- returned by the startup sweep after a restart mid-lobby.
 CREATE TABLE IF NOT EXISTS heists (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   guild_id VARCHAR(32) NOT NULL,
   channel_id VARCHAR(32) NULL,
   bet INT UNSIGNED NOT NULL,
   members_json JSON NOT NULL,
-  status ENUM('forming','success','failed') NOT NULL DEFAULT 'forming',
+  status ENUM('forming','success','failed','refunded') NOT NULL DEFAULT 'forming',
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   INDEX idx_heists_guild (guild_id)

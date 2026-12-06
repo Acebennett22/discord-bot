@@ -27,27 +27,62 @@ async function getBalance(guildId, userId) {
 async function addCoins(guildId, userId, amount, type, reason) {
   if (!db.isEnabled()) return null;
   await getOrCreateUser(guildId, userId);
-  await db.query('UPDATE economy_users SET balance = balance + ? WHERE guild_id = ? AND user_id = ?', [amount, guildId, userId]);
+  // Guarded debit/credit: the balance can never go below 0, and the
+  // return value now means something — the updated balance on success,
+  // null when the UPDATE did not land (DB error, or a debit the balance
+  // no longer covers). Callers must check it before granting anything.
+  // A zero amount is a no-op on the balance (an UPDATE that changes
+  // nothing reports 0 affected rows) — audit it only.
+  if (amount !== 0) {
+    const res = await db.query(
+      'UPDATE economy_users SET balance = balance + ? WHERE guild_id = ? AND user_id = ? AND balance + ? >= 0',
+      [amount, guildId, userId, amount],
+    );
+    if (!res || res.affectedRows !== 1) return null;
+  }
+  // Audit trail is best-effort: a failed audit INSERT must not report
+  // the (already landed) balance change as failed.
   await db.query('INSERT INTO economy_transactions (guild_id, user_id, amount, type, reason) VALUES (?, ?, ?, ?, ?)',
     [guildId, userId, amount, type, reason || null]);
   return getBalance(guildId, userId);
 }
 
-// Transfer coins between two users atomically-ish (single UPDATE each,
-// guarded by a balance check first). Returns { ok, error? }.
+// Transfer coins between two users, atomically: both balance legs and
+// both audit rows commit or roll back together, inside one transaction
+// with both rows locked (SELECT ... FOR UPDATE, in a fixed user-id
+// order so two opposite transfers cannot deadlock). Returns { ok, error? }.
 async function transfer(guildId, fromId, toId, amount) {
   if (!db.isEnabled()) return { ok: false, error: 'Database unavailable — economy is offline right now.' };
   if (amount <= 0) return { ok: false, error: 'Amount must be more than 0.' };
+  // Ensure both rows exist first (also the friendly pre-check).
   const from = await getOrCreateUser(guildId, fromId);
   if (from.balance < amount) return { ok: false, error: `You only have ${from.balance} coins in your wallet.` };
   await getOrCreateUser(guildId, toId);
-  await db.query('UPDATE economy_users SET balance = balance - ? WHERE guild_id = ? AND user_id = ?', [amount, guildId, fromId]);
-  await db.query('UPDATE economy_users SET balance = balance + ? WHERE guild_id = ? AND user_id = ?', [amount, guildId, toId]);
-  await db.query('INSERT INTO economy_transactions (guild_id, user_id, amount, type, reason) VALUES (?, ?, ?, ?, ?)',
-    [guildId, fromId, -amount, 'pay', `Paid <@${toId}>`]);
-  await db.query('INSERT INTO economy_transactions (guild_id, user_id, amount, type, reason) VALUES (?, ?, ?, ?, ?)',
-    [guildId, toId, amount, 'pay', `Received from <@${fromId}>`]);
-  return { ok: true };
+  let result;
+  try {
+    result = await db.withTransaction(async (q) => {
+      // Lock both rows in a fixed order (sorted user id) so two
+      // opposite-direction transfers running at once cannot deadlock.
+      const [firstId, secondId] = [fromId, toId].sort();
+      const locked = {};
+      for (const uid of [firstId, secondId]) {
+        const [row] = await q('SELECT balance FROM economy_users WHERE guild_id = ? AND user_id = ? FOR UPDATE', [guildId, uid]);
+        locked[uid] = row;
+      }
+      const fromRow = locked[fromId];
+      if (!fromRow || fromRow.balance < amount) return { ok: false, error: `You only have ${fromRow?.balance ?? 0} coins in your wallet.` };
+      await q('UPDATE economy_users SET balance = balance - ? WHERE guild_id = ? AND user_id = ?', [amount, guildId, fromId]);
+      await q('UPDATE economy_users SET balance = balance + ? WHERE guild_id = ? AND user_id = ?', [amount, guildId, toId]);
+      await q('INSERT INTO economy_transactions (guild_id, user_id, amount, type, reason) VALUES (?, ?, ?, ?, ?)',
+        [guildId, fromId, -amount, 'pay', `Paid <@${toId}>`]);
+      await q('INSERT INTO economy_transactions (guild_id, user_id, amount, type, reason) VALUES (?, ?, ?, ?, ?)',
+        [guildId, toId, amount, 'pay', `Received from <@${fromId}>`]);
+      return { ok: true };
+    });
+  } catch {
+    return { ok: false, error: 'Database unavailable — the transfer did not go through.' };
+  }
+  return result || { ok: false, error: 'Database unavailable — economy is offline right now.' };
 }
 
 async function moveToBank(guildId, userId, amount) {
@@ -55,7 +90,12 @@ async function moveToBank(guildId, userId, amount) {
   if (amount <= 0) return { ok: false, error: 'Amount must be more than 0.' };
   const user = await getOrCreateUser(guildId, userId);
   if (user.balance < amount) return { ok: false, error: `You only have ${user.balance} coins in your wallet.` };
-  await db.query('UPDATE economy_users SET balance = balance - ?, bank = bank + ? WHERE guild_id = ? AND user_id = ?', [amount, amount, guildId, userId]);
+  // Guarded single statement: only moves if the wallet still covers it.
+  const res = await db.query(
+    'UPDATE economy_users SET balance = balance - ?, bank = bank + ? WHERE guild_id = ? AND user_id = ? AND balance >= ?',
+    [amount, amount, guildId, userId, amount],
+  );
+  if (!res || res.affectedRows !== 1) return { ok: false, error: 'Your balance changed before the deposit went through — try again.' };
   await db.query('INSERT INTO economy_transactions (guild_id, user_id, amount, type, reason) VALUES (?, ?, ?, ?, ?)',
     [guildId, userId, amount, 'deposit', 'Wallet → bank']);
   return { ok: true };
@@ -66,7 +106,12 @@ async function moveFromBank(guildId, userId, amount) {
   if (amount <= 0) return { ok: false, error: 'Amount must be more than 0.' };
   const user = await getOrCreateUser(guildId, userId);
   if (user.bank < amount) return { ok: false, error: `You only have ${user.bank} coins in the bank.` };
-  await db.query('UPDATE economy_users SET bank = bank - ?, balance = balance + ? WHERE guild_id = ? AND user_id = ?', [amount, amount, guildId, userId]);
+  // Guarded single statement: only moves if the bank still covers it.
+  const res = await db.query(
+    'UPDATE economy_users SET bank = bank - ?, balance = balance + ? WHERE guild_id = ? AND user_id = ? AND bank >= ?',
+    [amount, amount, guildId, userId, amount],
+  );
+  if (!res || res.affectedRows !== 1) return { ok: false, error: 'Your bank balance changed before the withdrawal went through — try again.' };
   await db.query('INSERT INTO economy_transactions (guild_id, user_id, amount, type, reason) VALUES (?, ?, ?, ?, ?)',
     [guildId, userId, amount, 'withdraw', 'Bank → wallet']);
   return { ok: true };

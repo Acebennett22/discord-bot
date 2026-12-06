@@ -20,11 +20,12 @@ module.exports = {
     if (remaining > 0) return interaction.reply({ embeds: [errorEmbed('Slow down', `Wait **${Math.ceil(remaining / 1000)}s** between casino games.`)] });
     const check = await casino.validateBet(interaction.guildId, interaction.user.id, bet);
     if (!check.ok) return interaction.reply({ embeds: [errorEmbed('Bet rejected', check.error)] });
-    casino.markPlayed(interaction.user.id);
     const settings = await getPremiumSettings(interaction.guildId);
     const emoji = settings.economyCurrencyEmoji || '🪙';
     const name = settings.economyCurrencyName || 'coins';
-    await casino.placeBet(interaction.guildId, interaction.user.id, bet);
+    const placed = await casino.placeBet(interaction.guildId, interaction.user.id, bet);
+    if (!placed) return interaction.reply({ embeds: [errorEmbed('Bet rejected', 'Your balance changed before the bet went through — try again.')] });
+    casino.markPlayed(interaction.user.id);
 
     const roll = 1 + Math.floor(Math.random() * 6);
     const won = roll === guess;

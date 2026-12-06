@@ -42,9 +42,14 @@ module.exports = {
         'INSERT INTO giveaways (guild_id, channel_id, prize, ends_at, winners_count, required_role_id, min_days_in_server, min_level, bonus_role_id, bonus_entries, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
         [interaction.guildId, channel.id, prize, endsAt, winners, role?.id || null, minDays ?? null, minLevel ?? null, bonusRole?.id || null, bonusEntries, interaction.user.id],
       );
+      if (!res?.insertId) return interaction.reply({ embeds: [errorEmbed('Database unavailable', 'Could not save the giveaway — try again.')] });
       const giveawayId = res.insertId;
       const giveaway = { id: giveawayId, prize, winners_count: winners, ends_at: endsAt, required_role_id: role?.id || null, min_days_in_server: minDays ?? null, min_level: minLevel ?? null, bonus_role_id: bonusRole?.id || null, bonus_entries: bonusEntries };
-      const msg = await channel.send({ embeds: [giveawayEmbed(giveaway, 0)], components: [enterRow(giveawayId)] });
+      // L-26: the Nitro bonus line is only shown when the guild has a
+      // booster role configured (see giveawayEmbed).
+      const { getGuildSettings } = require('../../utils/guildSettings');
+      const gSettings = await getGuildSettings(interaction.guildId).catch(() => null);
+      const msg = await channel.send({ embeds: [giveawayEmbed(giveaway, 0, !!gSettings?.boosterRoleId)], components: [enterRow(giveawayId)] });
       await db.query('UPDATE giveaways SET message_id = ? WHERE id = ?', [msg.id, giveawayId]);
       return interaction.reply({ embeds: [successEmbed('Giveaway started', `🎉 **${prize}** — ${winners} winner(s), ends <t:${Math.floor(endsAt.getTime() / 1000)}:R> in <#${channel.id}>.\nGiveaway ID: **${giveawayId}**`)] });
     }
@@ -69,6 +74,9 @@ module.exports = {
     if (sub === 'reroll' && giveaway.status !== 'ended') return interaction.reply({ embeds: [errorEmbed('Not ended yet', 'Only ended giveaways can be re-rolled — use /giveaway end first.')] });
     await interaction.deferReply();
     const winners = await endGiveaway(interaction.client, giveaway, { reroll: sub === 'reroll' });
+    if (winners === null) {
+      return interaction.editReply({ embeds: [infoEmbed('Already ended', sub === 'reroll' ? 'That giveaway is already being re-rolled — try again in a moment.' : 'That giveaway has already ended — use /giveaway reroll instead.')] });
+    }
     return interaction.editReply({ embeds: [winners.length ? successEmbed('Winner(s) picked', `🎉 ${winners.map((w) => `<@${w}>`).join(', ')}`) : infoEmbed('No winner', 'No entries — no winner could be picked.')] });
   },
 };

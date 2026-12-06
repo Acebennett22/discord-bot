@@ -54,8 +54,10 @@ async function submitConfession(client, guildId, userId, content) {
     'INSERT INTO confessions (guild_id, user_id, content, status) VALUES (?, ?, ?, ?)',
     [guildId, userId, content.slice(0, 2000), settings.confessionsRequireApproval ? 'pending' : 'approved'],
   );
+  if (!res?.insertId) return { ok: false, error: 'Database unavailable — could not save your confession.' };
   const rows = await db.query('SELECT * FROM confessions WHERE id = ?', [res.insertId]);
-  const confession = rows[0];
+  const confession = rows?.[0];
+  if (!confession) return { ok: false, error: 'Database unavailable — could not save your confession.' };
   if (!settings.confessionsRequireApproval) {
     const posted = await postConfession(client, guildId, confession);
     if (!posted.ok) return { ok: false, error: posted.error };

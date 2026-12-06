@@ -30,13 +30,20 @@ async function checkInviteRewards(guild, inviterId, validInvites) {
   const granted = [];
   for (const reward of rewards) {
     if (validInvites < reward.invites_required) continue;
-    const already = await db.query(
-      'SELECT 1 FROM invite_reward_grants WHERE guild_id = ? AND user_id = ? AND invites_required = ?',
+    // Claim-then-pay: the grant row is the lock — only the run that
+    // inserts it pays out. A failed credit releases the claim (row
+    // deleted below) so a later run can retry instead of recording a
+    // grant that never paid.
+    const claim = await db.queryDetailed(
+      'INSERT IGNORE INTO invite_reward_grants (guild_id, user_id, invites_required) VALUES (?, ?, ?)',
       [guild.id, inviterId, reward.invites_required],
     );
-    if (already?.length) continue;
+    if (claim.error || !claim.rows || claim.rows.affectedRows !== 1) continue;
     const member = guild.members.cache.get(inviterId) || await guild.members.fetch(inviterId).catch(() => null);
-    if (!member) continue;
+    if (!member) {
+      await db.query('DELETE FROM invite_reward_grants WHERE guild_id = ? AND user_id = ? AND invites_required = ?', [guild.id, inviterId, reward.invites_required]);
+      continue;
+    }
     let ok = false;
     let description = '';
     if (reward.reward_type === 'role' && reward.role_id) {
@@ -47,15 +54,18 @@ async function checkInviteRewards(guild, inviterId, validInvites) {
         description = `the **${role.name}** role`;
       } else if (role) { ok = true; description = `the **${role.name}** role (already had it)`; }
     } else if (reward.reward_type === 'coins' && reward.coins) {
-      await addCoins(guild.id, inviterId, reward.coins, 'invite_reward', `Invite reward: ${reward.invites_required} invites`).catch(() => {});
-      ok = true;
-      description = `**${reward.coins} coins**`;
+      // Only mark granted when the credit verifiably landed.
+      const paid = await addCoins(guild.id, inviterId, reward.coins, 'invite_reward', `Invite reward: ${reward.invites_required} invites`);
+      if (paid) {
+        ok = true;
+        description = `**${reward.coins} coins**`;
+      }
     }
-    if (!ok) continue;
-    await db.query(
-      'INSERT INTO invite_reward_grants (guild_id, user_id, invites_required) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE granted_at = CURRENT_TIMESTAMP',
-      [guild.id, inviterId, reward.invites_required],
-    );
+    if (!ok) {
+      // Release the claim so the reward can be retried on the next check.
+      await db.query('DELETE FROM invite_reward_grants WHERE guild_id = ? AND user_id = ? AND invites_required = ?', [guild.id, inviterId, reward.invites_required]);
+      continue;
+    }
     granted.push({ reward, description });
     // DM the member + post in the invite log channel if set. 1.16.20: the
     // invite log channel — per-type channel if set, else the master log

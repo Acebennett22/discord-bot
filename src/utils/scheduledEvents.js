@@ -56,7 +56,7 @@ async function createEvent(guildId, channelId, title, description, startsAt, cre
     'INSERT INTO scheduled_events (guild_id, channel_id, title, description, starts_at, created_by) VALUES (?, ?, ?, ?, ?, ?)',
     [guildId, channelId, title, description || null, startsAt, createdBy],
   );
-  return res.insertId;
+  return res?.insertId ?? null;
 }
 
 async function listUpcomingEvents(guildId, limit = 10) {

@@ -25,6 +25,7 @@ module.exports = {
       }
       await interaction.deferReply();
       const id = await sugg.createSuggestion(interaction.guildId, interaction.user.id, channelId, title, text);
+      if (!id) return interaction.editReply({ embeds: [errorEmbed('Database unavailable', 'Could not save your suggestion — try again.')] });
       const suggestion = await sugg.getSuggestion(id, interaction.guildId);
       const sent = await channel.send({
         embeds: [sugg.suggestionEmbed(suggestion)],

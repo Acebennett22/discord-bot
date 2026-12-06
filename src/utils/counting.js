@@ -61,11 +61,15 @@ async function handleCountingMessage(message) {
   });
   if (!result.valid) {
     const ruinedAt = expected - 1;
-    markBotDeleted(message.id); await message.delete().catch(() => {});
-    await db.query(
-      'UPDATE counting_settings SET current_count = 0, last_counter_id = NULL WHERE guild_id = ?',
-      [message.guildId],
+    // The ruin is claimed atomically: only the first message whose
+    // UPDATE flips the row announces the ruin. A concurrent loser is
+    // just ignored instead of deleting + announcing a second ruin.
+    const ruined = await db.query(
+      'UPDATE counting_settings SET current_count = 0, last_counter_id = NULL WHERE guild_id = ? AND current_count = ?',
+      [message.guildId, expected - 1],
     );
+    if (!ruined || ruined.affectedRows !== 1) return 'ignored';
+    markBotDeleted(message.id); await message.delete().catch(() => {});
     const why = result.reason === 'same-user'
       ? `${message.author} counted twice in a row!`
       : `${message.author} counted **${parseLeadingNumber(message.content) ?? '???'}** instead of **${expected}**.`;
@@ -75,10 +79,14 @@ async function handleCountingMessage(message) {
     return 'ruined';
   }
   const newCount = expected;
-  await db.query(
-    'UPDATE counting_settings SET current_count = ?, last_counter_id = ?, highest_count = GREATEST(highest_count, ?) WHERE guild_id = ?',
-    [newCount, message.author.id, newCount, message.guildId],
+  // Conditional count: only the message whose UPDATE flips
+  // current_count from expected-1 to expected counts. A concurrent
+  // correct number loses the race and is ignored (no react, no count).
+  const counted = await db.query(
+    'UPDATE counting_settings SET current_count = ?, last_counter_id = ?, highest_count = GREATEST(highest_count, ?) WHERE guild_id = ? AND current_count = ?',
+    [newCount, message.author.id, newCount, message.guildId, expected - 1],
   );
+  if (!counted || counted.affectedRows !== 1) return 'ignored';
   await message.react('✅').catch(() => {});
   return 'counted';
 }

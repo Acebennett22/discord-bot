@@ -10,7 +10,7 @@ async function addBookmark(guildId, userId, message, note) {
     'INSERT INTO bookmarks (guild_id, user_id, message_id, channel_id, author_id, content_excerpt, note) VALUES (?, ?, ?, ?, ?, ?, ?)',
     [guildId, userId, message.id, message.channelId, message.author?.id || null, (message.content || '').slice(0, MAX_EXCERPT) || null, note || null],
   );
-  return res.insertId;
+  return res?.insertId ?? null;
 }
 
 async function listBookmarks(guildId, userId, limit = 25) {

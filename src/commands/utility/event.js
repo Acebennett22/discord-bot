@@ -47,6 +47,7 @@ module.exports = {
       const description = interaction.options.getString('description');
       const channel = interaction.options.getChannel('channel') || interaction.channel;
       const id = await events.createEvent(interaction.guildId, channel.id, title, description, when, interaction.user.id);
+      if (!id) return interaction.reply({ embeds: [errorEmbed('Database unavailable', 'Could not save the event — try again.')] });
       const event = await events.getEvent(id);
       const msg = await channel.send({ embeds: [events.eventEmbed(event, { going: 0, maybe: 0, not_going: 0 })], components: [events.eventRow(id)] }).catch(() => null);
       if (!msg) return interaction.reply({ embeds: [errorEmbed('Could not post', 'I could not send a message in that channel — check my permissions.')] });

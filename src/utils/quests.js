@@ -125,6 +125,10 @@ async function awardQuestXp(guild, member, amount) {
 }
 
 // Claim one quest. Returns { ok, error?, quest?, coins?, xp?, leveledUp? }.
+// The claim INSERT is the lock: it is checked (via queryDetailed) and
+// the reward is only paid when it inserts exactly one row — a duplicate
+// claim (same quest, or `claim all` racing a single claim) hits the PK,
+// inserts 0 rows, and is refused before any coins or XP move.
 async function claimQuest(guild, member, questId) {
   const quest = QUESTS.find((q) => q.id === questId);
   if (!quest) return { ok: false, error: `No quest with ID \`${questId}\`. Use /quest list to see today's quests.` };
@@ -133,11 +137,24 @@ async function claimQuest(guild, member, questId) {
   if (claimed.includes(questId)) return { ok: false, error: `You already claimed **${quest.name}** today.` };
   const done = await quest.check(guild.id, member.id).catch(() => false);
   if (!done) return { ok: false, error: `**${quest.name}** isn't complete yet — ${quest.description}` };
-  await db.query(
+  const { rows, error } = await db.queryDetailed(
     'INSERT INTO user_quests (guild_id, user_id, quest_id, quest_date) VALUES (?, ?, ?, ?)',
     [guild.id, member.id, quest.id, date],
   );
-  await addCoins(guild.id, member.id, quest.coins, 'quest', `Quest complete: ${quest.name}`);
+  if (error || !rows || rows.affectedRows !== 1) {
+    if (error?.errno === 1062 || error?.code === 'ER_DUP_ENTRY') {
+      return { ok: false, error: `You already claimed **${quest.name}** today.` };
+    }
+    return { ok: false, error: 'Could not save your claim — the database hiccuped. Try again.' };
+  }
+  const paid = await addCoins(guild.id, member.id, quest.coins, 'quest', `Quest complete: ${quest.name}`);
+  if (!paid) {
+    // The claim landed but the pay failed — release the claim so the
+    // user can retry instead of being marked claimed-but-unpaid.
+    await db.query('DELETE FROM user_quests WHERE guild_id = ? AND user_id = ? AND quest_id = ? AND quest_date = ?',
+      [guild.id, member.id, quest.id, date]);
+    return { ok: false, error: 'Could not pay the quest reward — the database hiccuped. Try claiming again.' };
+  }
   const xpRes = await awardQuestXp(guild, member, quest.xp);
   return { ok: true, quest, coins: quest.coins, xp: xpRes?.gained ?? quest.xp, leveledUp: !!xpRes?.leveledUp, newLevel: xpRes?.newLevel };
 }

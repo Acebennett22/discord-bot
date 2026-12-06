@@ -23,7 +23,7 @@ async function saveEmbed(guildId, channelId, messageId, data, createdBy) {
     'INSERT INTO embeds (guild_id, message_id, channel_id, embed_json, created_by) VALUES (?, ?, ?, ?, ?)',
     [guildId, messageId, channelId, JSON.stringify(data), createdBy],
   );
-  return res.insertId;
+  return res?.insertId ?? null;
 }
 
 async function getEmbed(id, guildId) {

@@ -12,6 +12,7 @@ module.exports = {
     const message = interaction.targetMessage;
     if (!message) return interaction.reply({ embeds: [errorEmbed('Not found', 'Could not read that message.')] });
     const id = await bookmarks.addBookmark(interaction.guildId, interaction.user.id, message, null);
+    if (!id) return interaction.reply({ embeds: [errorEmbed('Database unavailable', 'Could not save the bookmark — try again.')] });
     return interaction.reply({ embeds: [successEmbed('Bookmarked', `Saved as bookmark **#${id}**. See your list with /bookmark list.`)] });
   },
 };

@@ -18,6 +18,7 @@ module.exports = {
     else if (scope === 'old') sql = 'DELETE FROM error_logs WHERE created_at < NOW() - INTERVAL 30 DAY';
     else sql = 'DELETE FROM error_logs';
     const result = await db.query(sql);
+    if (!result) return interaction.reply({ embeds: [errorEmbed('Database unavailable', 'Could not clear error logs — the database hiccuped.')] });
     return interaction.reply({  embeds: [successEmbed('Error logs cleared', `Removed ${result.affectedRows ?? 0} log entries (${scope}). The local file logs/bot-errors.log is untouched.`)] });
   },
 };

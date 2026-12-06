@@ -100,8 +100,19 @@ async function recordJoin(member) {
   let inviterId = null;
   let inviteCode = null;
   let vanity = false;
+  // M-32: snapshot the cached vanity count BEFORE refreshGuildInvites
+  // overwrites it — the vanity comparison below needs the pre-join
+  // value, not the just-refreshed one (which could never be smaller).
+  const vanityBefore = vanityCache.has(guild.id) ? vanityCache.get(guild.id) : null;
   const before = inviteCache.get(guild.id) || new Map();
   const live = await refreshGuildInvites(guild);
+  // Known limitation (L-29): attribution is "first invite whose uses
+  // increased". Two members joining at once (or one join plus an
+  // unrelated invite-use change) can both match the same first
+  // increased invite, so the second join may be attributed to the wrong
+  // inviter. Discord offers no per-join disambiguation in this API —
+  // use-count diffing is the only signal — so this is accepted as-is
+  // rather than papered over with a fragile heuristic.
   for (const [code, data] of live) {
     const prev = before.get(code);
     if (prev && data.uses > prev.uses) { inviterId = data.inviterId; inviteCode = code; break; }
@@ -111,7 +122,7 @@ async function recordJoin(member) {
     // Vanity URL check
     try {
       const vanityData = await guild.fetchVanityData().catch(() => null);
-      if (vanityData && (vanityCache.get(guild.id) ?? 0) < (vanityData.uses ?? 0)) {
+      if (vanityData && vanityBefore !== null && vanityBefore < (vanityData.uses ?? 0)) {
         vanity = true; inviteCode = 'vanity'; inviterId = null;
         vanityCache.set(guild.id, vanityData.uses ?? 0);
       }

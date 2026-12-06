@@ -89,6 +89,7 @@ async function startBoost(guildId, multiplier, durationMs, createdBy) {
     'INSERT INTO xp_boosts (guild_id, multiplier, ends_at, created_by, active) VALUES (?, ?, ?, ?, 1)',
     [guildId, multiplier, endsAt, createdBy || null],
   );
+  if (!res?.insertId) return null;
   return { id: res.insertId, multiplier, endsAt };
 }
 
@@ -109,10 +110,6 @@ async function awardXp(message) {
   ).catch(() => {});
   const cfg = config.leveling || {};
   const cooldown = (cfg.cooldownSeconds || 60) * 1000;
-  const now = Date.now();
-  const rows = await db.query('SELECT xp, level, last_xp_at FROM user_levels WHERE user_id = ? AND guild_id = ?', [message.author.id, message.guildId]);
-  const prev = rows?.[0];
-  if (prev?.last_xp_at && now - new Date(prev.last_xp_at).getTime() < cooldown) return null;
   const min = cfg.xpPerMessageMin ?? 15;
   const max = cfg.xpPerMessageMax ?? 25;
   let gained = min + Math.floor(Math.random() * (max - min + 1));
@@ -121,20 +118,32 @@ async function awardXp(message) {
   // XP boost (1.3.3): an active boost multiplies the XP gained.
   const boost = await getActiveBoost(message.guildId).catch(() => null);
   if (boost) gained = Math.round(gained * parseFloat(boost.multiplier));
-  const oldXp = prev?.xp || 0;
-  const newXpRaw = oldXp + gained;
-  // Cap at the max level — XP past it is held until the member prestiges.
-  const maxLevel = getMaxLevel();
-  const newXp = Math.min(newXpRaw, xpForLevel(maxLevel));
-  const oldLevel = levelForXp(oldXp);
-  const newLevel = levelForXp(newXp);
-  await db.query(
-    'INSERT INTO user_levels (user_id, guild_id, xp, level, last_xp_at) VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP) ON DUPLICATE KEY UPDATE xp = VALUES(xp), level = VALUES(level), last_xp_at = CURRENT_TIMESTAMP',
-    [message.author.id, message.guildId, newXp, newLevel],
-  );
-  if (newLevel <= oldLevel) return null;
-  const granted = await handleLevelUp(message.guild, message.member, oldLevel, newLevel, message.channel);
-  return { oldLevel, newLevel, gained, granted };
+  // Atomic award: lock the row, enforce the 60s cooldown on the locked
+  // value, and add the XP in the same transaction — two messages in
+  // quick succession can no longer read the same old XP (losing one
+  // message's XP) or both pass the cooldown check.
+  let awarded = null;
+  try {
+    awarded = await db.withTransaction(async (q) => {
+      const [prev] = await q('SELECT xp, level, last_xp_at FROM user_levels WHERE user_id = ? AND guild_id = ? FOR UPDATE', [message.author.id, message.guildId]);
+      if (prev?.last_xp_at && Date.now() - new Date(prev.last_xp_at).getTime() < cooldown) return null;
+      const oldXp = prev?.xp || 0;
+      // Cap at the max level — XP past it is held until the member prestiges.
+      const maxLevel = getMaxLevel();
+      const newXp = Math.min(oldXp + gained, xpForLevel(maxLevel));
+      const oldLevel = levelForXp(oldXp);
+      const newLevel = levelForXp(newXp);
+      await q(
+        'INSERT INTO user_levels (user_id, guild_id, xp, level, last_xp_at) VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP) ON DUPLICATE KEY UPDATE xp = VALUES(xp), level = VALUES(level), last_xp_at = CURRENT_TIMESTAMP',
+        [message.author.id, message.guildId, newXp, newLevel],
+      );
+      return { oldLevel, newLevel, gained };
+    });
+  } catch { return null; }
+  if (!awarded) return null;
+  if (awarded.newLevel <= awarded.oldLevel) return null;
+  const granted = await handleLevelUp(message.guild, message.member, awarded.oldLevel, awarded.newLevel, message.channel);
+  return { oldLevel: awarded.oldLevel, newLevel: awarded.newLevel, gained: awarded.gained, granted };
 }
 
 // Shared level-up flow (text XP + voice XP): grant role rewards, send due
@@ -198,7 +207,9 @@ async function handleLevelUp(guild, member, oldLevel, newLevel, announceChannel)
 }
 
 // Voice XP (1.4.3): award XP for minutes spent in voice. Same user_levels
-// table and level-up flow as text XP.
+// table and level-up flow as text XP. The add is done inside a
+// transaction with the row locked, so two sessions finalizing at once
+// can no longer read the same old XP and lose one of them.
 async function awardVoiceXp(guild, member, minutes) {
   if (!db.isEnabled() || !guild || !member || member.user.bot || minutes <= 0) return null;
   const settings = await getGuildSettings(guild.id).catch(() => null);
@@ -207,18 +218,25 @@ async function awardVoiceXp(guild, member, minutes) {
   if (gained <= 0) return null;
   const boost = await getActiveBoost(guild.id).catch(() => null);
   const finalGained = boost ? Math.round(gained * parseFloat(boost.multiplier)) : gained;
-  const rows = await db.query('SELECT xp, level FROM user_levels WHERE user_id = ? AND guild_id = ?', [member.id, guild.id]);
-  const oldXp = rows?.[0]?.xp || 0;
-  const newXp = Math.min(oldXp + finalGained, xpForLevel(getMaxLevel()));
-  const oldLevel = levelForXp(oldXp);
-  const newLevel = levelForXp(newXp);
-  await db.query(
-    'INSERT INTO user_levels (user_id, guild_id, xp, level) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE xp = VALUES(xp), level = VALUES(level)',
-    [member.id, guild.id, newXp, newLevel],
-  );
-  if (newLevel <= oldLevel) return { gained: finalGained, leveledUp: false };
-  const granted = await handleLevelUp(guild, member, oldLevel, newLevel, null);
-  return { gained: finalGained, leveledUp: true, newLevel, granted };
+  let awarded = null;
+  try {
+    awarded = await db.withTransaction(async (q) => {
+      const [prev] = await q('SELECT xp, level FROM user_levels WHERE user_id = ? AND guild_id = ? FOR UPDATE', [member.id, guild.id]);
+      const oldXp = prev?.xp || 0;
+      const newXp = Math.min(oldXp + finalGained, xpForLevel(getMaxLevel()));
+      const oldLevel = levelForXp(oldXp);
+      const newLevel = levelForXp(newXp);
+      await q(
+        'INSERT INTO user_levels (user_id, guild_id, xp, level) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE xp = VALUES(xp), level = VALUES(level)',
+        [member.id, guild.id, newXp, newLevel],
+      );
+      return { oldLevel, newLevel };
+    });
+  } catch { return null; }
+  if (!awarded) return null;
+  if (awarded.newLevel <= awarded.oldLevel) return { gained: finalGained, leveledUp: false };
+  const granted = await handleLevelUp(guild, member, awarded.oldLevel, awarded.newLevel, null);
+  return { gained: finalGained, leveledUp: true, newLevel: awarded.newLevel, granted };
 }
 
 async function getRank(userId, guildId) {

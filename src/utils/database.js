@@ -164,6 +164,16 @@ const LOG_CHANNELS_CREATE = `CREATE TABLE IF NOT EXISTS log_channels (
   PRIMARY KEY (guild_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`;
 
+// The giveaway_winners table (2.0.0, M-37) — same self-heal as
+// log_channels: records who won each giveaway so rerolls exclude them.
+const GIVEAWAY_WINNERS_CREATE = `CREATE TABLE IF NOT EXISTS giveaway_winners (
+  giveaway_id BIGINT UNSIGNED NOT NULL,
+  user_id VARCHAR(32) NOT NULL,
+  won_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (giveaway_id, user_id),
+  INDEX idx_giveaway_winners_giveaway (giveaway_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`;
+
 async function runMigrations(dbName) {
   if (!pool) return;
   for (const [table, column, definition] of MISSING_COLUMNS) {
@@ -211,6 +221,12 @@ async function runMigrations(dbName) {
   } catch (err) {
     console.warn('[db] Migration: could not ensure log_channels table:', err.message);
   }
+  try {
+    await pool.execute(GIVEAWAY_WINNERS_CREATE);
+  } catch (err) {
+    console.warn('[db] Migration: could not ensure giveaway_winners table:', err.message);
+  }
+  await ensureHeistsRefundedStatus(dbName);
   await ensureReactionRolesEmojiCollation(dbName);
 }
 
@@ -240,6 +256,26 @@ async function ensureReactionRolesEmojiCollation(dbName) {
     console.log(`[db] Migration: reaction_roles.emoji collation ${collation} -> utf8mb4_bin (emoji unique key).`);
   } catch (err) {
     console.warn('[db] Migration: could not fix reaction_roles.emoji collation:', err.message);
+  }
+}
+
+// 2.0.0 (H-07): heists.status gains 'refunded' for forming heists
+// whose buy-ins the startup sweep returned. Only ALTERs when the value
+// is absent, so existing installs get it once and fresh installs (whose
+// CREATE already includes it) are untouched.
+async function ensureHeistsRefundedStatus(dbName) {
+  try {
+    const [rows] = await pool.execute(
+      'SELECT COLUMN_TYPE FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ? AND COLUMN_NAME = ?',
+      [dbName, 'heists', 'status'],
+    );
+    const columnType = rows?.[0]?.COLUMN_TYPE;
+    if (!columnType) return; // Table absent — nothing to fix.
+    if (columnType.includes("'refunded'")) return;
+    await pool.execute("ALTER TABLE `heists` MODIFY `status` ENUM('forming','success','failed','refunded') NOT NULL DEFAULT 'forming'");
+    console.log('[db] Migration: heists.status gained the refunded value.');
+  } catch (err) {
+    console.warn('[db] Migration: could not add heists.status refunded value:', err.message);
   }
 }
 

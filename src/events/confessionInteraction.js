@@ -36,12 +36,34 @@ module.exports = {
       if (!confession) return interaction.reply({ embeds: [errorEmbed('Not found', 'That confession no longer exists.')], flags: MessageFlags.Ephemeral });
       if (confession.status !== 'pending') return interaction.reply({ embeds: [infoEmbed('Already reviewed', `Confession #${id} is already ${confession.status}.`)], flags: MessageFlags.Ephemeral });
       if (action === 'deny') {
-        await db.query("UPDATE confessions SET status = 'denied', reviewed_by = ? WHERE id = ?", [interaction.user.id, id]);
+        // Claim first: only the reviewer whose UPDATE flips pending ->
+        // denied proceeds — a racing deny/approve gets 0 rows.
+        const denied = await db.queryDetailed("UPDATE confessions SET status = 'denied', reviewed_by = ? WHERE id = ? AND status = 'pending'", [interaction.user.id, id]);
+        if (!denied || denied.error || denied.rows?.affectedRows !== 1) {
+          return interaction.reply({ embeds: [infoEmbed('Already reviewed', `Confession #${id} has already been reviewed.`)], flags: MessageFlags.Ephemeral });
+        }
         return interaction.update({ embeds: [infoEmbed('Confession denied', `Confession #${id} was denied by ${interaction.user.tag}. The author is not notified.`)], components: [] });
       }
-      await db.query("UPDATE confessions SET status = 'approved', reviewed_by = ? WHERE id = ?", [interaction.user.id, id]);
-      const posted = await postConfession(interaction.client, interaction.guildId, confession);
-      if (!posted.ok) return interaction.reply({ embeds: [errorEmbed('Could not post', posted.error)], flags: MessageFlags.Ephemeral });
+      // Approve: claim first, same as deny.
+      const approved = await db.queryDetailed("UPDATE confessions SET status = 'approved', reviewed_by = ? WHERE id = ? AND status = 'pending'", [interaction.user.id, id]);
+      if (!approved || approved.error || approved.rows?.affectedRows !== 1) {
+        return interaction.reply({ embeds: [infoEmbed('Already reviewed', `Confession #${id} has already been reviewed.`)], flags: MessageFlags.Ephemeral });
+      }
+      // A throwing post (e.g. the channel send failing) is a post
+      // failure too — treat it like { ok: false } so the rollback below
+      // runs and the confession is not stuck approved-but-unposted.
+      let posted;
+      try {
+        posted = await postConfession(interaction.client, interaction.guildId, confession);
+      } catch (e) {
+        posted = { ok: false, error: e.message || 'Could not post the confession.' };
+      }
+      if (!posted.ok) {
+        // Roll the claim back to 'pending' so the confession is not
+        // stuck approved-but-unposted — another staff member can retry.
+        await db.query("UPDATE confessions SET status = 'pending', reviewed_by = NULL WHERE id = ? AND status = 'approved'", [id]);
+        return interaction.reply({ embeds: [errorEmbed('Could not post', `${posted.error} The confession is back in the review queue — try approving it again.`)] , flags: MessageFlags.Ephemeral });
+      }
       return interaction.update({ embeds: [successEmbed('Confession approved', `Confession #${id} was posted anonymously.`)], components: [] });
     }
   },

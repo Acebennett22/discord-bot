@@ -34,6 +34,7 @@ module.exports = {
         guildId: interaction.guildId, name, description, questions,
         roleToGrant: roleId === 'none' ? null : roleId, reviewChannelId, createdBy: interaction.user.id,
       });
+      if (!formId) return interaction.reply({ embeds: [errorEmbed('Database unavailable', 'Could not save the application form — try again.')] });
       return interaction.reply({ embeds: [successEmbed('Application form created',
         `**${name}** (ID #${formId}) is open.\n${questions.length} question(s) · reviews go to <#${reviewChannelId}>${roleId !== 'none' ? ` · grants <@&${roleId}> on accept` : ''}\nMembers can now use /apply.`)] });
     }
@@ -46,6 +47,7 @@ module.exports = {
       await interaction.deferReply({ flags: MessageFlags.Ephemeral });
       const answers = form.questions.map((_, i) => interaction.fields.getTextInputValue(`q${i}`) || '');
       const appId = await apps.submitApplication(form, interaction.user.id, answers);
+      if (!appId) return interaction.editReply({ embeds: [errorEmbed('Database unavailable', 'Could not save your application — try again.')] });
       const app = await apps.getApplication(appId, interaction.guildId);
       const channel = interaction.guild.channels.cache.get(form.review_channel_id)
         || await interaction.guild.channels.fetch(form.review_channel_id).catch(() => null);
