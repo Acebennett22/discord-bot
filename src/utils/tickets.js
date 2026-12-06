@@ -33,6 +33,17 @@ function resolveTicketButtonLabel(settings) {
   return label || DEFAULT_TICKET_BUTTON_LABEL;
 }
 
+// Build the <@&role> mentions for a ticket's ping roles, skipping roles
+// that no longer exist in the guild. Used by the ticket-create handler.
+async function buildTicketPingMentions(guild, roleIds) {
+  const mentions = [];
+  for (const roleId of normalizePingRoleIds(roleIds)) {
+    const role = guild.roles.cache.get(roleId) || await guild.roles.fetch(roleId).catch(() => null);
+    if (role) mentions.push(`<@&${role.id}>`);
+  }
+  return mentions;
+}
+
 async function getTicketByChannel(channelId) {
   if (!db.isEnabled()) return null;
   const rows = await db.query('SELECT * FROM tickets WHERE channel_id = ? ORDER BY id DESC LIMIT 1', [channelId]);
@@ -57,17 +68,64 @@ async function createTicketRecord(guildId, channelId, userId, subject, panelId =
   return rows?.[0] || null;
 }
 
+// Per-panel ticket ping roles (1.16.21): when a ticket is created from a
+// panel, the bot pings the panel's configured roles in the new ticket
+// channel. A panel can have several. mysql2 returns JSON columns already
+// parsed as arrays (see the 1.16.19 note), but a value stored as a string
+// or read before the column exists still has to work — normalize every
+// shape to a deduped array of numeric role ids.
+function normalizePingRoleIds(value) {
+  let arr = [];
+  if (Array.isArray(value)) arr = value;
+  else if (typeof value === 'string' && value.trim()) {
+    try { const parsed = JSON.parse(value); if (Array.isArray(parsed)) arr = parsed; } catch { arr = []; }
+  }
+  const seen = new Set();
+  return arr.map((v) => String(v)).filter((v) => /^\d+$/.test(v) && !seen.has(v) && seen.add(v));
+}
+
+// Which roles to ping for a ticket opened from `panel` (null = the legacy
+// default panel). The panel's own roles win; otherwise the global
+// ticketPingRoleIds from guild settings; otherwise no ping. The panel's
+// staff role is never pinged unless it was explicitly configured here.
+function resolveTicketPingRoles(panel, settings) {
+  const fromPanel = normalizePingRoleIds(panel?.ping_role_ids);
+  if (fromPanel.length) return fromPanel;
+  return normalizePingRoleIds(settings?.ticketPingRoleIds);
+}
+
 // Multi-ticket panels (1.11.5): a guild can have several panels, each with
 // its own category, staff role, and topic. The legacy single panel is the
 // "default" panel (panel_id NULL).
-async function createPanel(guildId, { channelId, categoryId, staffRoleId, title, description, createdBy }) {
+async function createPanel(guildId, { channelId, categoryId, staffRoleId, title, description, createdBy, pingRoleIds }) {
   if (!db.isEnabled()) return null;
-  const res = await db.query(
-    'INSERT INTO ticket_panels (guild_id, channel_id, category_id, staff_role_id, title, description, created_by) VALUES (?, ?, ?, ?, ?, ?, ?)',
-    [guildId, channelId, categoryId || null, staffRoleId || null, title, description || null, createdBy || null],
-  );
-  const rows = await db.query('SELECT * FROM ticket_panels WHERE id = ?', [res.insertId]);
-  return rows?.[0] || null;
+  const pingJson = JSON.stringify(normalizePingRoleIds(pingRoleIds));
+  try {
+    const res = await db.query(
+      'INSERT INTO ticket_panels (guild_id, channel_id, category_id, staff_role_id, title, description, created_by, ping_role_ids) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+      [guildId, channelId, categoryId || null, staffRoleId || null, title, description || null, createdBy || null, pingJson],
+    );
+    const rows = await db.query('SELECT * FROM ticket_panels WHERE id = ?', [res.insertId]);
+    return rows?.[0] || null;
+  } catch {
+    // ping_role_ids column not yet migrated — fall back to the legacy insert.
+    const res = await db.query(
+      'INSERT INTO ticket_panels (guild_id, channel_id, category_id, staff_role_id, title, description, created_by) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      [guildId, channelId, categoryId || null, staffRoleId || null, title, description || null, createdBy || null],
+    );
+    const rows = await db.query('SELECT * FROM ticket_panels WHERE id = ?', [res.insertId]);
+    return rows?.[0] || null;
+  }
+}
+
+// Replace a panel's ping roles (dashboard). Returns the panel, or null
+// when it does not exist.
+async function setPanelPingRoles(guildId, panelId, pingRoleIds) {
+  if (!db.isEnabled()) return null;
+  const panel = await getPanel(guildId, panelId);
+  if (!panel) return null;
+  await db.query('UPDATE ticket_panels SET ping_role_ids = ? WHERE id = ?', [JSON.stringify(normalizePingRoleIds(pingRoleIds)), panelId]);
+  return getPanel(guildId, panelId);
 }
 
 async function listPanels(guildId) {
@@ -250,7 +308,8 @@ module.exports = {
   isSupport, canManageTicket,
   ticketPanelEmbed, ticketPanelRow, ticketControlRow, ticketOpenEmbed,
   createTicketChannel, closeTicket, reopenTicket, pendingDeletions,
-  createPanel, listPanels, getPanel, deletePanel,
+  createPanel, listPanels, getPanel, deletePanel, setPanelPingRoles,
+  normalizePingRoleIds, resolveTicketPingRoles, buildTicketPingMentions,
   DEFAULT_TICKET_BUTTON_LABEL, MAX_TICKET_BUTTON_LABEL_LENGTH,
   validateTicketButtonLabel, resolveTicketButtonLabel,
 };

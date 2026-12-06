@@ -293,6 +293,12 @@
       <select name="ticketSupportRoleId"><option value="">— none —</option>
         <% roles.forEach(r => { %><option value="<%= r.id %>" <%= settings.ticketSupportRoleId === r.id ? 'selected' : '' %>><%= r.name %></option><% }); %>
       </select>
+      <label>Ping roles for the default panel (optional)</label>
+      <input type="hidden" name="ticketPingRoleIds" value="">
+      <select name="ticketPingRoleIds" multiple size="5">
+        <% roles.forEach(r => { %><option value="<%= r.id %>" <%= (settings.ticketPingRoleIds || []).includes(r.id) ? 'selected' : '' %>><%= r.name %></option><% }); %>
+      </select>
+      <p class="muted">Roles pinged in the new ticket channel when a ticket is opened from the default panel (/ticket-setup). Hold Ctrl/Cmd to pick several. Panels below have their own ping roles, which win over these.</p>
       <label>Ticket log channel</label>
       <select name="ticketLogChannelId"><option value="">— none —</option>
         <% channels.filter(c => c.type === 0).forEach(c => { %><option value="<%= c.id %>" <%= settings.ticketLogChannelId === c.id ? 'selected' : '' %>>#<%= c.name %></option><% }); %>
@@ -309,8 +315,8 @@
     <p class="muted">Multiple panels per server — each with its own category and staff role. The default panel from /ticket-setup is separate from these. Create more with /ticket-panel create in Discord.</p>
     <div id="ticket-panels-list">
     <% if (!ticketPanels.length) { %><p class="muted">No extra panels yet.</p><% } else { %>
-      <table><tr><th>ID</th><th>Title</th><th>Category</th><th>Staff role</th><th>Channel</th><th></th></tr>
-      <% ticketPanels.forEach(p => { %><tr><td>#<%= p.id %></td><td><%= p.title %></td><td><%= p.category_id ? (channels.find(c => c.id === p.category_id)?.name || p.category_id) : 'default' %></td><td><%= p.staff_role_id ? '@' + (roles.find(r => r.id === p.staff_role_id)?.name || p.staff_role_id) : 'default' %></td><td>#<%= (channels.find(c => c.id === p.channel_id)?.name || p.channel_id) %></td><td><button class="btn" data-repost-panel="/api/guilds/<%= guild.id %>/ticket-panels/<%= p.id %>/repost">Repost</button> <button class="btn danger" data-delete="/api/guilds/<%= guild.id %>/ticket-panels/<%= p.id %>">Delete</button></td></tr><% }); %></table>
+      <table><tr><th>ID</th><th>Title</th><th>Category</th><th>Staff role</th><th>Channel</th><th>Ping roles</th><th></th></tr>
+      <% ticketPanels.forEach(p => { %><tr><td>#<%= p.id %></td><td><%= p.title %></td><td><%= p.category_id ? (channels.find(c => c.id === p.category_id)?.name || p.category_id) : 'default' %></td><td><%= p.staff_role_id ? '@' + (roles.find(r => r.id === p.staff_role_id)?.name || p.staff_role_id) : 'default' %></td><td>#<%= (channels.find(c => c.id === p.channel_id)?.name || p.channel_id) %></td><td><form class="panel-ping-roles-form" data-panel-id="<%= p.id %>"><select name="pingRoleIds" multiple size="3"><% roles.forEach(r => { %><option value="<%= r.id %>" <%= (p.pingRoleIds || []).includes(r.id) ? 'selected' : '' %>><%= r.name %></option><% }); %></select><br><button class="btn ghost" type="submit">Save ping roles</button></form></td><td><button class="btn" data-repost-panel="/api/guilds/<%= guild.id %>/ticket-panels/<%= p.id %>/repost">Repost</button> <button class="btn danger" data-delete="/api/guilds/<%= guild.id %>/ticket-panels/<%= p.id %>">Delete</button></td></tr><% }); %></table>
     <% } %>
     </div>
     <h3>Add a panel</h3>
@@ -325,6 +331,9 @@
       <select name="categoryId"><option value="">— default —</option><% channels.filter(c => c.type === 4).forEach(c => { %><option value="<%= c.id %>"><%= c.name %></option><% }); %></select>
       <label>Staff role (optional — default support role)</label>
       <select name="staffRoleId"><option value="">— default —</option><% roles.forEach(r => { %><option value="<%= r.id %>"><%= r.name %></option><% }); %></select>
+      <label>Ping roles (optional — pinged when a ticket is opened from this panel)</label>
+      <select name="pingRoleIds" multiple size="5"><% roles.forEach(r => { %><option value="<%= r.id %>"><%= r.name %></option><% }); %></select>
+      <p class="muted">Hold Ctrl/Cmd to pick several. These win over the default panel's ping roles above.</p>
       <br><br><button class="btn" type="submit">Create panel</button>
     </form>
     <p id="ticket-panel-result" class="muted"></p>

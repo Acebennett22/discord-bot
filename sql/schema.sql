@@ -81,6 +81,7 @@ CREATE TABLE IF NOT EXISTS guild_settings (
   ticket_category_id VARCHAR(32) NULL,
   ticket_log_channel_id VARCHAR(32) NULL,
   ticket_support_role_id VARCHAR(32) NULL,
+  ticket_ping_role_ids JSON NULL,
   ticket_button_label VARCHAR(80) NULL,
   warn_threshold INT NULL,
   warn_action VARCHAR(16) NULL,
@@ -546,6 +547,15 @@ CREATE TABLE IF NOT EXISTS suggestion_votes (
 -- MISSING_COLUMNS self-heal in src/utils/database.js on startup.
 --   ALTER TABLE guild_settings ADD COLUMN ticket_button_label VARCHAR(80) NULL;
 --
+-- Per-panel ticket ping roles (added 1.16.21, 2026-12-06): roles pinged in
+-- the new ticket channel when a ticket is opened — several per panel
+-- (ticket_panels.ping_role_ids), plus a global list for the default panel
+-- (guild_settings.ticket_ping_role_ids). Fresh installs get them from the
+-- CREATE TABLEs above; existing installs get them from the MISSING_COLUMNS
+-- self-heal in src/utils/database.js on startup.
+--   ALTER TABLE ticket_panels ADD COLUMN ping_role_ids JSON NULL;
+--   ALTER TABLE guild_settings ADD COLUMN ticket_ping_role_ids JSON NULL;
+--
 -- Per-guild command prefix (added 1.16.8, 2026-11-20). NULL = no prefix
 -- configured; the bot loads prefixes into memory at startup
 -- (src/utils/guildPrefixes.js). Config only for now — slash commands are
@@ -902,6 +912,7 @@ CREATE TABLE IF NOT EXISTS ticket_panels (
   message_id VARCHAR(32) NULL,
   category_id VARCHAR(32) NULL,
   staff_role_id VARCHAR(32) NULL,
+  ping_role_ids JSON NULL,
   title VARCHAR(256) NOT NULL,
   description TEXT NULL,
   created_by VARCHAR(32) NULL,

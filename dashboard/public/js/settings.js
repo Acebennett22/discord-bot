@@ -154,7 +154,11 @@
       // 1.11.x: ticket panels, invite role rules, countdowns, emojis.
       'add-ticket-panel-form': async () => {
         const fd = new FormData(form);
-        await AceBot.postJSON(api('/ticket-panels'), Object.fromEntries(fd));
+        // 1.16.21: a multi-select collapses to one value under
+        // Object.fromEntries — keep every selected ping role.
+        const body = Object.fromEntries(fd);
+        body.pingRoleIds = fd.getAll('pingRoleIds');
+        await AceBot.postJSON(api('/ticket-panels'), body);
         AceBot.toast('Ticket panel created');
         await AceBot.refreshSection('#ticket-panels-list');
         form.reset();
@@ -285,6 +289,25 @@
         form.reset();
       },
     };
+    // 1.16.21: per-panel ticket ping roles — one small form per panel
+    // row in the panels table (class, not id, since there are several).
+    if (form.classList && form.classList.contains('panel-ping-roles-form')) {
+      e.preventDefault();
+      const btn = form.querySelector('button[type=submit]');
+      const original = btn ? btn.textContent : '';
+      if (btn) { btn.textContent = 'Saving…'; btn.disabled = true; }
+      try {
+        const fd = new FormData(form);
+        await AceBot.postJSON(api('/ticket-panels/' + form.dataset.panelId + '/ping-roles'), { pingRoleIds: fd.getAll('pingRoleIds') });
+        AceBot.toast('Ping roles saved');
+        await AceBot.refreshSection('#ticket-panels-list');
+      } catch (err) {
+        AceBot.toast('Failed: ' + err.message, 'error');
+      } finally {
+        if (btn) { btn.textContent = original; btn.disabled = false; }
+      }
+      return;
+    }
     if (!handlers[id]) return; // generic API forms are handled by app.js
     e.preventDefault();
     const btn = form.querySelector('button[type=submit]');

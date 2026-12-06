@@ -748,6 +748,11 @@ app.get('/guilds/:id/:module', requireAuth, requireGuildAccess, async (req, res)
     // prestige leaderboard (leveling), countdowns (scheduled), emojis.
     if (module === 'tickets') {
       ticketPanels = await db.query('SELECT * FROM ticket_panels WHERE guild_id = ? ORDER BY id', [id]).catch(() => []) || [];
+      // 1.16.21: normalize each panel's ping roles for the template —
+      // mysql2 returns JSON columns parsed, older rows may hold a string,
+      // and pre-migration rows have no column at all.
+      const { normalizePingRoleIds } = require('./utils/tickets');
+      ticketPanels = ticketPanels.map((p) => ({ ...p, pingRoleIds: normalizePingRoleIds(p.ping_role_ids) }));
     }
     if (module === 'invites') {
       inviteRoleRules = await db.query('SELECT * FROM invite_role_rules WHERE guild_id = ? ORDER BY invite_code', [id]).catch(() => []) || [];
@@ -912,6 +917,14 @@ app.post('/api/guilds/:id/settings', requireAuth, requireGuildAccess, async (req
   if ('ticketCategoryId' in body) setChannel('ticketCategoryId', body.ticketCategoryId);
   if ('ticketLogChannelId' in body) setChannel('ticketLogChannelId', body.ticketLogChannelId);
   if ('ticketSupportRoleId' in body) setRole('ticketSupportRoleId', body.ticketSupportRoleId);
+  // 1.16.21: global ping roles for the default ticket panel — several
+  // roles, pinged in the new ticket channel when a ticket is opened.
+  // Accepts an array (JSON post / multi-select) or a single id (plain
+  // form post); unknown ids are dropped, an empty selection clears.
+  if ('ticketPingRoleIds' in body) {
+    const list = Array.isArray(body.ticketPingRoleIds) ? body.ticketPingRoleIds : (body.ticketPingRoleIds ? [body.ticketPingRoleIds] : []);
+    patch.ticketPingRoleIds = [...new Set(list.map((r) => String(r)).filter((r) => roleIds.has(r)))];
+  }
   if ('ticketButtonLabel' in body) {
     const { validateTicketButtonLabel } = require('./utils/tickets');
     const err = validateTicketButtonLabel(body.ticketButtonLabel);
@@ -2020,7 +2033,7 @@ app.delete('/api/guilds/:id/streamers/:streamerId', requireAuth, requireGuildAcc
 // Create a panel (posts the panel message to Discord) or delete one.
 app.post('/api/guilds/:id/ticket-panels', requireAuth, requireGuildAccess, async (req, res) => {
   if (!db.isEnabled()) return res.status(503).json({ error: 'Database unavailable.' });
-  const { title, description, channelId, categoryId, staffRoleId } = req.body || {};
+  const { title, description, channelId, categoryId, staffRoleId, pingRoleIds } = req.body || {};
   if (!title || typeof title !== 'string' || title.length > 256) return res.status(400).json({ error: 'A panel title (max 256 chars) is required.' });
   const { channels, roles } = await guildChannelsRoles(req.params.id).catch(() => ({ channels: [], roles: [] }));
   const channelIds = new Set(channels.map((c) => c.id));
@@ -2028,8 +2041,12 @@ app.post('/api/guilds/:id/ticket-panels', requireAuth, requireGuildAccess, async
   if (!channelId || !channelIds.has(channelId)) return res.status(400).json({ error: 'Pick a text channel for the panel.' });
   if (categoryId && !channels.some((c) => c.id === categoryId && c.type === 4)) return res.status(400).json({ error: 'Category does not exist in this server.' });
   if (staffRoleId && !roleIds.has(staffRoleId)) return res.status(400).json({ error: 'Staff role does not exist in this server.' });
+  // 1.16.21: ping roles for this panel — several, all validated against
+  // the guild; unknown ids are dropped.
+  const pingList = Array.isArray(pingRoleIds) ? pingRoleIds : (pingRoleIds ? [pingRoleIds] : []);
+  const cleanPingRoles = [...new Set(pingList.map((r) => String(r)).filter((r) => roleIds.has(r)))];
   const { createPanel, ticketPanelEmbed, ticketPanelRow, resolveTicketButtonLabel } = require('./utils/tickets');
-  const panel = await createPanel(req.params.id, { channelId, categoryId: categoryId || null, staffRoleId: staffRoleId || null, title, description: description || null, createdBy: req.session.user.id });
+  const panel = await createPanel(req.params.id, { channelId, categoryId: categoryId || null, staffRoleId: staffRoleId || null, title, description: description || null, createdBy: req.session.user.id, pingRoleIds: cleanPingRoles });
   if (!panel) return res.status(503).json({ error: 'Could not create the panel.' });
   try {
     const buttonLabel = resolveTicketButtonLabel(await getGuildSettings(req.params.id));
@@ -2076,6 +2093,24 @@ app.delete('/api/guilds/:id/ticket-panels/:panelId', requireAuth, requireGuildAc
   const panel = await deletePanel(req.params.id, req.params.panelId);
   if (!panel) return res.status(404).json({ error: 'Panel not found.' });
   res.json({ ok: true });
+});
+
+// Set a panel's ping roles (1.16.21): several roles, pinged in the new
+// ticket channel when a ticket is opened from this panel. Replaces the
+// panel's list outright — an empty list clears it (the panel then falls
+// back to the global ticket ping roles).
+app.post('/api/guilds/:id/ticket-panels/:panelId/ping-roles', requireAuth, requireGuildAccess, async (req, res) => {
+  if (!db.isEnabled()) return res.status(503).json({ error: 'Database unavailable.' });
+  const { pingRoleIds } = req.body || {};
+  const { roles } = await guildChannelsRoles(req.params.id).catch(() => ({ channels: [], roles: [] }));
+  const roleIds = new Set(roles.map((r) => r.id));
+  const list = Array.isArray(pingRoleIds) ? pingRoleIds : (pingRoleIds ? [pingRoleIds] : []);
+  const clean = [...new Set(list.map((r) => String(r)).filter((r) => roleIds.has(r)))];
+  const { setPanelPingRoles } = require('./utils/tickets');
+  const panel = await setPanelPingRoles(req.params.id, req.params.panelId, clean);
+  if (!panel) return res.status(404).json({ error: 'Panel not found.' });
+  await staffUtils.audit(req.session.user.id, 'ticket.ping-roles', String(panel.id), `panel #${panel.id} "${panel.title}" ping roles: ${clean.join(', ') || 'none'}`).catch(() => {});
+  res.json({ ok: true, id: panel.id, pingRoleIds: clean });
 });
 
 // --- Invite role rules (1.11.6) ------------------------------------------------

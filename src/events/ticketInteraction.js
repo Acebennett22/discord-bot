@@ -86,7 +86,13 @@ module.exports = {
       }
       const channel = await tickets.createTicketChannel(interaction.guild, interaction.user, subject, settings, channelOpts);
       const ticket = await tickets.createTicketRecord(interaction.guildId, channel.id, interaction.user.id, subject, panel ? panel.id : null);
-      await channel.send({ content: `<@${interaction.user.id}>`, embeds: [tickets.ticketOpenEmbed(ticket, interaction.user.tag)], components: [tickets.ticketControlRow()] });
+      // 1.16.21: ping the panel's configured roles (else the global
+      // ticket ping roles for the default panel) in the new ticket
+      // channel. Only roles that still exist in the guild are pinged.
+      const pingRoleIds = tickets.resolveTicketPingRoles(panel, settings);
+      const roleMentions = await tickets.buildTicketPingMentions(interaction.guild, pingRoleIds);
+      const openContent = [`<@${interaction.user.id}>`, ...roleMentions].join(' ');
+      await channel.send({ content: openContent, embeds: [tickets.ticketOpenEmbed(ticket, interaction.user.tag)], components: [tickets.ticketControlRow()] });
       return interaction.editReply({ embeds: [successEmbed('Ticket created', `🎫 Your ticket is ready: <#${channel.id}>`)] });
     }
 

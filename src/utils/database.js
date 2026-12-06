@@ -63,6 +63,8 @@ const MISSING_COLUMNS = [
   ['giveaways', 'bonus_entries', 'INT NULL'],
   ['polls', 'final_counts', 'JSON NULL'],
   ['guild_settings', 'ticket_button_label', 'VARCHAR(80) NULL'],
+  ['guild_settings', 'ticket_ping_role_ids', 'JSON NULL'],
+  ['ticket_panels', 'ping_role_ids', 'JSON NULL'],
   ['guild_settings', 'prefix', 'VARCHAR(32) NULL'],
 ];
 
