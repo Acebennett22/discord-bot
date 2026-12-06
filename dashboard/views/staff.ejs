@@ -92,7 +92,7 @@
       <p class="muted">Restore: <code>node scripts/restore-db.js &lt;file&gt; --confirm</code> (overwrites the database), or manually: <code>gunzip -c backups/&lt;file&gt; | mysql -u user -p database</code>.</p>
       <h2>💾 Server backups</h2>
       <p class="muted">Snapshots of a server's roles, channels, and bot settings (JSON in <code>backups/</code>). Message history is NOT backed up. Restore is non-destructive by default — roles/channels that don't exist are created, existing ones are updated by name, nothing is deleted unless "replace" is checked.</p>
-      <form id="serverbackup-create-form">
+      <form id="serverbackup-create-form"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <label>Server</label>
         <select name="guildId"><% data.guilds.forEach(g => { %><option value="<%= g.id %>"><%= g.name %></option><% }); %></select>
         <label>Backup name</label>
@@ -131,7 +131,7 @@
       <p><strong>Currently showing:</strong> <span data-overview="presence"><%= data.presenceState ? `${data.presenceState.current_type || ''} ${data.presenceState.current_text || ''} <span class="muted">(as of ${data.presenceState.updated_at})</span>` : '— (bot hasn\'t reported an activity yet, or the DB is down)' %></span></p>
       <button class="btn" id="presence-rotate">🔄 Rotate now</button>
       <p id="presence-rotate-result" class="muted"></p>
-      <form id="presence-templates-form">
+      <form id="presence-templates-form"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <label>Activity templates (one per line — plain text defaults to Watching, or <code>Type: text</code>, e.g. <code>Playing: with {users} users</code>)</label>
         <textarea name="templates" rows="5"><% (data.presenceTemplates || []).forEach(t => { %><%= typeof t === 'string' ? t : `${t.type}: ${t.text}` %>
 <% }); %></textarea>
@@ -186,7 +186,7 @@
       <% }); %></table>
       </div>
       <h2>Add staff</h2>
-      <form id="add-staff-form">
+      <form id="add-staff-form"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <label>Discord user ID</label>
         <input type="text" name="userId" placeholder="123456789012345678" required>
         <label>Role</label>
@@ -213,7 +213,7 @@
       </div>
       <% if (!data.accounts.length) { %><p class="muted">No local accounts yet — create the first one below.</p><% } %>
       <h2>Create account</h2>
-      <form id="add-account-form">
+      <form id="add-account-form"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <label>Username</label>
         <input type="text" name="username" placeholder="username" required>
         <label>Password</label>
@@ -227,7 +227,7 @@
     <% if (section === 'broadcast') { %>
       <h1>Broadcast announcement</h1>
       <p class="muted">Owner only. Sends an embed announcement. Pick one server + channel, or a channel <em>name</em> to hit that channel in every server. Sends are spaced out to stay within Discord rate limits, and every broadcast is logged.</p>
-      <form id="broadcast-form">
+      <form id="broadcast-form"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <label>Server (leave blank for ALL servers)</label>
         <select name="guildId"><option value="">— All servers —</option>
           <% data.guilds.forEach(g => { %><option value="<%= g.id %>"><%= g.name %></option><% }); %>
@@ -271,7 +271,7 @@
         <p><strong>Raid watch:</strong> <%= data.raid.inRaidWindow ? `🚨 ACTIVE — ${data.raid.joinsLastWindow} joins in the last ${data.raid.windowSeconds}s (threshold ${data.raid.raidThreshold})` : `calm — ${data.raid.joinsLastWindow} joins in the last ${data.raid.windowSeconds}s` %></p>
       <% } %>
       <h2>Settings for this server</h2>
-      <form method="post" action="/staff/bottracking/settings" id="bottracking-settings-form">
+      <form method="post" action="/staff/bottracking/settings" id="bottracking-settings-form"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <input type="hidden" name="guildId" value="<%= data.guildId %>">
         <label>Score threshold (default <%= data.defaults.threshold %>)</label>
         <input type="number" name="threshold" min="0" max="100" value="<%= data.botSettings?.botThreshold ?? '' %>" placeholder="<%= data.defaults.threshold %>">
@@ -319,7 +319,7 @@
         <div><button class="btn" type="submit">Show</button></div>
       </form>
       <h2>Settings for this server</h2>
-      <form method="post" action="/staff/antinuke/settings" id="antinuke-settings-form">
+      <form method="post" action="/staff/antinuke/settings" id="antinuke-settings-form"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <input type="hidden" name="guildId" value="<%= data.guildId %>">
         <label class="toggle"><input type="checkbox" name="enabled" value="true" <%= data.antinukeSettings?.antinukeEnabled ? 'checked' : '' %>><span class="track"></span><span>Anti-nuke enabled</span></label>
         <label>Action at threshold</label>
@@ -366,7 +366,7 @@
     <% } %>
   </section>
 </div>
-<script>window.ACEBOT_PAGE = { page: 'staff' };</script>
+<script nonce="<%= cspNonce %>">window.ACEBOT_PAGE = { page: 'staff' };</script>
 <script src="/js/embed-creator.js" defer></script>
 <script src="/js/staff.js" defer></script>
 

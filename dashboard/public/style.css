@@ -45,6 +45,8 @@ header{
 }
 header a{color:#fff;text-decoration:none}
 header a:not(.btn):not(.brand){padding:6px 10px;border-radius:8px;transition:background .15s ease,color .15s ease}
+header button.linklike{background:none;border:0;color:#fff;font:inherit;padding:6px 10px;border-radius:8px;cursor:pointer;transition:background .15s ease,color .15s ease}
+header button.linklike:hover{background:rgba(255,255,255,.06)}
 header a:not(.btn):not(.brand):hover{background:rgba(255,255,255,.06)}
 header .brand{font-weight:700;font-size:16px}
 header .brand:hover{color:#c7cbfc}

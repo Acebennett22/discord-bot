@@ -7,6 +7,47 @@
 (function () {
   'use strict';
 
+  // --- CSRF (M-16, 2.0.0) ---------------------------------------------------
+  // Every state-changing request must carry the session's CSRF token.
+  // The server renders it into <meta name="csrf-token"> (partials/header)
+  // and into hidden _csrf fields on plain forms. Plain forms submit the
+  // field; fetch calls get the header here, so every call site — including
+  // the raw fetch() calls in settings.js / staff.js / setup.js — is
+  // covered without touching each one. Same-origin mutating requests only.
+  function csrfToken() {
+    const meta = document.querySelector('meta[name="csrf-token"]');
+    return meta ? meta.content : '';
+  }
+  const nativeFetch = window.fetch.bind(window);
+  window.fetch = function (input, init) {
+    const url = typeof input === 'string' ? input : (input && input.url) || '';
+    const method = (init && init.method) || (input && input.method) || 'GET';
+    if (/^(POST|PUT|PATCH|DELETE)$/i.test(method) && url && (url.startsWith('/') || url.startsWith(window.location.origin))) {
+      const token = csrfToken();
+      if (token) {
+        init = init || {};
+        const headers = new Headers(init.headers || {});
+        headers.set('X-CSRF-Token', token);
+        init.headers = headers;
+      }
+    }
+    return nativeFetch(input, init);
+  };
+
+  // Avatar fallback (was an inline onerror handler in the header — CSP
+  // blocks inline event handlers, so this runs from here instead).
+  function bindAvatarFallbacks() {
+    document.querySelectorAll('img.user-avatar').forEach((img) => {
+      const hide = () => {
+        img.style.display = 'none';
+        const fb = img.nextElementSibling;
+        if (fb && fb.classList.contains('user-avatar-fallback')) fb.style.display = 'inline-flex';
+      };
+      img.addEventListener('error', hide);
+      if (img.complete && img.naturalWidth === 0) hide();
+    });
+  }
+
   // --- Toasts ---------------------------------------------------------------
   function ensureToastWrap() {
     let wrap = document.getElementById('toast-wrap');
@@ -101,8 +142,14 @@
         if (btn) { btn.textContent = 'Saving…'; btn.disabled = true; }
         try {
           const data = formToJSON(form);
-          await postJSON(form.action, data);
-          toast(form.dataset.successMessage || 'Settings saved');
+          const result = await postJSON(form.action, data);
+          // M-13: a save can report warnings (e.g. unknown ids ignored) —
+          // surface them instead of a plain "Settings saved".
+          if (result && Array.isArray(result.warnings) && result.warnings.length) {
+            toast('Saved with warnings: ' + result.warnings.join(' '), 'error');
+          } else {
+            toast(form.dataset.successMessage || 'Settings saved');
+          }
           form.dispatchEvent(new CustomEvent('acebot:saved', { bubbles: true }));
         } catch (err) {
           toast('Save failed: ' + err.message, 'error');
@@ -181,5 +228,5 @@
 
   window.AceBot = { toast, postJSON, getJSON, del, confirmAction, formToJSON, bindApiForms, refreshSection, removeRow, refreshEvery, esc };
 
-  document.addEventListener('DOMContentLoaded', () => { bindApiForms(); bindWelcomePreview(); });
+  document.addEventListener('DOMContentLoaded', () => { bindApiForms(); bindWelcomePreview(); bindAvatarFallbacks(); });
 })();

@@ -148,7 +148,9 @@ async function setSettings(guildId, patch) {
   const current = await getSettings(guildId);
   const next = { ...current, ...patch };
   if (!db.isEnabled()) return { saved: false, settings: next };
-  await db.query(
+  // M-14: db.query() swallows errors — use queryDetailed so a failed
+  // write reports saved: false instead of saved: true.
+  const { error } = await db.queryDetailed(
     `INSERT INTO automod_settings (guild_id, enabled, spam_max_messages, spam_window_seconds, spam_action, spam_timeout_minutes, banned_words, block_links, block_invites, exempt_roles, exempt_channels, log_channel_id, dup_enabled, dup_max, caps_enabled, caps_min_length, caps_percent, mention_enabled, mention_max, link_max, antispam_action)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON DUPLICATE KEY UPDATE enabled = VALUES(enabled), spam_max_messages = VALUES(spam_max_messages),
@@ -167,6 +169,10 @@ async function setSettings(guildId, patch) {
      next.dupEnabled ? 1 : 0, next.dupMax, next.capsEnabled ? 1 : 0, next.capsMinLength, next.capsPercent,
      next.mentionEnabled ? 1 : 0, next.mentionMax, next.linkMax, next.antispamAction],
   );
+  if (error) {
+    console.warn('[automod] setSettings write failed:', error.message);
+    return { saved: false, settings: next };
+  }
   // 1.16.20: keep the new log_channels table in sync — only when the log
   // channel actually changed, so a save that only flips filters never
   // touches it.
