@@ -10,8 +10,13 @@ const db = require('./database');
 const { getGuildSettings } = require('./guildSettings');
 const { errorEmbed, successEmbed } = require('./embeds');
 
-// userId -> { guildId, answer, question, expiresAt }
+// guildId:userId -> { guildId, answer, question, expiresAt }
+// Keyed by guild AND user (L-16): keying by user only meant a user
+// verifying in two guilds overwrote their own challenge, and the first
+// guild's answer then failed with "Challenge expired".
 const pendingChallenges = new Map();
+
+function challengeKey(guildId, userId) { return `${guildId}:${userId}`; }
 
 function makeMathChallenge() {
   const a = 2 + Math.floor(Math.random() * 9);
@@ -33,13 +38,22 @@ async function grantVerification(member, mode) {
   if (!roleId) return { ok: false, reason: 'No verification role is set up yet — ask an admin to run /verify-setup.' };
   const role = member.guild.roles.cache.get(roleId);
   if (!role) return { ok: false, reason: 'The verification role no longer exists — ask an admin to re-run /verify-setup.' };
-  await member.roles.add(role).catch(() => null);
-  if (db.isEnabled()) {
-    await db.query(
-      'INSERT INTO verification_logs (guild_id, user_id, mode, status) VALUES (?, ?, ?, ?)',
-      [member.guild.id, member.id, mode, 'granted'],
-    );
+  // H-12: capture the result — the old `.catch(() => null)` swallowed a
+  // failed role add (bot role below the verification role, missing Manage
+  // Roles, role deleted mid-flight) and the function still returned
+  // ok: true and logged 'granted', telling the user "You're verified"
+  // while they had no role. On failure return ok: false and log 'failed'.
+  let addError = null;
+  try {
+    await member.roles.add(role);
+  } catch (err) {
+    addError = err;
   }
+  if (addError) {
+    await logVerification(member.guild.id, member.id, mode, 'failed');
+    return { ok: false, reason: `The bot could not grant the verification role (${addError.message}) — ask an admin to check the bot's role position and permissions.` };
+  }
+  await logVerification(member.guild.id, member.id, mode, 'granted');
   return { ok: true, role };
 }
 
@@ -67,7 +81,7 @@ async function onMemberJoin(member) {
 
 function openCaptchaModal(interaction) {
   const challenge = makeMathChallenge();
-  pendingChallenges.set(interaction.user.id, {
+  pendingChallenges.set(challengeKey(interaction.guildId, interaction.user.id), {
     guildId: interaction.guildId,
     answer: challenge.answer,
     question: challenge.question,
@@ -86,12 +100,21 @@ function openCaptchaModal(interaction) {
 }
 
 async function answerCaptcha(interaction) {
-  const pending = pendingChallenges.get(interaction.user.id);
+  const key = challengeKey(interaction.guildId, interaction.user.id);
+  const pending = pendingChallenges.get(key);
   if (!pending || pending.expiresAt < Date.now() || pending.guildId !== interaction.guildId) {
-    pendingChallenges.delete(interaction.user.id);
+    pendingChallenges.delete(key);
     return interaction.reply({ embeds: [errorEmbed('Challenge expired', 'Click the Verify button again to get a new question.')], flags: MessageFlags.Ephemeral });
   }
-  pendingChallenges.delete(interaction.user.id);
+  // L-16: the button path checks verificationEnabled, but the modal-submit
+  // path never did — a challenge issued before an admin disabled
+  // verification still granted the role. Void the challenge instead.
+  const settings = await getGuildSettings(interaction.guildId).catch(() => null);
+  if (!settings?.verificationEnabled) {
+    pendingChallenges.delete(key);
+    return interaction.reply({ embeds: [errorEmbed('Verification is off', 'The verification gate is not enabled in this server.')], flags: MessageFlags.Ephemeral });
+  }
+  pendingChallenges.delete(key);
   const given = interaction.fields.getTextInputValue('verify:answer').trim();
   if (given !== pending.answer) {
     await logVerification(interaction.guildId, interaction.user.id, 'captcha', 'failed');
@@ -104,5 +127,5 @@ async function answerCaptcha(interaction) {
 
 module.exports = {
   makeMathChallenge, verifyPanelComponents, grantVerification, logVerification,
-  onMemberJoin, openCaptchaModal, answerCaptcha, pendingChallenges,
+  onMemberJoin, openCaptchaModal, answerCaptcha, pendingChallenges, challengeKey,
 };

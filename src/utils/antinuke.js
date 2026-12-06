@@ -8,6 +8,13 @@
 //     prevent the first deletions. See src/events/antinukeEvents.js.
 //   - NEVER acts on the guild owner or the bot itself. Whitelisted roles
 //     (setting antinukeWhitelistRoles) are skipped.
+//   - Routine moderation is never counted (H-10, 2.0.0): a ban/kick by
+//     someone holding the matching permission (BanMembers/KickMembers) is
+//     their job, not a raid — a mod banning 5 raid accounts must not be
+//     antinuked for it. Administrators still count for channel/role
+//     destruction, but only toward a much higher threshold (3x the normal
+//     one, minimum 15), so a cleanup of a few channels is safe while a
+//     real nuke still trips it.
 // INTEGRATION REQUIRED (not done here — this file only reads the settings):
 //   guild_settings columns antinuke_enabled TINYINT DEFAULT 0,
 //   antinuke_action VARCHAR(16) DEFAULT 'kick', antinuke_threshold INT
@@ -25,6 +32,36 @@ const errorLogger = require('./errorLogger');
 const WINDOW_MS = 60_000;
 const DEFAULT_THRESHOLD = 5;
 const DEFAULT_ACTION = 'kick';
+
+// H-10: bans/kicks by a member holding the matching Discord permission
+// are routine moderation and are never counted toward the threshold.
+const MOD_ACTION_PERMISSIONS = { member_ban: 'BanMembers', member_kick: 'KickMembers' };
+
+// H-10: administrators count toward a much higher threshold than everyone
+// else, so a channel/role cleanup is safe while a real nuke still trips it.
+const ADMIN_THRESHOLD_MULTIPLIER = 3;
+const ADMIN_THRESHOLD_MIN = 15;
+
+function adminThreshold(threshold) {
+  return Math.max((threshold ?? DEFAULT_THRESHOLD) * ADMIN_THRESHOLD_MULTIPLIER, ADMIN_THRESHOLD_MIN);
+}
+
+// True when this event is routine moderation, not destruction: a ban/kick
+// performed by someone holding the matching permission. `member` may be
+// null (executor left / could not be fetched) — then it is NOT routine,
+// so the event still counts.
+function isRoutineModeration(member, action) {
+  const perm = MOD_ACTION_PERMISSIONS[action];
+  return Boolean(member && perm && member.permissions?.has(perm));
+}
+
+// The count at which anti-nuke acts for this executor: administrators get
+// the much higher admin threshold, everyone else the guild threshold.
+function thresholdFor(settings, member) {
+  const threshold = settings?.threshold ?? DEFAULT_THRESHOLD;
+  if (member?.permissions?.has('Administrator')) return adminThreshold(threshold);
+  return threshold;
+}
 
 // guildId:userId -> [epoch ms, ...] of destructive actions in the window.
 const windows = new Map();
@@ -85,10 +122,13 @@ async function recordEvent(guildId, userId, action, targetId) {
   return times.length;
 }
 
-// True when the user's rolling-60s count reaches the guild threshold.
-async function checkThreshold(guild, userId) {
+// True when the user's rolling-60s count reaches the threshold that
+// applies to them — the higher admin threshold for administrators (H-10).
+// `member` is the executor's GuildMember (null when unknown); pass it so
+// administrators are judged against their own threshold.
+async function checkThreshold(guild, userId, member = null) {
   const settings = await getAntinukeSettings(guild.id);
-  return countRecentEvents(guild.id, userId) >= settings.threshold;
+  return countRecentEvents(guild.id, userId) >= thresholdFor(settings, member);
 }
 
 async function alertOwnerAndLog(guild, user, action, count) {
@@ -137,7 +177,13 @@ async function takeAction(guild, user, action) {
 
   const chosen = action || settings.action || DEFAULT_ACTION;
   const count = countRecentEvents(guild.id, user.id);
-  const reason = `Anti-nuke: ${count} destructive actions in 60s (threshold ${settings.threshold})`;
+  // H-10: administrators only get acted on at the much higher admin
+  // threshold (a direct takeAction caller bypasses checkThreshold, so the
+  // same bar is enforced here).
+  if (member.permissions?.has('Administrator') && count < thresholdFor(settings, member)) {
+    return { acted: false, reason: `Target holds Administrator — anti-nuke only acts on administrators at ${thresholdFor(settings, member)}+ destructive actions in 60s (currently ${count}).` };
+  }
+  const reason = `Anti-nuke: ${count} destructive actions in 60s (threshold ${thresholdFor(settings, member)})`;
   let detail = '';
   try {
     if (chosen === 'ban') {
@@ -181,4 +227,5 @@ module.exports = {
   recordEvent, checkThreshold, takeAction,
   countRecentEvents, resetWindowCache, parseWhitelist,
   getAntinukeSettings, WINDOW_MS, DEFAULT_THRESHOLD, DEFAULT_ACTION,
+  isRoutineModeration, thresholdFor, adminThreshold,
 };

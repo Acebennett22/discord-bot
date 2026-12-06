@@ -64,6 +64,8 @@ module.exports = {
          VALUES (?, ?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE action = VALUES(action), severity = VALUES(severity), created_by = VALUES(created_by)`,
         [interaction.guildId, type, value, action, severity, interaction.user.id],
       );
+      // L-21: drop the cached rules so the new rule applies immediately.
+      contentFilter.invalidateRules(interaction.guildId);
       return interaction.reply({ embeds: [successEmbed('Rule added', type === 'word'
         ? `Messages containing **${value}** (word-boundary match) will now be handled with **${action}** (${severity} severity).`
         : `Links to **${value}** (and its subdomains) will now be handled with **${action}** (${severity} severity).`)] });
@@ -72,6 +74,8 @@ module.exports = {
     if (!result || result.affectedRows === 0) {
       return interaction.reply({ embeds: [errorEmbed('Not found', `No ${type} rule for **${value}**.`)] });
     }
+    // L-21: drop the cached rules so the removal applies immediately.
+    contentFilter.invalidateRules(interaction.guildId);
     return interaction.reply({ embeds: [successEmbed('Rule removed', `**${value}** (${type}) is no longer blocked by the content filter.`)] });
   },
 };

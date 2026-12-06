@@ -1,5 +1,14 @@
 // Slowmode presets (1.7.3): per-channel day/night slowmode schedules.
 // A timer (every 15 min) applies the right slowmode for the current hour.
+//
+// TIMEZONE (L-21): schedules key off the HOST's local hour
+// (applySchedule uses `new Date().getHours()` with no timezone argument),
+// not any per-guild timezone — there is no guild timezone setting, so
+// "night" follows the server clock on the machine the bot runs on. A guild
+// in another timezone sees night start/end at the host's hours, not its
+// own. If per-guild timezones are ever wanted, they need a guild_settings
+// column + a TZ-aware hour lookup here; until then this is documented,
+// not silently assumed, and /slowmode-schedule says so in its reply.
 const db = require('./database');
 const errorLogger = require('./errorLogger');
 

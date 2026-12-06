@@ -2,7 +2,7 @@ const { SlashCommandBuilder, PermissionFlagsBits } = require('discord.js');
 const { successEmbed, errorEmbed, infoEmbed } = require('../../utils/embeds');
 const db = require('../../utils/database');
 const { getGuildSettings, setGuildSettings } = require('../../utils/guildSettings');
-const { parseWhitelist } = require('../../utils/antinuke');
+const { parseWhitelist, adminThreshold } = require('../../utils/antinuke');
 const { resolveLogChannel } = require('../../utils/logChannels');
 
 module.exports = {
@@ -34,7 +34,12 @@ module.exports = {
       const whitelist = parseWhitelist(current.antInukeWhitelistRoles);
       // 1.16.20: effective anti-nuke log channel (per-type, else master).
       const antinukeLogChannelId = await resolveLogChannel(interaction.guildId, 'antinuke');
-      return interaction.reply({ embeds: [infoEmbed('🛡️ Anti-nuke settings', `**Enabled:** ${current.antInukeEnabled ?? false ? 'Yes' : 'No'}\n**Action:** ${current.antInukeAction || 'kick'}\n**Threshold:** ${current.antInukeThreshold ?? 5} destructive actions in 60s\n**Whitelisted roles:** ${whitelist.length ? whitelist.map((id) => `<@&${id}>`).join(', ') : 'None'}\n**Log channel:** ${antinukeLogChannelId ? `<#${antinukeLogChannelId}>` : 'Not set (falls back to the master log channel)'}\n\nRe-run with options to change any of these.`)] });
+      // H-10: say plainly what protects routine moderation when nothing
+      // is whitelisted, so an admin enabling anti-nuke is not surprised.
+      const noWhitelistNote = (current.antInukeEnabled && !whitelist.length)
+        ? `\n\n⚠️ No roles are whitelisted. Routine moderation is still safe: bans/kicks by someone with Ban/Kick Members are never counted, and administrators only trip anti-nuke at **${adminThreshold(current.antInukeThreshold ?? 5)}+** destructive actions in 60s. Whitelist a role to exempt it entirely.`
+        : '';
+      return interaction.reply({ embeds: [infoEmbed('🛡️ Anti-nuke settings', `**Enabled:** ${current.antInukeEnabled ?? false ? 'Yes' : 'No'}\n**Action:** ${current.antInukeAction || 'kick'}\n**Threshold:** ${current.antInukeThreshold ?? 5} destructive actions in 60s\n**Whitelisted roles:** ${whitelist.length ? whitelist.map((id) => `<@&${id}>`).join(', ') : 'None'}\n**Log channel:** ${antinukeLogChannelId ? `<#${antinukeLogChannelId}>` : 'Not set (falls back to the master log channel)'}\n\nRe-run with options to change any of these.${noWhitelistNote}`)] });
     }
 
     const patch = {};
@@ -56,6 +61,10 @@ module.exports = {
     if (action !== null) lines.push(`Action: **${action}**`);
     if (threshold !== null) lines.push(`Threshold: **${threshold}** destructive actions in 60s`);
     if (whitelistRole) lines.push(`Whitelisted role added: <@&${whitelistRole.id}> (total: ${whitelist.length})`);
-    return interaction.reply({ embeds: [successEmbed('Anti-nuke updated', `${lines.join('\n')}\n\nCurrent: enabled **${settings.antInukeEnabled ?? false ? 'Yes' : 'No'}** · action **${settings.antInukeAction || 'kick'}** · threshold **${settings.antInukeThreshold ?? 5}**${saved ? '' : '\n⚠️ Database unavailable — these settings are cached in memory only and will be lost on restart.'}`)] });
+    // H-10: warn when anti-nuke is on with nothing whitelisted.
+    const noWhitelistNote = (settings.antInukeEnabled && !whitelist.length)
+      ? `\n\n⚠️ No roles are whitelisted. Routine moderation is still safe: bans/kicks by someone with Ban/Kick Members are never counted, and administrators only trip anti-nuke at **${adminThreshold(settings.antInukeThreshold ?? 5)}+** destructive actions in 60s.`
+      : '';
+    return interaction.reply({ embeds: [successEmbed('Anti-nuke updated', `${lines.join('\n')}\n\nCurrent: enabled **${settings.antInukeEnabled ?? false ? 'Yes' : 'No'}** · action **${settings.antInukeAction || 'kick'}** · threshold **${settings.antInukeThreshold ?? 5}**${saved ? '' : '\n⚠️ Database unavailable — these settings are cached in memory only and will be lost on restart.'}${noWhitelistNote}`)] });
   },
 };

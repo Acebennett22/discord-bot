@@ -10,13 +10,23 @@
 // only act AFTER the damage has started; it cannot prevent the first
 // deletions. All counting/action logic lives in src/utils/antinuke.js.
 const { Events, AuditLogEvent } = require('discord.js');
-const { recordEvent, checkThreshold, takeAction } = require('../utils/antinuke');
+const {
+  recordEvent, checkThreshold, takeAction,
+  isRoutineModeration,
+} = require('../utils/antinuke');
 
 const AUDIT_RECENT_MS = 30_000; // audit entries older than this are stale
 
-// Best-effort executor lookup: prefer an entry whose target matches and
-// which is fresh; otherwise fall back to the freshest entry of that type.
-// Returns a user id string, or null when nothing usable is found.
+// Best-effort executor lookup: only an entry whose target matches (and
+// which is fresh) counts. There is deliberately NO fallback to the
+// freshest entry of that type (H-09): audit entries lag a few seconds, so
+// during near-simultaneous deletions the freshest entry is usually
+// someone else's action — attributing it here got an innocent admin/mod
+// blamed for another person's deletion, and a voluntary leave within 30s
+// of an unrelated kick counted as another kick by that kicker. Accept the
+// false negative over the false positive, exactly like
+// src/utils/resolveActor.js. Returns a user id string, or null when
+// nothing usable is found.
 async function resolveExecutor(guild, auditType, targetId) {
   let logs;
   try {
@@ -29,21 +39,25 @@ async function resolveExecutor(guild, auditType, targetId) {
   const match = targetId
     ? fresh.find((e) => e.target?.id === targetId)
     : fresh[0];
-  const chosen = match || fresh[0];
-  return chosen?.executor?.id || null;
+  return match?.executor?.id || null;
 }
 
 // Shared pipeline: record the action, and if the user hit the threshold,
 // take the configured action. The bot's own actions and the guild owner's
 // are never counted — the bot deletes channels itself (tickets, temp VC),
-// and the owner can never be acted on.
+// and the owner can never be acted on. Routine moderation is never
+// counted either (H-10): a ban/kick by someone holding the matching
+// permission is their job, not a raid, and administrators only trip the
+// (much higher) admin threshold on channel/role destruction.
 async function handleDestructive(guild, client, executorId, action, targetId) {
   if (!guild || !executorId) return;
   if (client?.user && executorId === client.user.id) return;
   if (executorId === guild.ownerId) return;
+  const member = await guild.members.fetch(executorId).catch(() => null);
+  if (isRoutineModeration(member, action)) return;
   const count = await recordEvent(guild.id, executorId, action, targetId);
   if (count === 0) return;
-  if (!(await checkThreshold(guild, executorId).catch(() => false))) return;
+  if (!(await checkThreshold(guild, executorId, member).catch(() => false))) return;
   const user = await client.users.fetch(executorId).catch(() => null);
   if (!user) return;
   await takeAction(guild, user).catch(() => {});
@@ -95,3 +109,6 @@ module.exports = [
     },
   },
 ];
+
+// Exported for testing (the loader only iterates the array elements).
+module.exports.resolveExecutor = resolveExecutor;

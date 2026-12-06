@@ -89,4 +89,50 @@ module.exports = [
       } catch {}
     },
   },
+  {
+    // M-21: bulk deletes (e.g. /purge, /clear) fire MessageBulkDelete
+    // instead of one MessageDelete per message, so without this handler
+    // they left no modlog entry at all. Discord only sends the message
+    // IDs for bulk deletes — content is available only for messages the
+    // bot had cached, and that is recorded honestly below instead of
+    // pretending the content was captured.
+    name: Events.MessageBulkDelete,
+    async execute(messages) {
+      const first = messages?.first?.() || [...(messages?.values?.() || [])][0];
+      if (!first?.guild || !db.isEnabled()) return;
+      const guild = first.guild;
+      const channelId = first.channelId;
+      const list = [...(messages?.values?.() || [])];
+      if (!list.length) return;
+      try {
+        // Who did it: a bulk delete writes one MESSAGE_BULK_DELETE audit
+        // entry whose target is the channel.
+        const deletedBy = await resolveActor(guild, AuditLogEvent.MessageBulkDelete, channelId);
+        // message_logs has no single author for a bulk row — user_id holds
+        // the deleter's id (parsed out of resolveActor's "tag (<@id>)"
+        // string) so the row stays attributable; 'unknown' when unresolvable.
+        const deleterId = /<@(\d+)>/.exec(deletedBy)?.[1] || 'unknown';
+        const ids = list.map((m) => m.id);
+        const cached = list.filter((m) => m.content);
+        const idList = ids.slice(0, 50).join(', ') + (ids.length > 50 ? ` …and ${ids.length - 50} more` : '');
+        const summary = `Bulk delete of ${ids.length} message(s). Message IDs: ${idList}. `
+          + `${cached.length} of ${ids.length} were cached (content available); content is unavailable for the rest.`;
+        await db.query(
+          "INSERT INTO message_logs (guild_id, message_id, channel_id, user_id, content, action) VALUES (?, ?, ?, ?, ?, 'bulk_deleted')",
+          [guild.id, ids[0], channelId, deleterId, summary.slice(0, 2000)],
+        );
+        const channel = await modlogChannel(guild);
+        if (!channel) return;
+        // Preserve what content the cache actually has (redacted, capped)
+        // — usually nothing, since bulk-deleted messages are rarely cached.
+        const excerpts = cached.slice(0, 3).map((m) => `• ${excerpt(redact(m.content), 200)}`).join('\n');
+        await channel.send({
+          embeds: [infoEmbed('🗑️ Messages bulk-deleted',
+            `**Channel:** <#${channelId}>\n**Deleted by:** ${deletedBy}\n**Count:** ${ids.length}\n**Message IDs:**\n${idList}\n`
+            + `**Content:** ${cached.length ? `available for ${cached.length} cached message(s) — see below` : 'unavailable (Discord only sends message IDs for bulk deletes, and none were cached)'}\n`
+            + (excerpts ? `**Cached content:**\n${excerpts}` : ''))],
+        }).catch(() => {});
+      } catch {}
+    },
+  },
 ];

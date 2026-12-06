@@ -16,6 +16,15 @@ module.exports = {
     const member = interaction.guild.members.cache.get(user.id) || await interaction.guild.members.fetch(user.id).catch(() => null);
     if (!member) return interaction.reply({ embeds: [errorEmbed('Timeout failed', 'That user is not in this server.')] });
     if (!member.moderatable) return interaction.reply({ embeds: [errorEmbed('Timeout failed', 'I cannot timeout that member — check my role position and permissions.')] });
+    // Self-check (L-15): ban/kick/tempban all refuse self-action.
+    if (user.id === interaction.user.id) return interaction.reply({ embeds: [errorEmbed('Timeout failed', 'You cannot timeout yourself.')] });
+    // Role hierarchy (H-11): moderatable only tests the bot's own
+    // position — a lower mod must not be able to timeout someone above
+    // them. Same check as /tempban; the guild owner is exempt.
+    if (interaction.user.id !== interaction.guild.ownerId
+      && member.roles.highest.position >= interaction.member.roles.highest.position) {
+      return interaction.reply({ embeds: [errorEmbed('Timeout failed', 'That member has a higher or equal top role than you.')] });
+    }
     await member.timeout(minutes * 60_000, reason);
     return interaction.reply({  embeds: [successEmbed('Member timed out', `**${user.tag}** was timed out for **${minutes} minute(s)**.\nReason: ${reason}`)] });
   },

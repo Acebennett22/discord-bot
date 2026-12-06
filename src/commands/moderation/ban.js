@@ -16,6 +16,13 @@ module.exports = {
     const member = interaction.guild.members.cache.get(user.id) || await interaction.guild.members.fetch(user.id).catch(() => null);
     if (member && !member.bannable) return interaction.reply({ embeds: [errorEmbed('Ban failed', 'I cannot ban that member — check my role position and permissions.')] });
     if (user.id === interaction.user.id) return interaction.reply({ embeds: [errorEmbed('Ban failed', 'You cannot ban yourself.')] });
+    // Role hierarchy (H-11): the bot's bannable check only tests the bot's
+    // own position — a lower mod must not be able to ban someone above
+    // them. Same check as /tempban; the guild owner is exempt.
+    if (member && interaction.user.id !== interaction.guild.ownerId
+      && member.roles.highest.position >= interaction.member.roles.highest.position) {
+      return interaction.reply({ embeds: [errorEmbed('Ban failed', 'That member has a higher or equal top role than you.')] });
+    }
     await interaction.guild.members.ban(user.id, { reason, deleteMessageDays: deleteDays });
     return interaction.reply({  embeds: [successEmbed('Member banned', `**${user.tag}** was banned.\nReason: ${reason}`)] });
   },

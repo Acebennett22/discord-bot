@@ -169,7 +169,7 @@ CREATE TABLE IF NOT EXISTS message_logs (
   channel_id VARCHAR(32) NOT NULL,
   user_id VARCHAR(32) NOT NULL,
   content TEXT NULL,
-  action ENUM('deleted','edited') NOT NULL,
+  action ENUM('deleted','edited','bulk_deleted') NOT NULL,
   old_content TEXT NULL,
   new_content TEXT NULL,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
