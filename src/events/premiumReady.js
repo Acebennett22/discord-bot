@@ -21,45 +21,59 @@ const { startAfkVoiceChecker } = require('../utils/afkVoice');
 const { startStatusRoleSweep } = require('../utils/statusRoles');
 const { startReengageChecker } = require('../utils/reengage');
 
+// 2.0.0 (M-05): each starter runs in its own try/catch — one failing
+// subsystem must not skip the remaining starters or reject the whole
+// ClientReady handler.
+function safeStart(name, fn) {
+  try {
+    const result = fn();
+    if (result && typeof result.catch === 'function') {
+      result.catch((err) => console.error(`[premiumReady] ${name} failed:`, err?.message || err));
+    }
+  } catch (err) {
+    console.error(`[premiumReady] ${name} failed:`, err?.message || err);
+  }
+}
+
 module.exports = {
   name: Events.ClientReady,
   once: true,
   async execute(client) {
-    startScheduler(client);
+    safeStart('scheduler', () => startScheduler(client));
     // Rotating Discord presence (global stats as the bot's status).
-    startPresence(client);
+    safeStart('presence', () => startPresence(client));
     // Birthday announcements (hourly check, announce-hour gate inside).
-    startBirthdayChecker(client);
+    safeStart('birthday checker', () => startBirthdayChecker(client));
     // Bump reminders (checks every minute, reminds at 2h since last bump).
-    startBumpChecker(client);
+    safeStart('bump checker', () => startBumpChecker(client));
     // Server analytics: message-count flush + daily snapshots.
-    startAnalytics(client);
+    safeStart('analytics', () => startAnalytics(client));
     // Daily trivia (1.10.2): posts each guild's question at its hour.
-    startDailyTrivia(client);
+    safeStart('daily trivia', () => startDailyTrivia(client));
     // Minecraft live status widgets (every 5 min by default).
-    startMcWidgetChecker(client);
+    safeStart('MC widget checker', () => startMcWidgetChecker(client));
     // Temporary bans: unban expired tempbans (every 5 min + once at startup).
-    startTempbanTimer(client);
+    safeStart('tempban timer', () => startTempbanTimer(client));
     // Weekly economy lottery draw (Sundays 20:00 server-local time).
-    startLotteryTimer(client);
+    safeStart('lottery timer', () => startLotteryTimer(client));
     // 24/7 music mode (1.12.1): rejoin configured voice channels, checked every minute.
-    start247Checker(client);
+    safeStart('24/7 checker', () => start247Checker(client));
     // Countdowns (1.11.3): update live countdown embeds every minute.
-    startCountdownChecker(client);
+    safeStart('countdown checker', () => startCountdownChecker(client));
     // Temporary roles: remove expired roles every minute.
-    startTempRoleChecker(client);
+    safeStart('temp role checker', () => startTempRoleChecker(client));
     // Thread auto-archive: archive inactive threads every 15 minutes.
-    startThreadArchiveChecker(client);
+    safeStart('thread archive checker', () => startThreadArchiveChecker(client));
     // Event scheduler (1.7.2): 1-hour reminders + "starting now" posts.
-    startEventChecker(client);
+    safeStart('event checker', () => startEventChecker(client));
     // Slowmode presets (1.7.3): apply day/night slowmode every 15 minutes.
-    startSlowmodeChecker(client);
+    safeStart('slowmode checker', () => startSlowmodeChecker(client));
     // AFK voice kick + AFK channel auto-create (1.7.4 / 1.8.5): every 5 min.
-    startAfkVoiceChecker(client);
+    safeStart('AFK voice checker', () => startAfkVoiceChecker(client));
     // Custom status roles (1.7.6): 10-minute sweep (presence updates can
     // be missed, so the sweep is the safety net).
-    startStatusRoleSweep(client);
+    safeStart('status role sweep', () => startStatusRoleSweep(client));
     // Inactive-member re-engagement (1.8.8): daily job per guild.
-    startReengageChecker(client);
+    safeStart('re-engage checker', () => startReengageChecker(client));
   },
 };

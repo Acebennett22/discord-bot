@@ -17,8 +17,21 @@ const { loadEvents } = require('./src/handlers/eventHandler');
 const errorLogger = require('./src/utils/errorLogger');
 const { startHealthServer, healthPort } = require('./src/utils/healthServer');
 
-process.on('unhandledRejection', (err) => errorLogger.log({ level: 'error', message: `Unhandled rejection: ${err?.message || err}`, stack: err?.stack, context: { type: 'unhandledRejection' } }));
-process.on('uncaughtException', (err) => errorLogger.log({ level: 'error', message: `Uncaught exception: ${err?.message || err}`, stack: err?.stack, context: { type: 'uncaughtException' } }));
+// 2.0.0 (M-05) — BEHAVIOUR CHANGE: the global crash handlers used to only
+// log and leave the process running half-dead (which also defeated the
+// ShardingManager's respawn, since respawn only happens when a shard
+// process *exits*). Node convention now: log, then exit(1) so the shard
+// manager respawns a clean shard. The exit is forced after 2s even if the
+// error-log write stalls, so a wedged DB can never pin the process.
+function crashAndExit(kind, err) {
+  const contextType = kind === 'Uncaught exception' ? 'uncaughtException' : 'unhandledRejection';
+  errorLogger.log({ level: 'error', message: `${kind}: ${err?.message || err}`, stack: err?.stack, context: { type: contextType } })
+    .catch(() => {})
+    .finally(() => process.exit(1));
+  setTimeout(() => process.exit(1), 2000).unref();
+}
+process.on('unhandledRejection', (err) => crashAndExit('Unhandled rejection', err));
+process.on('uncaughtException', (err) => crashAndExit('Uncaught exception', err));
 
 const client = new Client({
   intents: [
@@ -43,7 +56,16 @@ loadEvents(client);
 
 // MySQL is optional: initDatabase() warns and returns false if it is
 // unconfigured/unreachable — the bot keeps running without logging/stats.
-db.initDatabase();
+// 2.0.0 (L-01): awaited before login — the self-heal migrations inside
+// initDatabase() used to race the first commands.
+(async () => {
+  await db.initDatabase();
+  client.login(config.token).catch((err) => {
+    errorLogger.log({ level: 'error', message: `Login failed: ${err.message}`, stack: err.stack, context: { type: 'login' } });
+    console.error('[login] Failed to log in. Check the token in config.json:', err.message);
+    process.exit(1);
+  });
+})();
 
 client.once(Events.ClientReady, () => {
   if (client.shard?.ids?.length) errorLogger.setShardId(client.shard.ids[0]);
@@ -63,8 +85,3 @@ if (!client.shard) {
   });
 }
 
-client.login(config.token).catch((err) => {
-  errorLogger.log({ level: 'error', message: `Login failed: ${err.message}`, stack: err.stack, context: { type: 'login' } });
-  console.error('[login] Failed to log in. Check the token in config.json:', err.message);
-  process.exit(1);
-});

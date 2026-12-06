@@ -11,8 +11,20 @@ const config = require('./utils/config');
 const errorLogger = require('./utils/errorLogger');
 const { startHealthServer, healthPort } = require('./utils/healthServer');
 
-process.on('unhandledRejection', (err) => errorLogger.log({ level: 'error', message: `ShardManager unhandled rejection: ${err?.message || err}`, stack: err?.stack }));
-process.on('uncaughtException', (err) => errorLogger.log({ level: 'error', message: `ShardManager uncaught exception: ${err?.message || err}`, stack: err?.stack }));
+// 2.0.0 (M-05) — BEHAVIOUR CHANGE: same as index.js — log, then exit(1)
+// instead of limping on in an unknown state. NOTE: nothing supervises the
+// manager itself (screen, no pm2/systemd), so a manager exit still needs a
+// manual restart — but a half-dead manager that can no longer respawn or
+// report shard health is worse than a clean death. Shard workers are
+// separate processes and keep serving until restarted.
+function crashAndExit(kind, err) {
+  errorLogger.log({ level: 'error', message: `ShardManager ${kind}: ${err?.message || err}`, stack: err?.stack })
+    .catch(() => {})
+    .finally(() => process.exit(1));
+  setTimeout(() => process.exit(1), 2000).unref();
+}
+process.on('unhandledRejection', (err) => crashAndExit('unhandled rejection', err));
+process.on('uncaughtException', (err) => crashAndExit('uncaught exception', err));
 
 const sharding = config.sharding || {};
 const totalShards = sharding.mode === 'manual' && Number.isInteger(sharding.totalShards) && sharding.totalShards > 0
