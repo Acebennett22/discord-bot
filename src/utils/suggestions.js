@@ -21,7 +21,7 @@ async function createSuggestion(guildId, userId, channelId, title, text) {
     'INSERT INTO suggestions (guild_id, user_id, suggestion_channel_id, title, text) VALUES (?, ?, ?, ?, ?)',
     [guildId, userId, channelId, title, text],
   );
-  return res.insertId;
+  return res?.insertId ?? null;
 }
 
 function suggestionEmbed(s) {

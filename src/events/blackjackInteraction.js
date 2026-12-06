@@ -2,6 +2,7 @@
 // listener — interactionCreate.js only handles slash commands, so
 // button clicks need their own listener. Only the player who started
 // the game can press its buttons.
+const { Events } = require('discord.js');
 const { errorEmbed, statsEmbed } = require('../utils/embeds');
 const casino = require('../utils/casino');
 const { getGame, endGame, dealerPlay } = require('../utils/blackjack');
@@ -23,8 +24,19 @@ async function settle(interaction, game, title) {
   await interaction.update({ embeds: [gameEmbed(game, true, title)], components: [] });
 }
 
+// L-07: claim the hand exactly once — set over + drop it from the map
+// BEFORE any payout, so a racing Hit/Stand click or the auto-stand
+// timer can never settle (and pay) the same hand twice. Synchronous
+// check-and-set: no await runs between the test and the claim.
+function claimGame(game) {
+  if (!game || game.over) return false;
+  game.over = true;
+  endGame(game.id);
+  return true;
+}
+
 module.exports = {
-  name: 'blackjackInteraction',
+  name: Events.InteractionCreate,
   once: false,
   async execute(interaction) {
     if (!interaction.isButton()) return;
@@ -43,10 +55,12 @@ module.exports = {
       const value = handValue(game.player);
       if (value > 21) {
         // Bust — stake already deducted, nothing to credit.
+        if (!claimGame(game)) return interaction.reply({ embeds: [errorEmbed('Game over', 'This blackjack hand has already finished.')] });
         return settle(interaction, game, '🃏 Bust! You lose');
       }
       if (value === 21) {
-        // Auto-stand on 21.
+        // Auto-stand on 21. Claim before any payout (L-07).
+        if (!claimGame(game)) return interaction.reply({ embeds: [errorEmbed('Game over', 'This blackjack hand has already finished.')] });
         dealerPlay(game);
         const dv = handValue(game.dealer);
         if (dv > 21 || value > dv) { await casino.payout(game.guildId, game.userId, game.bet * 2, 'Blackjack win x2'); return settle(interaction, game, '🃏 You win!'); }
@@ -62,6 +76,8 @@ module.exports = {
     }
 
     if (action === 'stand') {
+      // Claim before any payout (L-07).
+      if (!claimGame(game)) return interaction.reply({ embeds: [errorEmbed('Game over', 'This blackjack hand has already finished.')] });
       dealerPlay(game);
       const pv = handValue(game.player);
       const dv = handValue(game.dealer);

@@ -50,6 +50,9 @@ module.exports = {
       'INSERT INTO reports (guild_id, reporter_id, reported_id, reason, evidence) VALUES (?, ?, ?, ?, ?)',
       [interaction.guildId, interaction.user.id, reported.id, reason, evidence],
     );
+    if (!result?.insertId) {
+      return interaction.reply({ embeds: [errorEmbed('Database unavailable', 'Could not save your report — try again in a moment.')] , flags: MessageFlags.Ephemeral });
+    }
     const reportId = result.insertId;
 
     // Post to the moderation log channel, if one is set (1.16.20: the

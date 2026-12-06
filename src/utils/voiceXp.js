@@ -8,6 +8,7 @@
 const db = require('./database');
 const config = require('./config');
 const { awardVoiceXp } = require('./leveling');
+const { getGuildSettings } = require('./guildSettings');
 const { logWarn } = require('./errorLogger');
 
 const openSessions = new Map(); // `${guildId}:${userId}` -> { joinedAt, channelId, qualifyingSince, minutesAwarded }
@@ -32,11 +33,13 @@ async function finalizeSession(guild, member, channelId, reason) {
   const qualifyingMs = session.qualifyingSince ? now - session.qualifyingSince : 0;
   const minutes = Math.floor(qualifyingMs / 60_000);
   if (!db.isEnabled()) return;
-  await db.query(
-    'INSERT INTO voice_sessions (guild_id, user_id, joined_at, left_at, minutes) VALUES (?, ?, FROM_UNIXTIME(?), FROM_UNIXTIME(?), ?)',
-    [guild.id, member.id, Math.floor(session.joinedAt / 1000), Math.floor(now / 1000), minutes],
-  ).catch(() => {});
+  // Zero-minute sessions are not stored: they inflated the session
+  // count /voicetime shows without earning (or recording) any XP.
   if (minutes > 0) {
+    await db.query(
+      'INSERT INTO voice_sessions (guild_id, user_id, joined_at, left_at, minutes) VALUES (?, ?, FROM_UNIXTIME(?), FROM_UNIXTIME(?), ?)',
+      [guild.id, member.id, Math.floor(session.joinedAt / 1000), Math.floor(now / 1000), minutes],
+    ).catch(() => {});
     await awardVoiceXp(guild, member, minutes).catch((e) => logWarn('voice XP award failed', { guildId: guild.id, userId: member.id, error: e.message }));
   }
 }
@@ -86,7 +89,13 @@ async function getVoiceStats(guildId, userId) {
     'SELECT COALESCE(SUM(minutes), 0) AS total, COUNT(*) AS sessions FROM voice_sessions WHERE guild_id = ? AND user_id = ?',
     [guildId, userId],
   ) || [];
-  const perMinute = config.leveling?.voiceXpPerMinute ?? 2;
+  // Same per-guild rate awardVoiceXp actually pays (guild setting, then
+  // config default) — the old code used the config default only, so the
+  // number shown disagreed with the XP earned on servers with a custom
+  // rate. Prestige/boost multipliers still vary per award, so this is
+  // the base-rate figure.
+  const settings = await getGuildSettings(guildId).catch(() => null);
+  const perMinute = settings?.voiceXpPerMinute ?? config.leveling?.voiceXpPerMinute ?? 2;
   return { totalMinutes: rows[0]?.total || 0, sessions: rows[0]?.sessions || 0, xp: (rows[0]?.total || 0) * perMinute };
 }
 

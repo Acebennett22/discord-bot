@@ -67,6 +67,7 @@ async function createCountdown(guildId, channelId, title, endsAt, createdBy) {
     'INSERT INTO countdowns (guild_id, channel_id, title, ends_at, created_by) VALUES (?, ?, ?, ?, ?)',
     [guildId, channelId, title, endsAt, createdBy || null],
   );
+  if (!res?.insertId) return null;
   const rows = await db.query('SELECT * FROM countdowns WHERE id = ?', [res.insertId]);
   return rows?.[0] || null;
 }

@@ -43,7 +43,20 @@ module.exports = {
     }
     const existing = await db.query('SELECT 1 FROM giveaway_entries WHERE giveaway_id = ? AND user_id = ?', [giveawayId, interaction.user.id]);
     if (existing?.length) return interaction.reply({ embeds: [infoEmbed('Already entered', 'You are already entered in this giveaway.')], flags: MessageFlags.Ephemeral });
-    await db.query('INSERT INTO giveaway_entries (giveaway_id, user_id) VALUES (?, ?)', [giveawayId, interaction.user.id]);
+    // The INSERT is the authority, not the SELECT above: two clicks
+    // racing each other both pass the SELECT, and the loser's INSERT
+    // hits the PK. Tell them they are already entered instead of
+    // replying "Entered!" for an entry that never landed.
+    const entry = await db.queryDetailed('INSERT INTO giveaway_entries (giveaway_id, user_id) VALUES (?, ?)', [giveawayId, interaction.user.id]);
+    if (entry.error) {
+      if (entry.error.errno === 1062 || entry.error.code === 'ER_DUP_ENTRY') {
+        return interaction.reply({ embeds: [infoEmbed('Already entered', 'You are already entered in this giveaway.')], flags: MessageFlags.Ephemeral });
+      }
+      return interaction.reply({ embeds: [errorEmbed('Database unavailable', 'Could not save your entry — try again.')], flags: MessageFlags.Ephemeral });
+    }
+    if (!entry.rows || entry.rows.affectedRows !== 1) {
+      return interaction.reply({ embeds: [infoEmbed('Already entered', 'You are already entered in this giveaway.')], flags: MessageFlags.Ephemeral });
+    }
     // Bonus entries (1.12.4): bonus role + Nitro booster.
     const { bonus, reasons } = await computeBonusEntries(giveaway, interaction.member).catch(() => ({ bonus: 0, reasons: [] }));
     if (bonus > 0) await recordBonusEntry(giveawayId, interaction.user.id, bonus, reasons.join('; ')).catch(() => {});

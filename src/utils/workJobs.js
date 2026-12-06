@@ -53,10 +53,11 @@ async function getUserJob(guildId, userId) {
 }
 
 async function setUserJob(guildId, userId, jobId) {
-  await db.query(
+  const res = await db.query(
     'INSERT INTO user_jobs (guild_id, user_id, job_id) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE job_id = VALUES(job_id)',
     [guildId, userId, jobId],
   );
+  return !!res;
 }
 
 // Unlock a job: checks coins + level, deducts the cost, sets it as the
@@ -71,9 +72,19 @@ async function buyJob(guildId, userId, job, level) {
     return { ok: false, error: `**${job.name}** costs ${job.cost} coins to unlock — you have ${bal.balance} in your wallet.` };
   }
   if ((job.cost || 0) > 0) {
-    await addCoins(guildId, userId, -job.cost, 'job_buy', `Unlocked job: ${job.name}`);
+    // Abort the unlock when the debit fails, and refund when the
+    // unlock write fails after the debit landed.
+    const paid = await addCoins(guildId, userId, -job.cost, 'job_buy', `Unlocked job: ${job.name}`);
+    if (!paid) return { ok: false, error: 'Your balance changed before the purchase went through — try again.' };
+    const set = await setUserJob(guildId, userId, job.id);
+    if (!set) {
+      await addCoins(guildId, userId, job.cost, 'job_refund', `Refund: could not unlock job ${job.name}`);
+      return { ok: false, error: 'Could not unlock that job — your coins were refunded. Try again.' };
+    }
+    return { ok: true };
   }
-  await setUserJob(guildId, userId, job.id);
+  const set = await setUserJob(guildId, userId, job.id);
+  if (!set) return { ok: false, error: 'Could not save your job — the database hiccuped. Try again.' };
   return { ok: true };
 }
 

@@ -25,8 +25,23 @@ module.exports = {
     const amount = userJob ? jobPayout(userJob) : randInt(settings.economyWorkMin, settings.economyWorkMax);
     const job = userJob ? userJob.flavor_text : WORK_JOBS[Math.floor(Math.random() * WORK_JOBS.length)];
     const jobLine = userJob ? ` as a **${userJob.name}**` : '';
-    await addCoins(interaction.guildId, interaction.user.id, amount, 'work', `Work: ${job}`);
-    await db.query('UPDATE economy_users SET last_work = NOW() WHERE guild_id = ? AND user_id = ?', [interaction.guildId, interaction.user.id]);
+    // Atomic claim, same shape as /daily: only the invocation whose
+    // UPDATE flips last_work proceeds — a concurrent /work loses here.
+    const claimed = await db.query(
+      'UPDATE economy_users SET last_work = NOW() WHERE guild_id = ? AND user_id = ? AND (last_work IS NULL OR last_work <= NOW() - INTERVAL 1 HOUR)',
+      [interaction.guildId, interaction.user.id],
+    );
+    if (!claimed || claimed.affectedRows !== 1) {
+      const fresh = await getBalance(interaction.guildId, interaction.user.id);
+      const left = cooldownRemaining(fresh?.last_work, 60 * 60_000);
+      return interaction.reply({ embeds: [errorEmbed('Still on break', left > 0 ? `You can work again in **${formatRemaining(left)}**.` : 'Your shift was already counted — try again.')] });
+    }
+    const paid = await addCoins(interaction.guildId, interaction.user.id, amount, 'work', `Work: ${job}`);
+    if (!paid) {
+      // The claim stamped but the pay failed — roll the claim back.
+      await db.query('UPDATE economy_users SET last_work = ? WHERE guild_id = ? AND user_id = ?', [bal.last_work || null, interaction.guildId, interaction.user.id]);
+      return interaction.reply({ embeds: [errorEmbed('Work failed', 'Could not pay your shift — the database hiccuped. Try again.')] });
+    }
     return interaction.reply({ embeds: [successEmbed('Shift complete', `You ${job}${jobLine} and earned ${emoji} **${amount} ${name}**!` )] });
   },
 };

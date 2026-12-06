@@ -1,7 +1,7 @@
 // Button handler for /trade proposals: partner Accept/Decline, then
 // proposer Confirm/Cancel. The swap itself runs in one DB transaction
 // (src/utils/trading.js executeTrade) so it is all-or-nothing.
-const { ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
+const { ActionRowBuilder, ButtonBuilder, ButtonStyle, Events } = require('discord.js');
 const { errorEmbed, statsEmbed, successEmbed } = require('../utils/embeds');
 const db = require('../utils/database');
 const trading = require('../utils/trading');
@@ -19,7 +19,7 @@ function tradeEmbed(trade, proposerText, partnerText, note) {
 }
 
 module.exports = {
-  name: 'tradeInteraction',
+  name: Events.InteractionCreate,
   once: false,
   async execute(interaction) {
     if (!interaction.isButton()) return;
@@ -39,7 +39,9 @@ module.exports = {
       if (interaction.user.id !== trade.partner_id && interaction.user.id !== trade.proposer_id) {
         return interaction.reply({ embeds: [errorEmbed('Not your trade', 'Only the proposer or the partner can decline this trade.')] });
       }
-      await db.query("UPDATE trades SET status = 'cancelled' WHERE id = ?", [trade.id]);
+      // Conditional cancel: never overwrite a trade that completed (or
+      // was cancelled) between the read above and this UPDATE.
+      await db.query("UPDATE trades SET status = 'cancelled' WHERE id = ? AND status IN ('pending', 'accepted')", [trade.id]);
       return interaction.update({ embeds: [tradeEmbed(trade, proposerText, partnerText, '❌ Trade declined/cancelled — nothing was swapped.')], components: [] });
     }
 
@@ -48,7 +50,10 @@ module.exports = {
       if (interaction.user.id !== trade.partner_id) {
         return interaction.reply({ embeds: [errorEmbed('Not your trade', 'Only the trade partner can accept this proposal.')] });
       }
-      await db.query("UPDATE trades SET status = 'accepted' WHERE id = ?", [trade.id]);
+      // Conditional accept: only the first of two racing accepts flips
+      // pending -> accepted.
+      const accepted = await db.query("UPDATE trades SET status = 'accepted' WHERE id = ? AND status = 'pending'", [trade.id]);
+      if (!accepted || accepted.affectedRows !== 1) return interaction.reply({ embeds: [errorEmbed('Wrong step', 'This trade is no longer waiting for acceptance.')] });
       const row = new ActionRowBuilder().addComponents(
         new ButtonBuilder().setCustomId(`trade:confirm:${trade.id}`).setLabel('Confirm swap').setStyle(ButtonStyle.Success),
         new ButtonBuilder().setCustomId(`trade:cancel:${trade.id}`).setLabel('Cancel').setStyle(ButtonStyle.Danger),
@@ -60,7 +65,8 @@ module.exports = {
       if (interaction.user.id !== trade.proposer_id && interaction.user.id !== trade.partner_id) {
         return interaction.reply({ embeds: [errorEmbed('Not your trade', 'Only the proposer or the partner can cancel this trade.')] });
       }
-      await db.query("UPDATE trades SET status = 'cancelled' WHERE id = ?", [trade.id]);
+      // Conditional cancel: never overwrite a completed trade.
+      await db.query("UPDATE trades SET status = 'cancelled' WHERE id = ? AND status IN ('pending', 'accepted')", [trade.id]);
       return interaction.update({ embeds: [tradeEmbed(trade, proposerText, partnerText, '❌ Trade cancelled — nothing was swapped.')], components: [] });
     }
 
@@ -70,9 +76,13 @@ module.exports = {
         return interaction.reply({ embeds: [errorEmbed('Not your trade', 'Only the proposer can confirm the swap.')] });
       }
       const fresh = await getTrade(trade.id);
+      if (!fresh) return interaction.reply({ embeds: [errorEmbed('Trade not found', 'This trade no longer exists.')] });
       const res = await trading.executeTrade(fresh);
       if (!res.ok) {
-        await db.query("UPDATE trades SET status = 'cancelled' WHERE id = ?", [trade.id]);
+        // Conditional cancel: the trade may have completed between the
+        // read above and the failed swap (a racing confirm) — only
+        // cancel it if it is still 'accepted'.
+        await db.query("UPDATE trades SET status = 'cancelled' WHERE id = ? AND status = 'accepted'", [trade.id]);
         return interaction.update({ embeds: [tradeEmbed(trade, proposerText, partnerText, `❌ Trade failed: ${res.error} Nothing was swapped.`)], components: [] });
       }
       return interaction.update({ embeds: [successEmbed(`🔀 Trade #${trade.id} complete!`, `<@${trade.proposer_id}> gave **${proposerText}** and received **${partnerText}**.\n<@${trade.partner_id}> gave **${partnerText}** and received **${proposerText}**.`)], components: [] });

@@ -12,7 +12,7 @@ function parseDuration(str) {
   return n * mult;
 }
 
-function giveawayEmbed(giveaway, entrants = 0) {
+function giveawayEmbed(giveaway, entrants = 0, hasBoosterRole = false) {
   const reqs = [
     giveaway.required_role_id ? `Requires the <@&${giveaway.required_role_id}> role` : null,
     giveaway.min_days_in_server !== null && giveaway.min_days_in_server !== undefined ? `Requires ${giveaway.min_days_in_server}+ days in the server` : null,
@@ -20,7 +20,11 @@ function giveawayEmbed(giveaway, entrants = 0) {
   ].filter(Boolean);
   const bonus = [
     giveaway.bonus_role_id ? `Holders of <@&${giveaway.bonus_role_id}> get +${giveaway.bonus_entries || 1} bonus entries` : null,
-    giveaway.bonus_role_id || giveaway.bonus_entries ? 'Nitro boosters get +1 bonus entry' : null,
+    // L-26: the Nitro line is only true when the guild actually has a
+    // booster role configured (computeBonusEntries only grants the +1
+    // then). The old `bonus_role_id || bonus_entries ? ...` showed it
+    // for any bonus at all — a promise nobody received.
+    hasBoosterRole ? 'Nitro boosters get +1 bonus entry' : null,
   ].filter(Boolean);
   return new EmbedBuilder()
     .setColor(0xffd700)
@@ -102,31 +106,90 @@ async function getEntryWeights(giveawayId) {
   return entrants.map((e) => ({ userId: e.user_id, entries: 1 + (bonusByUser.get(e.user_id) || 0) }));
 }
 
-async function endGiveaway(client, giveaway, { reroll = false } = {}) {
-  const weights = await getEntryWeights(giveaway.id);
-  const winnerIds = pickWeightedWinners(weights, giveaway.winners_count);
-  const channel = await client.channels.fetch(giveaway.channel_id).catch(() => null);
-  const winnersText = winnerIds.length ? winnerIds.map((id) => `<@${id}>`).join(', ') : 'No entries — no winner.';
-  if (channel?.isTextBased()) {
-    await channel.send({
-      content: winnerIds.length ? `🎉 **Giveaway ended!** Congratulations ${winnersText} — you won **${giveaway.prize}**!` : `🎉 Giveaway for **${giveaway.prize}** ended with no entries.`,
-      embeds: [new EmbedBuilder().setColor(0xffd700).setTitle(`Giveaway ${reroll ? 're-rolled' : 'ended'}: ${giveaway.prize}`).setDescription(`**Winner(s):** ${winnersText}`)],
-    }).catch(() => {});
-    // DM winners if possible.
-    for (const id of winnerIds) {
-      const user = await client.users.fetch(id).catch(() => null);
-      if (user) await user.send({ embeds: [successEmbed('You won!', `🎉 You won **${giveaway.prize}** in ${channel.guild?.name || 'a server'}!`)] }).catch(() => {});
-    }
-  }
-  await db.query("UPDATE giveaways SET status = 'ended' WHERE id = ?", [giveaway.id]);
-  return winnerIds;
+// M-37: winners are persisted per giveaway so a reroll can exclude them.
+async function getGiveawayWinners(giveawayId) {
+  const rows = await db.query('SELECT user_id FROM giveaway_winners WHERE giveaway_id = ?', [giveawayId]) || [];
+  return rows.map((r) => r.user_id);
 }
 
+async function recordGiveawayWinners(giveawayId, winnerIds) {
+  for (const userId of winnerIds) {
+    await db.query('INSERT IGNORE INTO giveaway_winners (giveaway_id, user_id) VALUES (?, ?)', [giveawayId, userId]);
+  }
+}
+
+// Giveaway ids with an end/reroll in flight (single-process guard — the
+// DB claim in endGiveaway is the cross-shard one).
+const endingGiveaways = new Set();
+
+async function endGiveaway(client, giveaway, { reroll = false } = {}) {
+  if (reroll) {
+    // A reroll has no status transition to claim (the row is already
+    // 'ended'), so the in-flight set is the guard against two staff
+    // re-rolling the same giveaway at once.
+    if (endingGiveaways.has(giveaway.id)) return null;
+    endingGiveaways.add(giveaway.id);
+  } else {
+    // H-20: claim first — only the run whose UPDATE flips active ->
+    // ended proceeds. A checker tick or a manual /giveaway end racing
+    // this one gets affectedRows 0 and returns null instead of
+    // announcing/DMing the winners a second time.
+    const claimed = await db.queryDetailed("UPDATE giveaways SET status = 'ended' WHERE id = ? AND status = 'active'", [giveaway.id]);
+    if (!claimed || claimed.error || claimed.rows?.affectedRows !== 1) return null;
+  }
+  try {
+    const weights = await getEntryWeights(giveaway.id);
+    let pool = weights;
+    if (reroll) {
+      // M-37: exclude previous winners from the reroll pool — falling
+      // back to the full pool only if everyone has already won.
+      const previous = new Set(await getGiveawayWinners(giveaway.id));
+      const fresh = weights.filter((w) => !previous.has(w.userId));
+      if (fresh.length) pool = fresh;
+    }
+    const winnerIds = pickWeightedWinners(pool, giveaway.winners_count);
+    // Record before announcing, so a second reroll (or a retry after a
+    // failed announcement) still excludes these winners.
+    await recordGiveawayWinners(giveaway.id, winnerIds);
+    const channel = await client.channels.fetch(giveaway.channel_id).catch(() => null);
+    const winnersText = winnerIds.length ? winnerIds.map((id) => `<@${id}>`).join(', ') : 'No entries — no winner.';
+    if (channel?.isTextBased()) {
+      await channel.send({
+        content: winnerIds.length ? `🎉 **Giveaway ended!** Congratulations ${winnersText} — you won **${giveaway.prize}**!` : `🎉 Giveaway for **${giveaway.prize}** ended with no entries.`,
+        embeds: [new EmbedBuilder().setColor(0xffd700).setTitle(`Giveaway ${reroll ? 're-rolled' : 'ended'}: ${giveaway.prize}`).setDescription(`**Winner(s):** ${winnersText}`)],
+      }).catch(() => {});
+      // DM winners if possible.
+      for (const id of winnerIds) {
+        const user = await client.users.fetch(id).catch(() => null);
+        if (user) await user.send({ embeds: [successEmbed('You won!', `🎉 You won **${giveaway.prize}** in ${channel.guild?.name || 'a server'}!`)] }).catch(() => {});
+      }
+    }
+    return winnerIds;
+  } finally {
+    if (reroll) endingGiveaways.delete(giveaway.id);
+  }
+}
+
+let checking = false; // in-flight guard for the 30s checker itself
+
 async function checkEndedGiveaways(client) {
-  if (!db.isEnabled()) return;
-  const rows = await db.query("SELECT * FROM giveaways WHERE status = 'active' AND ends_at <= NOW()");
-  for (const g of rows || []) {
-    await endGiveaway(client, g).catch((e) => console.warn('[giveaway] end failed:', e.message));
+  if (!db.isEnabled() || checking) return;
+  checking = true;
+  try {
+    const rows = await db.query("SELECT * FROM giveaways WHERE status = 'active' AND ends_at <= NOW()");
+    for (const g of rows || []) {
+      if (endingGiveaways.has(g.id)) continue;
+      endingGiveaways.add(g.id);
+      try {
+        await endGiveaway(client, g);
+      } catch (e) {
+        console.warn('[giveaway] end failed:', e.message);
+      } finally {
+        endingGiveaways.delete(g.id);
+      }
+    }
+  } finally {
+    checking = false;
   }
 }
 
@@ -134,4 +197,4 @@ function startGiveawayChecker(client) {
   setInterval(() => checkEndedGiveaways(client).catch(() => {}), 30_000);
 }
 
-module.exports = { parseDuration, giveawayEmbed, enterRow, pickWinners, pickWeightedWinners, computeBonusEntries, recordBonusEntry, getEntryWeights, endGiveaway, checkEndedGiveaways, startGiveawayChecker };
+module.exports = { parseDuration, giveawayEmbed, enterRow, pickWinners, pickWeightedWinners, computeBonusEntries, recordBonusEntry, getEntryWeights, getGiveawayWinners, recordGiveawayWinners, endGiveaway, checkEndedGiveaways, startGiveawayChecker };

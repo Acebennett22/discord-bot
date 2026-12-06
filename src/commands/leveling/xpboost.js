@@ -42,6 +42,7 @@ module.exports = {
         return interaction.reply({ embeds: [errorEmbed('Invalid duration', 'Use a duration like 2h or 1d (between 1 minute and 7 days).')] });
       }
       const boost = await startBoost(interaction.guildId, multiplier, ms, interaction.user.id);
+      if (!boost) return interaction.reply({ embeds: [errorEmbed('Database unavailable', 'Could not start the XP boost — try again.')] });
       return interaction.reply({ embeds: [successEmbed('XP boost started!', `⚡ **${multiplier}x XP** for everyone in this server until <t:${Math.floor(boost.endsAt.getTime() / 1000)}:R>.`)] });
     }
     // stop

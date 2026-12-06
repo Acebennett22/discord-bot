@@ -44,6 +44,7 @@ module.exports = {
     const message = await channel.messages.fetch(ref.messageId).catch(() => null);
     if (!message) return interaction.reply({ embeds: [errorEmbed('Not found', 'I could not read that message — it may be in a channel you cannot see, or it was deleted.')] });
     const id = await bookmarks.addBookmark(interaction.guildId, interaction.user.id, message, interaction.options.getString('note'));
+    if (!id) return interaction.reply({ embeds: [errorEmbed('Database unavailable', 'Could not save the bookmark — try again.')] });
     return interaction.reply({ embeds: [successEmbed('Bookmarked', `Saved as bookmark **#${id}**. See your list with /bookmark list.`)] });
   },
 };

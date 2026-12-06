@@ -26,6 +26,9 @@ module.exports = {
       if (!msg) return interaction.reply({ embeds: [errorEmbed('Could not post', 'I could not send a message in that channel — check my permissions.')] });
       const id = await customEmbeds.saveEmbed(interaction.guildId, channel.id, msg.id, entry.data, interaction.user.id).catch(() => null);
       pending.delete(userId);
+      if (!id) {
+        return interaction.update({ content: `⚠️ Embed posted in <#${channel.id}>, but I could not save it for later editing (database unavailable).`, components: [] }).catch(() => interaction.reply({ embeds: [successEmbed('Embed posted', `Posted in <#${channel.id}>, but it was not saved for later editing (database unavailable).`)] }));
+      }
       return interaction.update({ content: `✅ Embed posted in <#${channel.id}> (embed #${id}). Edit it later with /embed edit.`, components: [] }).catch(() => interaction.reply({ embeds: [successEmbed('Embed posted', `Posted in <#${channel.id}> (embed #${id}).`)] }));
     }
     if (!interaction.isModalSubmit() || !interaction.customId.startsWith('embed:')) return;

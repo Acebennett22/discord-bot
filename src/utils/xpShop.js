@@ -41,10 +41,32 @@ async function buyShopRole(guild, member, roleId) {
   const rank = await getRank(member.id, guild.id);
   const xp = rank?.xp || 0;
   if (xp < item.xp_price) return { ok: false, error: `**${role.name}** costs ${item.xp_price} XP — you have ${xp} XP.` };
-  const newXp = xp - item.xp_price;
   const { levelForXp } = require('./leveling');
-  await db.query('UPDATE user_levels SET xp = ?, level = ? WHERE user_id = ? AND guild_id = ?', [newXp, levelForXp(newXp), member.id, guild.id]);
-  await member.roles.add(role);
+  // Debit atomically: lock the row, re-check the balance on the locked
+  // value, and only then subtract — two concurrent buys can no longer
+  // spend the same XP. The rank read above is only the friendly check.
+  let newXp = null;
+  try {
+    newXp = await db.withTransaction(async (q) => {
+      const [row] = await q('SELECT xp FROM user_levels WHERE user_id = ? AND guild_id = ? FOR UPDATE', [member.id, guild.id]);
+      const currentXp = row?.xp || 0;
+      if (currentXp < item.xp_price) return null;
+      const next = currentXp - item.xp_price;
+      await q('UPDATE user_levels SET xp = ?, level = ? WHERE user_id = ? AND guild_id = ?', [next, levelForXp(next), member.id, guild.id]);
+      return next;
+    });
+  } catch { newXp = null; }
+  if (newXp === null) return { ok: false, error: `**${role.name}** costs ${item.xp_price} XP — you don't have enough (your balance changed).` };
+  // The XP is spent; if the role add fails, refund it instead of
+  // leaving the user paid with nothing.
+  try {
+    await member.roles.add(role);
+  } catch {
+    const rankAfter = await getRank(member.id, guild.id).catch(() => null);
+    const refundedXp = (rankAfter?.xp || 0) + item.xp_price;
+    await db.query('UPDATE user_levels SET xp = ?, level = ? WHERE user_id = ? AND guild_id = ?', [refundedXp, levelForXp(refundedXp), member.id, guild.id]);
+    return { ok: false, error: `I couldn't grant **${role.name}** — your ${item.xp_price} XP was refunded. Check my role permissions and that the role is below mine.` };
+  }
   return { ok: true, role, price: item.xp_price, remainingXp: newXp };
 }
 

@@ -1256,6 +1256,7 @@ app.post('/api/guilds/:id/events', requireAuth, requireGuildAccess, async (req, 
   if (new Date(startsAt) <= new Date()) return res.status(400).json({ error: 'The start time must be in the future.' });
   const events = require('./utils/scheduledEvents');
   const eventId = await events.createEvent(req.params.id, channelId, title, description || null, new Date(startsAt), req.session.user?.id || null);
+  if (!eventId) return res.status(503).json({ error: 'Could not save the event — the database is unavailable.' });
   const event = await events.getEvent(eventId);
   const msgRes = await discordApi.post(`/channels/${channelId}/messages`, {
     embeds: [events.eventEmbed(event, { going: 0, maybe: 0, not_going: 0 }).toJSON()],
@@ -1948,6 +1949,7 @@ app.post('/api/guilds/:id/xpboost', requireAuth, requireGuildAccess, async (req,
     return res.status(400).json({ error: 'Multiplier must be 2 or 3, duration between 1 minute and 7 days.' });
   }
   const boost = await startBoost(req.params.id, multiplier, durationMs, req.session.user.id);
+  if (!boost) return res.status(503).json({ error: 'Could not start the XP boost — the database is unavailable.' });
   return res.json({ ok: true, boost });
 });
 

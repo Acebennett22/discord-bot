@@ -7,7 +7,7 @@
 // rob_attempts). The pure helpers (rollRobbery / stealAmount / cooldowns)
 // are exported for stub-testing without a live login.
 const db = require('./database');
-const { getBalance, addCoins } = require('./economy');
+const { getBalance } = require('./economy');
 
 const SUCCESS_CHANCE = 0.35;
 const SUCCESS_COOLDOWN_MS = 30 * 60_000;
@@ -57,26 +57,52 @@ async function recentRobs(guildId, limit = 20) {
 
 // Runs one robbery. Returns { ok, error? } on validation failure, or
 // { ok: true, success, amount, fine } on resolution.
+// The whole resolution runs inside one transaction with both wallets
+// locked (SELECT ... FOR UPDATE): the steal is computed from the locked
+// victim balance, so two concurrent robs can never take more than the
+// victim holds, and a failure between the legs rolls everything back.
 async function attemptRob(guildId, robberId, victimId, rand = Math.random) {
   const robber = await getBalance(guildId, robberId);
   const victim = await getBalance(guildId, victimId);
   if (!robber || !victim) return { ok: false, error: 'Database unavailable — economy is offline right now.' };
   if (victim.balance < 50) return { ok: false, error: "That user has less than 50 coins in their wallet — nothing worth stealing." };
-  const success = rollRobbery(rand);
-  if (success) {
-    const amount = stealAmount(victim.balance, rand);
-    await addCoins(guildId, victimId, -amount, 'rob_loss', `Robbed by <@${robberId}>`);
-    await addCoins(guildId, robberId, amount, 'rob_win', `Robbed <@${victimId}>`);
-    await logRobAttempt(guildId, robberId, victimId, 'success', amount);
-    return { ok: true, success: true, amount, fine: 0 };
+  let result;
+  try {
+    result = await db.withTransaction(async (q) => {
+      const [robberRow] = await q('SELECT balance FROM economy_users WHERE guild_id = ? AND user_id = ? FOR UPDATE', [guildId, robberId]);
+      const [victimRow] = await q('SELECT balance FROM economy_users WHERE guild_id = ? AND user_id = ? FOR UPDATE', [guildId, victimId]);
+      if (!robberRow || !victimRow) return { ok: false, error: 'Database unavailable — economy is offline right now.' };
+      if (victimRow.balance < 50) return { ok: false, error: "That user has less than 50 coins in their wallet — nothing worth stealing." };
+      const success = rollRobbery(rand);
+      if (success) {
+        const amount = stealAmount(victimRow.balance, rand);
+        await q('UPDATE economy_users SET balance = balance - ? WHERE guild_id = ? AND user_id = ?', [amount, guildId, victimId]);
+        await q('UPDATE economy_users SET balance = balance + ? WHERE guild_id = ? AND user_id = ?', [amount, guildId, robberId]);
+        await q('INSERT INTO economy_transactions (guild_id, user_id, amount, type, reason) VALUES (?, ?, ?, ?, ?)',
+          [guildId, victimId, -amount, 'rob_loss', `Robbed by <@${robberId}>`]);
+        await q('INSERT INTO economy_transactions (guild_id, user_id, amount, type, reason) VALUES (?, ?, ?, ?, ?)',
+          [guildId, robberId, amount, 'rob_win', `Robbed <@${victimId}>`]);
+        await q('INSERT INTO rob_attempts (guild_id, user_id, target_id, result, amount) VALUES (?, ?, ?, ?, ?)',
+          [guildId, robberId, victimId, 'success', amount]);
+        return { ok: true, success: true, amount, fine: 0 };
+      }
+      const fine = Math.min(FINE_COINS, Math.max(0, robberRow.balance));
+      if (fine > 0) {
+        await q('UPDATE economy_users SET balance = balance - ? WHERE guild_id = ? AND user_id = ?', [fine, guildId, robberId]);
+        await q('UPDATE economy_users SET balance = balance + ? WHERE guild_id = ? AND user_id = ?', [fine, guildId, victimId]);
+        await q('INSERT INTO economy_transactions (guild_id, user_id, amount, type, reason) VALUES (?, ?, ?, ?, ?)',
+          [guildId, robberId, -fine, 'rob_fine', `Failed robbery fine, paid to <@${victimId}>`]);
+        await q('INSERT INTO economy_transactions (guild_id, user_id, amount, type, reason) VALUES (?, ?, ?, ?, ?)',
+          [guildId, victimId, fine, 'rob_fine', `Robbery fine from <@${robberId}>`]);
+      }
+      await q('INSERT INTO rob_attempts (guild_id, user_id, target_id, result, amount) VALUES (?, ?, ?, ?, ?)',
+        [guildId, robberId, victimId, 'fail', fine]);
+      return { ok: true, success: false, amount: 0, fine };
+    });
+  } catch {
+    return { ok: false, error: 'Database unavailable — the robbery did not go through.' };
   }
-  const fine = Math.min(FINE_COINS, Math.max(0, robber.balance));
-  if (fine > 0) {
-    await addCoins(guildId, robberId, -fine, 'rob_fine', `Failed robbery fine, paid to <@${victimId}>`);
-    await addCoins(guildId, victimId, fine, 'rob_fine', `Robbery fine from <@${robberId}>`);
-  }
-  await logRobAttempt(guildId, robberId, victimId, 'fail', fine);
-  return { ok: true, success: false, amount: 0, fine };
+  return result || { ok: false, error: 'Database unavailable — economy is offline right now.' };
 }
 
 module.exports = {

@@ -33,7 +33,7 @@ async function createForm({ guildId, name, description, questions, roleToGrant, 
     'INSERT INTO application_forms (guild_id, name, description, questions, role_to_grant, review_channel_id, created_by) VALUES (?, ?, ?, ?, ?, ?, ?)',
     [guildId, name, description || null, JSON.stringify(questions), roleToGrant || null, reviewChannelId, createdBy],
   );
-  return res.insertId;
+  return res?.insertId ?? null;
 }
 
 async function setFormOpen(formId, guildId, open) {
@@ -55,7 +55,7 @@ async function submitApplication(form, userId, answers) {
     'INSERT INTO applications (form_id, guild_id, user_id, answers) VALUES (?, ?, ?, ?)',
     [form.id, form.guild_id, userId, JSON.stringify(answers)],
   );
-  return res.insertId;
+  return res?.insertId ?? null;
 }
 
 function reviewEmbed(form, app, applicantTag) {
@@ -89,8 +89,14 @@ function isReviewer(member, settings) {
 // applicant. Returns { ok, error? }.
 async function reviewApplication(guild, form, app, decision, reviewer, note) {
   if (app.status !== 'pending') return { ok: false, error: `This application was already ${app.status}.` };
-  await db.query("UPDATE applications SET status = ?, reviewed_by = ?, review_note = ?, reviewed_at = NOW() WHERE id = ?",
-    [decision, reviewer.id, note || null, app.id]);
+  // Atomic claim: only the reviewer whose UPDATE flips pending -> decided
+  // proceeds — a racing second reviewer gets 0 rows instead of also
+  // granting the role / sending the DM.
+  const { rows, error } = await db.queryDetailed(
+    "UPDATE applications SET status = ?, reviewed_by = ?, review_note = ?, reviewed_at = NOW() WHERE id = ? AND status = 'pending'",
+    [decision, reviewer.id, note || null, app.id],
+  );
+  if (error || !rows || rows.affectedRows !== 1) return { ok: false, error: 'This application was already reviewed.' };
   const applicant = await guild.members.fetch(app.user_id).catch(() => null);
   if (decision === 'accepted' && form.role_to_grant && applicant) {
     await applicant.roles.add(form.role_to_grant).catch(() => {});

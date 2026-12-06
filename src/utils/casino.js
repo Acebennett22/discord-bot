@@ -41,20 +41,24 @@ async function validateBet(guildId, userId, bet) {
   return { ok: true, balance: bal.balance };
 }
 
-// Deduct the stake up front (logged as a casino_loss leg).
+// Deduct the stake up front (logged as a casino_loss leg). Returns true
+// only when the debit actually landed — addCoins is guarded by the
+// balance, so a bet placed after validateBet on a balance that has since
+// moved returns false and the game must not start.
 async function placeBet(guildId, userId, bet) {
-  await addCoins(guildId, userId, -bet, 'casino_loss', 'Casino stake');
+  return (await addCoins(guildId, userId, -bet, 'casino_loss', 'Casino stake')) !== null;
 }
 
 // Credit a win: amount is the TOTAL return (stake + winnings).
-// e.g. a x2 win on a 100 bet credits 200.
+// e.g. a x2 win on a 100 bet credits 200. Returns whether it landed.
 async function payout(guildId, userId, amount, reason) {
-  if (amount > 0) await addCoins(guildId, userId, amount, 'casino_win', reason);
+  if (amount <= 0) return false;
+  return (await addCoins(guildId, userId, amount, 'casino_win', reason)) !== null;
 }
 
-// Refund the stake on a push (no win, no loss).
+// Refund the stake on a push (no win, no loss). Returns whether it landed.
 async function refund(guildId, userId, bet) {
-  await addCoins(guildId, userId, bet, 'casino_push', 'Push — stake returned');
+  return (await addCoins(guildId, userId, bet, 'casino_push', 'Push — stake returned')) !== null;
 }
 
 // --- Blackjack deck ---

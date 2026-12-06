@@ -123,11 +123,12 @@ async function getInventoryQuantity(guildId, userId, itemId) {
 }
 
 async function addItem(guildId, userId, itemId, quantity = 1) {
-  await db.query(
+  const res = await db.query(
     `INSERT INTO inventory_items (guild_id, user_id, item_id, quantity) VALUES (?, ?, ?, ?)
      ON DUPLICATE KEY UPDATE quantity = quantity + VALUES(quantity)`,
     [guildId, userId, itemId, quantity],
   );
+  return !!res;
 }
 
 async function removeItem(guildId, userId, itemId, quantity = 1) {
@@ -189,17 +190,28 @@ async function buyItem(interaction, item, quantity) {
       if (interaction.member.roles.cache.has(item.role_id)) return { ok: false, error: 'You already have that role.' };
     } catch {}
   }
-  await addCoins(guildId, userId, -total, 'shop_buy', `Bought ${quantity}x ${item.name} (#${item.id})${deal && String(deal.item_id) === String(item.id) ? ' (daily deal)' : ''}`);
+  // Abort the grant when the debit fails — addCoins is guarded by the
+  // balance, so a race that moved the wallet since the check above
+  // returns null here instead of granting the item for free.
+  const paid = await addCoins(guildId, userId, -total, 'shop_buy', `Bought ${quantity}x ${item.name} (#${item.id})${deal && String(deal.item_id) === String(item.id) ? ' (daily deal)' : ''}`);
+  if (!paid) return { ok: false, error: 'Your balance changed before the purchase went through — try again.' };
   let roleNote = '';
   if (item.type === 'role' && item.role_id) {
     try {
       await interaction.member.roles.add(item.role_id);
       roleNote = `\nThe <@&${item.role_id}> role has been granted!`;
     } catch {
-      roleNote = `\n⚠️ Paid, but I couldn't grant the role — check my role permissions and that the role is below mine.`;
+      // Grant failed — refund the purchase instead of leaving the user
+      // paid with nothing.
+      await addCoins(guildId, userId, total, 'shop_refund', `Refund: could not grant role for ${item.name} (#${item.id})`);
+      return { ok: false, error: `I couldn't grant the role — your ${total} coins were refunded. Check my role permissions and that the role is below mine.` };
     }
   } else {
-    await addItem(guildId, userId, item.id, quantity);
+    const stored = await addItem(guildId, userId, item.id, quantity);
+    if (!stored) {
+      await addCoins(guildId, userId, total, 'shop_refund', `Refund: could not store ${quantity}x ${item.name} (#${item.id})`);
+      return { ok: false, error: 'Could not add the item to your inventory — your coins were refunded. Try again.' };
+    }
   }
   return { ok: true, item, unitPrice, total, roleNote, onDeal: deal && String(deal.item_id) === String(item.id) };
 }
