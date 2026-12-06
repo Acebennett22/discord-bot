@@ -37,11 +37,24 @@ async function promptRating(client, guildId, ticketId, userId, channelName) {
   });
 }
 
+// 2.0.0 (H-05): rating buttons live in a DM, where interaction.guildId
+// is null — the passed guildId is unusable, and INSERTing NULL into
+// ticket_ratings.guild_id (NOT NULL) failed silently while the user still
+// saw "Thanks for rating!". Resolve the ticket's real guild_id from the
+// tickets table, and only the ticket creator may rate it (anyone guessing
+// trating:<id>:<n> could otherwise rate someone else's ticket).
+// Returns true when the rating was stored, false otherwise.
 async function saveRating(ticketId, guildId, userId, rating, comment) {
-  await db.query(
+  if (!db.isEnabled()) return false;
+  const rows = await db.query('SELECT guild_id, user_id FROM tickets WHERE id = ?', [ticketId]);
+  const ticket = rows?.[0];
+  if (!ticket) return false;
+  if (String(ticket.user_id) !== String(userId)) return false;
+  const res = await db.query(
     'INSERT INTO ticket_ratings (ticket_id, guild_id, user_id, rating, comment) VALUES (?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE rating = VALUES(rating), comment = VALUES(comment)',
-    [ticketId, guildId, userId, rating, comment || null],
+    [ticketId, ticket.guild_id || guildId, userId, rating, comment || null],
   );
+  return res !== null;
 }
 
 async function getRatingStats(guildId) {

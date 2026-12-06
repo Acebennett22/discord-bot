@@ -16,7 +16,16 @@ module.exports = {
       const ticketId = Number(ticketIdStr);
       const stars = Number(starsStr);
       if (!ticketId || stars < 1 || stars > 5) return;
-      await ratings.saveRating(ticketId, interaction.guildId, interaction.user.id, stars, null).catch(() => null);
+      // 2.0.0 (H-05): saveRating resolves the guild from the ticket (the
+      // buttons live in a DM, guildId is null) and rejects non-creators.
+      // Never thank the user for a rating that did not save.
+      const saved = await ratings.saveRating(ticketId, interaction.guildId, interaction.user.id, stars, null).catch(() => false);
+      if (!saved) {
+        return interaction.reply({
+          embeds: [errorEmbed("Couldn't save that rating", 'This ticket wasn\'t found, or it isn\'t yours — only the person who opened the ticket can rate it.')],
+          flags: MessageFlags.Ephemeral,
+        }).catch(() => {});
+      }
       return interaction.reply({
         embeds: [successEmbed('Thanks for rating!', `You rated your ticket ${'⭐'.repeat(stars)} (${stars}/5).`)],
         components: [ratings.commentRow(ticketId, stars)],
@@ -28,7 +37,12 @@ module.exports = {
       const ticketId = Number(ticketIdStr);
       const stars = Number(starsStr);
       const comment = interaction.fields.getTextInputValue('comment') || '';
-      await ratings.saveRating(ticketId, interaction.guildId, interaction.user.id, stars, comment || null).catch(() => null);
+      // 2.0.0 (H-05): same as the button path — don't claim a comment saved
+      // when the rating row never landed.
+      const saved = await ratings.saveRating(ticketId, interaction.guildId, interaction.user.id, stars, comment || null).catch(() => false);
+      if (!saved) {
+        return interaction.reply({ embeds: [errorEmbed("Couldn't save that rating", 'This ticket wasn\'t found, or it isn\'t yours — only the person who opened the ticket can rate it.')], flags: MessageFlags.Ephemeral }).catch(() => {});
+      }
       return interaction.reply({ embeds: [successEmbed('Comment saved', comment ? 'Thanks — your comment was added to the rating.' : 'Rating saved.')], flags: MessageFlags.Ephemeral }).catch(() => {});
     }
   },
