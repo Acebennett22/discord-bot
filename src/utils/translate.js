@@ -148,11 +148,17 @@ async function saveTranslateSettings(guildId, patch) {
     channels: patch.channels !== undefined ? normalizeChannels(patch.channels) : normalizeChannels(cur.channels),
     target_lang: patch.targetLang || cur.target_lang || 'en',
   };
-  await db.query(
+  // H-17: report a failed write instead of claiming success — db.query()
+  // swallows errors, so use queryDetailed like the other settings setters.
+  const { error } = await db.queryDetailed(
     `INSERT INTO translate_settings (guild_id, enabled, channels_json, target_lang) VALUES (?, ?, ?, ?)
      ON DUPLICATE KEY UPDATE enabled = VALUES(enabled), channels_json = VALUES(channels_json), target_lang = VALUES(target_lang)`,
     [guildId, next.enabled, JSON.stringify(next.channels), next.target_lang],
   );
+  if (error) {
+    console.warn('[translate] saveTranslateSettings write failed:', error.message);
+    return false;
+  }
   return true;
 }
 

@@ -42,7 +42,7 @@
         <tr><td>Sharding</td><td><%= data.shardingMode || 'auto' %></td></tr>
       </table>
       <br>
-      <form method="post" action="/setup/finish">
+      <form method="post" action="/setup/finish"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <a class="btn ghost" href="/setup/1">← Back to edit</a>
         <button class="btn green" type="submit">💾 Save config &amp; finish</button>
       </form>
@@ -59,7 +59,7 @@
     <% } else if (step.id === 'discord') { %>
       <h1>Discord</h1>
       <p class="muted">Get these at <a href="<%= links.discordBotToken_clientId_clientSecret ? links.discordBotToken_clientId_clientSecret.split(' — ')[0] : 'https://discord.com/developers/applications' %>" target="_blank" rel="noopener">discord.com/developers/applications</a> — create an application, copy the Bot Token (Bot tab) and the Client ID + Client Secret (OAuth2 tab).</p>
-      <form method="post" action="/setup/2">
+      <form method="post" action="/setup/2"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <label>Bot token *</label>
         <input type="password" name="token" value="<%= data.token || '' %>" required autocomplete="off" placeholder="Paste your bot token">
         <label>Client ID *</label>
@@ -78,7 +78,7 @@
     <% } else if (step.id === 'database') { %>
       <h1>Database (MySQL)</h1>
       <p class="muted">The bot stores logs, stats, tickets, leveling, and settings in MySQL. It keeps running without a database, but most features need it.</p>
-      <form method="post" action="/setup/3">
+      <form method="post" action="/setup/3"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <label>Host</label>
         <input type="text" name="dbHost" value="<%= data.dbHost || 'localhost' %>">
         <label>Port</label>
@@ -101,7 +101,7 @@
     <% } else if (step.id === 'dashboard') { %>
       <h1>Dashboard</h1>
       <p class="muted">The web GUI (Dyno-style) — Discord OAuth2 login, per-server settings.</p>
-      <form method="post" action="/setup/4">
+      <form method="post" action="/setup/4"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <label>Port</label>
         <input type="number" name="port" id="dash-port" value="<%= data.port || 3010 %>">
         <label>Session secret</label>
@@ -117,7 +117,7 @@
     <% } else if (step.id === 'streaming') { %>
       <h1>Streaming APIs <span class="muted">(optional)</span></h1>
       <p class="muted">Needed only for live stream notifications. Skip this step if you don't use them — you can fill them in later in config.json.</p>
-      <form method="post" action="/setup/5">
+      <form method="post" action="/setup/5"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <label>Twitch client ID — <a href="https://dev.twitch.tv/console" target="_blank" rel="noopener">dev.twitch.tv/console</a></label>
         <input type="text" name="twitchClientId" value="<%= data.twitchClientId || '' %>">
         <label>Twitch client secret</label>
@@ -131,7 +131,7 @@
     <% } else if (step.id === 'steam') { %>
       <h1>Steam API <span class="muted">(optional)</span></h1>
       <p class="muted">Needed only for /steam and /linksteam. Get a free key at <a href="https://steamcommunity.com/dev/apikey" target="_blank" rel="noopener">steamcommunity.com/dev/apikey</a>.</p>
-      <form method="post" action="/setup/6">
+      <form method="post" action="/setup/6"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <label>Steam Web API key</label>
         <input type="password" name="steamApiKey" value="<%= data.steamApiKey || '' %>" autocomplete="off">
         <br><br>
@@ -140,7 +140,7 @@
       </form>
     <% } else if (step.id === 'misc') { %>
       <h1>Backups &amp; misc</h1>
-      <form method="post" action="/setup/7">
+      <form method="post" action="/setup/7"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <label>Daily backup time (24h, e.g. 03:00)</label>
         <input type="text" name="backupTime" value="<%= data.backupTime || '03:00' %>">
         <label>Backup retention (days)</label>
@@ -161,6 +161,6 @@
     <% } %>
   </section>
 </div>
-<script>window.ACEBOT_PAGE = { page: 'setup' };</script>
+<script nonce="<%= cspNonce %>">window.ACEBOT_PAGE = { page: 'setup' };</script>
 <script src="/js/setup.js" defer></script>
 <%- include('partials/footer') %>

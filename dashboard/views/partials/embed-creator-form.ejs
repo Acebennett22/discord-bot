@@ -7,7 +7,7 @@
    // page: the bot's guilds), channels (per-server page: this guild's
    // channels, filtered to text channels below). %>
 <div class="embed-creator-wrap">
-  <form id="embed-form">
+  <form id="embed-form"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
     <% if (showGuildPicker) { %>
     <label>Server</label>
     <select name="guildId" id="embed-guild" required>

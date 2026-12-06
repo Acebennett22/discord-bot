@@ -338,12 +338,21 @@ async function setGuildSettings(guildId, patch) {
   ];
   // COLUMNS.length columns, values.length params — keep them in sync.
   if (values.length !== COLUMNS.length) throw new Error(`guildSettings column/param mismatch: ${COLUMNS.length} columns, ${values.length} values`);
-  await db.query(
+  // M-14: db.query() swallows errors and returns null, so a failed write
+  // used to be reported as saved: true. Use queryDetailed and report the
+  // failure — and drop the optimistic cache entry, so the failed write
+  // does not linger in memory as if it had landed.
+  const { error } = await db.queryDetailed(
     `INSERT INTO guild_settings (guild_id, ${COLUMNS.join(', ')})
      VALUES (?, ${COLUMNS.map(() => '?').join(', ')})
      ON DUPLICATE KEY UPDATE ${COLUMNS.map((c) => `${c} = VALUES(${c})`).join(', ')}`,
     [guildId, ...values],
   );
+  if (error) {
+    cache.delete(guildId);
+    console.warn('[guildSettings] setGuildSettings write failed:', error.message);
+    return { saved: false, settings: next };
+  }
   // 1.16.20: keep the new log_channels table in sync — only for the log
   // channels that actually changed, so a save that only touches an
   // unrelated setting (welcome, levels, …) never touches them. The general

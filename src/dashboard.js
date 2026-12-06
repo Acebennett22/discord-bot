@@ -33,6 +33,7 @@ const { validateTemplate } = require('./utils/liveChannelTemplate');
 const { fetchBotHealth } = require('./utils/botHealth');
 const { formatErrorContext } = require('./utils/formatErrorContext');
 const { healthPort } = require('./utils/healthServer');
+const { clientSocketAddress, isLocalRequest, ensureCsrfToken, requireCsrf, newOAuthState, verifyOAuthState, parseShardFilter } = require('./utils/dashboardSecurity');
 
 // Command catalog (scanned from src/commands/*/*.js) for the Staff and
 // per-guild Commands pages.
@@ -62,8 +63,49 @@ app.set('views', path.join(__dirname, '..', 'dashboard', 'views'));
 app.use(express.static(path.join(__dirname, '..', 'dashboard', 'public')));
 app.use(express.urlencoded({ extended: true }));
 app.use(express.json());
-app.use(helmet({ contentSecurityPolicy: false }));
-app.use(rateLimit({ windowMs: 15 * 60_000, limit: 300 }));
+// CSP nonce (L-03): one random nonce per request, set before helmet so
+// the policy can reference it and the inline <script> tags in the views
+// can carry it. Inline styles stay 'unsafe-inline' (the views use style
+// attributes throughout); inline event handlers are not used.
+app.use((req, res, next) => { res.locals.cspNonce = crypto.randomBytes(16).toString('hex'); next(); });
+app.use(helmet({
+  contentSecurityPolicy: {
+    directives: {
+      defaultSrc: ["'self'"],
+      scriptSrc: ["'self'", (req, res) => `'nonce-${res.locals.cspNonce}'`],
+      styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
+      fontSrc: ["'self'", 'https://fonts.gstatic.com'],
+      imgSrc: ["'self'", 'https:', 'data:', 'blob:'],
+      connectSrc: ["'self'"],
+      objectSrc: ["'none'"],
+      baseUri: ["'self'"],
+      frameAncestors: ["'self'"],
+    },
+  },
+}));
+// Rate limiting (M-17/L-03): keyed on the TCP peer address, never req.ip —
+// under trust proxy: 1 req.ip comes from the client-controlled
+// X-Forwarded-For header, so an attacker could rotate the apparent IP
+// per request and defeat the limit. express-rate-limit v8 requires an
+// explicit opt-out to use a keyGenerator that does not fall back to req.ip.
+const socketKeyGenerator = (req) => clientSocketAddress(req) || 'unknown';
+const rateLimitValidate = { keyGeneratorIpFallback: false };
+app.use(rateLimit({ windowMs: 15 * 60_000, limit: 300, keyGenerator: socketKeyGenerator, validate: rateLimitValidate }));
+// Tight per-route limiters (L-03): 10 login attempts / 15 min. The local
+// login limiter is keyed per username as well, so one attacker's failures
+// cannot lock out a different user behind the same proxy address — and
+// the local-account lockout (5 failures -> 15 min, localAccounts.js)
+// still applies on top.
+const loginLimiter = rateLimit({
+  windowMs: 15 * 60_000, limit: 10,
+  keyGenerator: (req) => `${socketKeyGenerator(req)}|${String(req.body?.username || '').toLowerCase()}`,
+  validate: rateLimitValidate,
+  message: 'Too many login attempts — try again in 15 minutes.',
+});
+const setupLimiter = rateLimit({
+  windowMs: 15 * 60_000, limit: 20, keyGenerator: socketKeyGenerator, validate: rateLimitValidate,
+  message: 'Too many setup attempts — try again in 15 minutes.',
+});
 app.use(session({
   secret: (config.dashboard && config.dashboard.sessionSecret) || 'dev-only-change-me',
   resave: false,
@@ -73,8 +115,15 @@ app.use(session({
   // falls back to MemoryStore with a warning when MySQL is unavailable.
   rolling: true,
   store: createSessionStore(),
-  cookie: { httpOnly: true, secure: 'auto', maxAge: SESSION_MAX_AGE_MS },
+  // M-16: SameSite is explicit, not left to the browser default — Lax
+  // blocks classic cross-site form POSTs while still allowing the
+  // Discord OAuth redirect back to /callback.
+  cookie: { httpOnly: true, secure: 'auto', sameSite: 'lax', maxAge: SESSION_MAX_AGE_MS },
 }));
+// CSRF protection (M-16): every state-changing request must carry the
+// session token (see src/utils/dashboardSecurity.js). Mounted after the
+// session middleware so req.session is populated.
+app.use(requireCsrf);
 if ((config.dashboard?.sessionSecret || '').includes('CHANGE_ME')) {
   console.warn('[dashboard] WARNING: dashboard.sessionSecret in config.json is still the default — set a long random string before exposing this publicly.');
 }
@@ -87,6 +136,13 @@ if ((config.dashboard?.sessionSecret || '').includes('CHANGE_ME')) {
 // still override this default.
 app.use((req, res, next) => {
   res.locals.authExpired = false;
+  // CSRF token for templates (M-16): a getter, not a snapshot — the
+  // token may only be created later in this request (requireSetupAccess
+  // mints it when the setup token is presented, GET /login mints it),
+  // and the render happens after that. Mint it eagerly for any session
+  // that is already authenticated, so every authed page carries it.
+  if (req.session && (req.session.user || req.session.localAccount || req.session.setupAuthorized)) ensureCsrfToken(req);
+  Object.defineProperty(res.locals, 'csrfToken', { get: () => req.session?.csrfToken || '', configurable: true, enumerable: true });
   // Local-account identity for templates (1.16.6): the header shows the
   // local username/role when logged in that way, and the staff nav shows
   // the Accounts link only to the Discord owner or a local admin.
@@ -139,9 +195,29 @@ function setupNeeded() {
   return !config.setupComplete || isPlaceholder(config.token) || isPlaceholder(config.clientId);
 }
 
-function isLocalRequest(req) {
-  const ip = req.ip || req.socket?.remoteAddress || '';
-  return ['127.0.0.1', '::1', '::ffff:127.0.0.1', 'localhost'].includes(ip) || req.hostname === 'localhost';
+// isLocalRequest lives in src/utils/dashboardSecurity.js (H-15): it
+// trusts ONLY the TCP peer address (req.socket.remoteAddress) — never
+// req.ip / req.hostname, which are header-derived under trust proxy and
+// spoofable by any remote client (Host: localhost /
+// X-Forwarded-For: 127.0.0.1). A remote client can therefore no longer
+// walk the first-run wizard without the printed one-time token.
+
+function requireSetupAccess(req, res, next) {
+  if (!setupNeeded()) {
+    // Re-runs after setup: owner session only.
+    if (req.session.user?.id === config.ownerId) return next();
+    return res.redirect('/login');
+  }
+  if (req.session.setupAuthorized) { ensureCsrfToken(req); return next(); }
+  if (req.query.token && setupToken && req.query.token === setupToken) {
+    req.session.setupAuthorized = true;
+    setupToken = null;
+    try { fs.unlinkSync(SETUP_TOKEN_FILE); } catch {}
+    ensureCsrfToken(req);
+    return next();
+  }
+  if (isLocalRequest(req)) { req.session.setupAuthorized = true; ensureCsrfToken(req); return next(); }
+  return res.status(404).send('Not found.');
 }
 
 // One-time setup token (domain access): on first run the dashboard prints a
@@ -163,23 +239,6 @@ function issueSetupToken() {
   console.log(`[setup]   ${base}/setup?token=${setupToken}`);
   console.log('[setup] The same token is in setup-token.txt (one-time use).');
   console.log('[setup] ============================================================\n');
-}
-
-function requireSetupAccess(req, res, next) {
-  if (!setupNeeded()) {
-    // Re-runs after setup: owner session only.
-    if (req.session.user?.id === config.ownerId) return next();
-    return res.redirect('/login');
-  }
-  if (req.session.setupAuthorized) return next();
-  if (req.query.token && setupToken && req.query.token === setupToken) {
-    req.session.setupAuthorized = true;
-    setupToken = null;
-    try { fs.unlinkSync(SETUP_TOKEN_FILE); } catch {}
-    return next();
-  }
-  if (isLocalRequest(req)) { req.session.setupAuthorized = true; return next(); }
-  return res.status(404).send('Not found.');
 }
 
 const SETUP_STEPS = [
@@ -330,7 +389,7 @@ app.get('/setup/finish', requireSetupAccess, (req, res) => {
   });
 });
 
-app.post('/setup/finish', requireSetupAccess, async (req, res) => {
+app.post('/setup/finish', setupLimiter, requireSetupAccess, async (req, res) => {
   const d = setupData(req);
   if (isPlaceholder(d.token) || isPlaceholder(d.clientId)) return res.redirect('/setup/2?error=' + encodeURIComponent('Bot token and client ID are required — go back to step 2.'));
   const configPath = path.join(__dirname, '..', 'config.json');
@@ -376,7 +435,7 @@ app.get('/setup/:step', requireSetupAccess, (req, res) => {
   });
 });
 
-app.post('/setup/:step', requireSetupAccess, async (req, res) => {
+app.post('/setup/:step', setupLimiter, requireSetupAccess, async (req, res) => {
   const n = parseInt(req.params.step, 10);
   const body = req.body || {};
   req.session.setupData = { ...setupData(req), ...body };
@@ -424,7 +483,7 @@ app.post('/setup/:step', requireSetupAccess, async (req, res) => {
 });
 
 // Test-connection endpoints used by the wizard (local-only, never log secrets).
-app.post('/setup/api/test-discord', requireSetupAccess, async (req, res) => {
+app.post('/setup/api/test-discord', setupLimiter, requireSetupAccess, async (req, res) => {
   const token = (req.body?.token || '').trim();
   if (!token) return res.status(400).json({ ok: false, error: 'No token provided.' });
   try {
@@ -435,7 +494,7 @@ app.post('/setup/api/test-discord', requireSetupAccess, async (req, res) => {
   }
 });
 
-app.post('/setup/api/test-db', requireSetupAccess, async (req, res) => {
+app.post('/setup/api/test-db', setupLimiter, requireSetupAccess, async (req, res) => {
   const { host, port, user, password, database } = req.body || {};
   const mysql = require('mysql2/promise');
   let conn;
@@ -477,10 +536,13 @@ app.get('/', (req, res) => {
 // Login page (1.16.6): Discord OAuth as before, plus a username +
 // password form for local dashboard accounts.
 app.get('/login', (req, res) => {
+  // Mint the CSRF token here so the local-login form can carry it —
+  // the page is anonymous, so the locals middleware does not mint one.
+  ensureCsrfToken(req);
   res.render('login', { error: null, username: '' });
 });
 
-app.get('/login/discord', (req, res) => {
+app.get('/login/discord', loginLimiter, (req, res) => {
   const secret = config.dashboard?.clientSecret || '';
   if (!secret || secret.includes('YOUR_')) {
     return res.send('Dashboard OAuth is not configured yet — fill in dashboard.clientSecret in config.json (Discord Developer Portal → OAuth2 → Client Secret), then restart the dashboard.');
@@ -490,15 +552,24 @@ app.get('/login/discord', (req, res) => {
     redirect_uri: REDIRECT_URI,
     response_type: 'code',
     scope: 'identify guilds',
+    // M-15: random state, stored in the session and verified in
+    // /callback — without it an attacker could complete their own
+    // Discord OAuth flow in the victim's browser (login CSRF).
+    state: newOAuthState(req),
   });
   res.redirect(`https://discord.com/oauth2/authorize?${params}`);
 });
 
-app.post('/login/local', handleLocalLogin);
+app.post('/login/local', loginLimiter, handleLocalLogin);
 
-app.get('/callback', async (req, res) => {
-  const { code } = req.query;
+app.get('/callback', loginLimiter, async (req, res) => {
+  const { code, state } = req.query;
   if (!code) return res.redirect('/');
+  // M-15: the state must match the one stored when /login/discord was
+  // visited. A mismatch (or a callback with no prior login visit) is a
+  // login-CSRF attempt — refuse it instead of logging the victim in as
+  // whoever owns the code.
+  if (!verifyOAuthState(req, state)) return res.status(400).send('Login failed — the login request could not be verified (state mismatch). Please try logging in again.');
   try {
     const tokenRes = await axios.post('https://discord.com/api/v10/oauth2/token', new URLSearchParams({
       client_id: config.clientId,
@@ -507,25 +578,49 @@ app.get('/callback', async (req, res) => {
       code,
       redirect_uri: REDIRECT_URI,
     }), { headers: { 'Content-Type': 'application/x-www-form-urlencoded' } });
-    req.session.accessToken = tokenRes.data.access_token;
-    // Discord returns a refresh token on the authorization-code exchange
-    // with no special scope needed, so the access token (~7 days) can be
-    // renewed without another login. Stored in the session alongside the
-    // user — see refreshAccessToken().
-    if (tokenRes.data.refresh_token) req.session.refreshToken = tokenRes.data.refresh_token;
-    if (tokenRes.data.expires_in) req.session.tokenExpiresAt = Date.now() + tokenRes.data.expires_in * 1000;
-    const userRes = await discordApi.get('/users/@me', { headers: { Authorization: `Bearer ${tokenRes.data.access_token}` } });
-    req.session.user = userRes.data;
-    req.session.authType = 'discord';
-    delete req.session.localAccount;
-    res.redirect('/servers');
+    const accessToken = tokenRes.data.access_token;
+    const refreshToken = tokenRes.data.refresh_token;
+    const tokenExpiresAt = tokenRes.data.expires_in ? Date.now() + tokenRes.data.expires_in * 1000 : undefined;
+    const userRes = await discordApi.get('/users/@me', { headers: { Authorization: `Bearer ${accessToken}` } });
+    const discordUser = userRes.data;
+    // M-15: regenerate the session before storing the login (fixation
+    // defence — the local-login path already does this). The old session
+    // id, fixed before login, must not stay valid after it.
+    const finish = () => {
+      req.session.accessToken = accessToken;
+      // Discord returns a refresh token on the authorization-code exchange
+      // with no special scope needed, so the access token (~7 days) can be
+      // renewed without another login. Stored in the session alongside the
+      // user — see refreshAccessToken().
+      if (refreshToken) req.session.refreshToken = refreshToken;
+      if (tokenExpiresAt) req.session.tokenExpiresAt = tokenExpiresAt;
+      req.session.user = discordUser;
+      req.session.authType = 'discord';
+      delete req.session.localAccount;
+      res.redirect('/servers');
+    };
+    if (typeof req.session.regenerate === 'function') {
+      req.session.regenerate((err) => {
+        if (err) {
+          console.error('[dashboard] OAuth session regenerate failed:', err.message);
+          return res.send('Login failed — please try again.');
+        }
+        finish();
+      });
+    } else {
+      finish();
+    }
   } catch (err) {
     console.error('[dashboard] OAuth callback failed:', err.response?.data || err.message);
     res.send('Login failed — check the dashboard clientSecret / redirectUri in config.json, then try again.');
   }
 });
 
-app.get('/logout', (req, res) => { req.session.destroy(() => res.redirect('/')); });
+// L-12: logout is a state-changing action, so it is POST-only (with the
+// CSRF token, like every other mutation). A GET /logout used to destroy
+// the session — any page or image pointing at it logged the user out.
+// The header link is now a small POST form (partials/header.ejs).
+app.post('/logout', (req, res) => { req.session.destroy(() => res.redirect('/')); });
 
 // Invite flow: prominent button links here (opens in a new tab); after Discord,
 // the user lands on /added.
@@ -966,8 +1061,19 @@ app.post('/api/guilds/:id/settings', requireAuth, requireGuildAccess, async (req
   const channelIds = new Set(channels.map((c) => c.id));
   const roleIds = new Set(roles.map((r) => r.id));
   const patch = {};
-  const setChannel = (key, value) => { if (value === '' || channelIds.has(value)) patch[key] = value || ''; };
-  const setRole = (key, value) => { if (value === '' || roleIds.has(value)) patch[key] = value || ''; };
+  // M-13: values that fail validation are collected in `rejected` and
+  // the save is refused with a 400 naming them — previously they were
+  // silently dropped from the patch while the save still returned
+  // { ok: true }, so the user believed the change had landed.
+  const rejected = [];
+  const rejectOnce = (key) => { if (!rejected.includes(key)) rejected.push(key); };
+  const setChannel = (key, value) => { if (value === '' || channelIds.has(value)) patch[key] = value || ''; else rejectOnce(key); };
+  const setRole = (key, value) => { if (value === '' || roleIds.has(value)) patch[key] = value || ''; else rejectOnce(key); };
+  const setInt = (key, value, min, max) => {
+    const n = parseInt(value, 10);
+    if (!Number.isNaN(n) && n >= min && n <= max) patch[key] = n;
+    else rejectOnce(key);
+  };
   if ('welcomeChannelId' in body) setChannel('welcomeChannelId', body.welcomeChannelId);
   if ('logChannelId' in body) setChannel('logChannelId', body.logChannelId);
   if ('ticketCategoryId' in body) setChannel('ticketCategoryId', body.ticketCategoryId);
@@ -979,7 +1085,9 @@ app.post('/api/guilds/:id/settings', requireAuth, requireGuildAccess, async (req
   // form post); unknown ids are dropped, an empty selection clears.
   if ('ticketPingRoleIds' in body) {
     const list = Array.isArray(body.ticketPingRoleIds) ? body.ticketPingRoleIds : (body.ticketPingRoleIds ? [body.ticketPingRoleIds] : []);
-    patch.ticketPingRoleIds = [...new Set(list.map((r) => String(r)).filter((r) => roleIds.has(r)))];
+    const valid = [...new Set(list.map((r) => String(r)).filter((r) => roleIds.has(r)))];
+    if (valid.length !== list.length) rejectOnce('ticketPingRoleIds');
+    patch.ticketPingRoleIds = valid;
   }
   if ('ticketButtonLabel' in body) {
     const { validateTicketButtonLabel } = require('./utils/tickets');
@@ -1004,37 +1112,37 @@ app.post('/api/guilds/:id/settings', requireAuth, requireGuildAccess, async (req
   if ('warnThreshold' in body) {
     const n = parseInt(body.warnThreshold, 10);
     if (!Number.isNaN(n) && n >= 0 && n <= 100) patch.warnThreshold = n || null;
+    else rejectOnce('warnThreshold');
   }
-  if ('warnAction' in body && ['timeout', 'kick', 'ban', ''].includes(body.warnAction)) patch.warnAction = body.warnAction || null;
-  if ('embedColor' in body && (/^#[0-9a-fA-F]{6}$/.test(body.embedColor) || body.embedColor === '')) patch.embedColor = body.embedColor;
-  if ('serverStatsEnabled' in body) patch.serverStatsEnabled = Boolean(body.serverStatsEnabled);
+  if ('warnAction' in body) {
+    if (['timeout', 'kick', 'ban', ''].includes(body.warnAction)) patch.warnAction = body.warnAction || null;
+    else rejectOnce('warnAction');
+  }
+  if ('embedColor' in body) {
+    if ((/^#[0-9a-fA-F]{6}$/.test(body.embedColor) || body.embedColor === '')) patch.embedColor = body.embedColor;
+    else rejectOnce('embedColor');
+  }
+  // L-14: Boolean("false") is true — use the same === true || === 'true'
+  // test as every neighbouring boolean.
+  if ('serverStatsEnabled' in body) patch.serverStatsEnabled = body.serverStatsEnabled === true || body.serverStatsEnabled === 'true';
   if ('levelUpMessages' in body) patch.levelUpMessages = body.levelUpMessages === true || body.levelUpMessages === 'true';
   if ('applicationReviewerRoleId' in body) setRole('applicationReviewerRoleId', body.applicationReviewerRoleId);
   if ('inviteLogChannelId' in body) setChannel('inviteLogChannelId', body.inviteLogChannelId);
-  if ('inviteMinAccountAgeDays' in body) {
-    const n = parseInt(body.inviteMinAccountAgeDays, 10);
-    if (!Number.isNaN(n) && n >= 0 && n <= 365) patch.inviteMinAccountAgeDays = n;
-  }
+  if ('inviteMinAccountAgeDays' in body) setInt('inviteMinAccountAgeDays', body.inviteMinAccountAgeDays, 0, 365);
   if ('liveChannelNameTemplate' in body) {
     const err = validateTemplate(body.liveChannelNameTemplate);
     if (err) return res.status(400).json({ error: err });
     patch.liveChannelNameTemplate = body.liveChannelNameTemplate;
   }
   // Thread archive (1.6.1) + confessions (1.6.4) + birthday role (1.6.5) + streaks (1.6.3).
-  if ('threadArchiveMinutes' in body) {
-    const n = parseInt(body.threadArchiveMinutes, 10);
-    if (!Number.isNaN(n) && n >= 0 && n <= 10080) patch.threadArchiveMinutes = n;
-  }
+  if ('threadArchiveMinutes' in body) setInt('threadArchiveMinutes', body.threadArchiveMinutes, 0, 10080);
   if ('confessionsEnabled' in body) patch.confessionsEnabled = body.confessionsEnabled === true || body.confessionsEnabled === 'true';
   if ('confessionsChannelId' in body) setChannel('confessionsChannelId', body.confessionsChannelId);
   if ('confessionsRequireApproval' in body) patch.confessionsRequireApproval = body.confessionsRequireApproval === true || body.confessionsRequireApproval === 'true';
   if ('birthdayRoleId' in body) setRole('birthdayRoleId', body.birthdayRoleId);
-  if ('streakBonusPerDay' in body) {
-    const n = parseInt(body.streakBonusPerDay, 10);
-    if (!Number.isNaN(n) && n >= 0 && n <= 500) patch.streakBonusPerDay = n;
-  }
+  if ('streakBonusPerDay' in body) setInt('streakBonusPerDay', body.streakBonusPerDay, 0, 500);
   if ('streakMilestoneBonuses' in body && typeof body.streakMilestoneBonuses === 'string') {
-    try { const parsed = JSON.parse(body.streakMilestoneBonuses); if (parsed && typeof parsed === 'object') patch.streakMilestoneBonuses = parsed; } catch {}
+    try { const parsed = JSON.parse(body.streakMilestoneBonuses); if (parsed && typeof parsed === 'object') patch.streakMilestoneBonuses = parsed; else rejectOnce('streakMilestoneBonuses'); } catch { rejectOnce('streakMilestoneBonuses'); }
   }
   // Anti-ghost-ping (1.5.3).
   if ('ghostpingEnabled' in body) patch.ghostpingEnabled = body.ghostpingEnabled === true || body.ghostpingEnabled === 'true';
@@ -1046,27 +1154,34 @@ app.post('/api/guilds/:id/settings', requireAuth, requireGuildAccess, async (req
   if ('modmailCategoryId' in body) {
     const v = body.modmailCategoryId;
     if (v === '' || channels.some((c) => c.id === v && c.type === 4)) patch.modmailCategoryId = v || '';
+    else rejectOnce('modmailCategoryId');
   }
-  if ('voiceXpPerMinute' in body) {
-    const n = parseInt(body.voiceXpPerMinute, 10);
-    if (!Number.isNaN(n) && n >= 0 && n <= 100) patch.voiceXpPerMinute = n;
-  }
+  if ('voiceXpPerMinute' in body) setInt('voiceXpPerMinute', body.voiceXpPerMinute, 0, 100);
   // Welcome / goodbye (channel must exist in this server; message ≤2000 chars).
   if ('welcomeChannelId' in body) setChannel('welcomeChannelId', body.welcomeChannelId);
-  if ('welcomeMessage' in body && typeof body.welcomeMessage === 'string' && body.welcomeMessage.length <= 2000) patch.welcomeMessage = body.welcomeMessage;
+  if ('welcomeMessage' in body) {
+    if (typeof body.welcomeMessage === 'string' && body.welcomeMessage.length <= 2000) patch.welcomeMessage = body.welcomeMessage;
+    else rejectOnce('welcomeMessage');
+  }
   if ('welcomeEnabled' in body) patch.welcomeEnabled = body.welcomeEnabled === true || body.welcomeEnabled === 'true';
   // Welcome images (1.3.6): card image alongside (or instead of) the embed.
   if ('welcomeImageEnabled' in body) patch.welcomeImageEnabled = body.welcomeImageEnabled === true || body.welcomeImageEnabled === 'true';
   if ('welcomeImageOnly' in body) patch.welcomeImageOnly = body.welcomeImageOnly === true || body.welcomeImageOnly === 'true';
   if ('goodbyeChannelId' in body) setChannel('goodbyeChannelId', body.goodbyeChannelId);
-  if ('goodbyeMessage' in body && typeof body.goodbyeMessage === 'string' && body.goodbyeMessage.length <= 2000) patch.goodbyeMessage = body.goodbyeMessage;
+  if ('goodbyeMessage' in body) {
+    if (typeof body.goodbyeMessage === 'string' && body.goodbyeMessage.length <= 2000) patch.goodbyeMessage = body.goodbyeMessage;
+    else rejectOnce('goodbyeMessage');
+  }
   if ('goodbyeEnabled' in body) patch.goodbyeEnabled = body.goodbyeEnabled === true || body.goodbyeEnabled === 'true';
   if ('suggestionChannelId' in body) setChannel('suggestionChannelId', body.suggestionChannelId);
   // Verification gate (1.2.1).
   if ('verificationEnabled' in body) patch.verificationEnabled = body.verificationEnabled === true || body.verificationEnabled === 'true';
   if ('verificationChannelId' in body) setChannel('verificationChannelId', body.verificationChannelId);
   if ('verificationRoleId' in body) setRole('verificationRoleId', body.verificationRoleId);
-  if ('verificationMode' in body && ['button', 'captcha'].includes(body.verificationMode)) patch.verificationMode = body.verificationMode;
+  if ('verificationMode' in body) {
+    if (['button', 'captcha'].includes(body.verificationMode)) patch.verificationMode = body.verificationMode;
+    else rejectOnce('verificationMode');
+  }
   // Temporary voice channels (1.4.0, hubs 1.16.17): the old single-hub
   // settings (tempvcCreateChannelId / tempvcCategoryId) are fallback-only
   // now — they are read by the voice handler for servers with no hub rows,
@@ -1079,82 +1194,86 @@ app.post('/api/guilds/:id/settings', requireAuth, requireGuildAccess, async (req
   if ('music247ChannelId' in body) {
     const v = body.music247ChannelId;
     if (v === '' || channels.some((c) => c.id === v && c.type === 2)) patch.music247ChannelId = v || '';
+    else rejectOnce('music247ChannelId');
   }
   if ('boosterRoleId' in body) setRole('boosterRoleId', body.boosterRoleId);
   if ('robberyEnabled' in body) patch.robberyEnabled = body.robberyEnabled === true || body.robberyEnabled === 'true';
   if ('newMemberLinkEnabled' in body) patch.newMemberLinkEnabled = body.newMemberLinkEnabled === true || body.newMemberLinkEnabled === 'true';
-  if ('newMemberLinkDays' in body) {
-    const n = parseInt(body.newMemberLinkDays, 10);
-    if (!Number.isNaN(n) && n >= 1 && n <= 90) patch.newMemberLinkDays = n;
-  }
+  if ('newMemberLinkDays' in body) setInt('newMemberLinkDays', body.newMemberLinkDays, 1, 90);
   // Birthdays (1.6.0) + bump reminders (1.3.0).
   // Welcome DM (1.9.3) + lottery (1.9.4) + anti-nuke (1.9.6).
   if ('welcomeDmEnabled' in body) patch.welcomeDmEnabled = body.welcomeDmEnabled === true || body.welcomeDmEnabled === 'true';
-  if ('welcomeDmMessage' in body && typeof body.welcomeDmMessage === 'string' && body.welcomeDmMessage.length <= 2000) patch.welcomeDmMessage = body.welcomeDmMessage;
-  if ('lotteryTicketPrice' in body) {
-    const n = parseInt(body.lotteryTicketPrice, 10);
-    if (!Number.isNaN(n) && n >= 10 && n <= 10000) patch.lotteryTicketPrice = n;
+  if ('welcomeDmMessage' in body) {
+    if (typeof body.welcomeDmMessage === 'string' && body.welcomeDmMessage.length <= 2000) patch.welcomeDmMessage = body.welcomeDmMessage;
+    else rejectOnce('welcomeDmMessage');
   }
+  if ('lotteryTicketPrice' in body) setInt('lotteryTicketPrice', body.lotteryTicketPrice, 10, 10000);
   if ('lotteryChannelId' in body) setChannel('lotteryChannelId', body.lotteryChannelId);
   if ('antinukeEnabled' in body) patch.antinukeEnabled = body.antinukeEnabled === true || body.antinukeEnabled === 'true';
-  if ('antinukeAction' in body && ['kick', 'ban', 'lockdown'].includes(body.antinukeAction)) patch.antinukeAction = body.antinukeAction;
-  if ('antinukeThreshold' in body) {
-    const n = parseInt(body.antinukeThreshold, 10);
-    if (!Number.isNaN(n) && n >= 1 && n <= 20) patch.antinukeThreshold = n;
+  if ('antinukeAction' in body) {
+    if (['kick', 'ban', 'lockdown'].includes(body.antinukeAction)) patch.antinukeAction = body.antinukeAction;
+    else rejectOnce('antinukeAction');
   }
+  if ('antinukeThreshold' in body) setInt('antinukeThreshold', body.antinukeThreshold, 1, 20);
   if ('antinukeLogChannelId' in body) setChannel('antinukeLogChannelId', body.antinukeLogChannelId);
-  if ('antinukeWhitelistRoles' in body && Array.isArray(body.antinukeWhitelistRoles)) patch.antinukeWhitelistRoles = body.antinukeWhitelistRoles.filter((r) => roleIds.has(r));
-  if ('birthdayChannelId' in body) setChannel('birthdayChannelId', body.birthdayChannelId);
-  if ('birthdayAnnounceHour' in body) {
-    const n = parseInt(body.birthdayAnnounceHour, 10);
-    if (!Number.isNaN(n) && n >= 0 && n <= 23) patch.birthdayAnnounceHour = n;
+  if ('antinukeWhitelistRoles' in body) {
+    if (Array.isArray(body.antinukeWhitelistRoles)) {
+      const valid = body.antinukeWhitelistRoles.filter((r) => roleIds.has(r));
+      if (valid.length !== body.antinukeWhitelistRoles.length) rejectOnce('antinukeWhitelistRoles');
+      patch.antinukeWhitelistRoles = valid;
+    } else rejectOnce('antinukeWhitelistRoles');
   }
+  if ('birthdayChannelId' in body) setChannel('birthdayChannelId', body.birthdayChannelId);
+  if ('birthdayAnnounceHour' in body) setInt('birthdayAnnounceHour', body.birthdayAnnounceHour, 0, 23);
   if ('bumpChannelId' in body) setChannel('bumpChannelId', body.bumpChannelId);
   // 1.7.x / 1.8.x settings: level-up announcement channel (1.8.3), AFK
   // voice (1.7.4), image starboard (1.7.5), AFK auto-create (1.8.5),
   // auto-publish (1.8.7), re-engagement (1.8.8).
   if ('levelupChannelId' in body) setChannel('levelupChannelId', body.levelupChannelId);
   if ('afkVoiceEnabled' in body) patch.afkVoiceEnabled = body.afkVoiceEnabled === true || body.afkVoiceEnabled === 'true';
-  if ('afkVoiceMinutes' in body) {
-    const n = parseInt(body.afkVoiceMinutes, 10);
-    if (!Number.isNaN(n) && n >= 5 && n <= 1440) patch.afkVoiceMinutes = n;
-  }
+  if ('afkVoiceMinutes' in body) setInt('afkVoiceMinutes', body.afkVoiceMinutes, 5, 1440);
   if ('afkVoiceChannelId' in body) {
     const v = body.afkVoiceChannelId;
     if (v === '' || channels.some((c) => c.id === v && c.type === 2)) patch.afkVoiceChannelId = v || '';
+    else rejectOnce('afkVoiceChannelId');
   }
   if ('afkVoiceExemptRoleId' in body) setRole('afkVoiceExemptRoleId', body.afkVoiceExemptRoleId);
   if ('imageStarboardChannelId' in body) setChannel('imageStarboardChannelId', body.imageStarboardChannelId);
-  if ('imageStarboardThreshold' in body) {
-    const n = parseInt(body.imageStarboardThreshold, 10);
-    if (!Number.isNaN(n) && n >= 1 && n <= 25) patch.imageStarboardThreshold = n;
-  }
+  if ('imageStarboardThreshold' in body) setInt('imageStarboardThreshold', body.imageStarboardThreshold, 1, 25);
   if ('afkAutocreateEnabled' in body) patch.afkAutocreateEnabled = body.afkAutocreateEnabled === true || body.afkAutocreateEnabled === 'true';
   if ('afkChannelId' in body) {
     const v = body.afkChannelId;
     if (v === '' || channels.some((c) => c.id === v && c.type === 2)) patch.afkChannelId = v || '';
+    else rejectOnce('afkChannelId');
   }
-  if ('afkMaxUsers' in body) {
-    const n = parseInt(body.afkMaxUsers, 10);
-    if (!Number.isNaN(n) && n >= 1 && n <= 99) patch.afkMaxUsers = n;
-  }
-  if ('autopublishChannels' in body && Array.isArray(body.autopublishChannels)) {
-    patch.autopublishChannels = body.autopublishChannels.filter((c) => channelIds.has(c) && channels.some((ch) => ch.id === c && ch.type === 5));
+  if ('afkMaxUsers' in body) setInt('afkMaxUsers', body.afkMaxUsers, 1, 99);
+  if ('autopublishChannels' in body) {
+    if (Array.isArray(body.autopublishChannels)) {
+      const valid = body.autopublishChannels.filter((c) => channelIds.has(c) && channels.some((ch) => ch.id === c && ch.type === 5));
+      if (valid.length !== body.autopublishChannels.length) rejectOnce('autopublishChannels');
+      patch.autopublishChannels = valid;
+    } else rejectOnce('autopublishChannels');
   }
   if ('reengageEnabled' in body) patch.reengageEnabled = body.reengageEnabled === true || body.reengageEnabled === 'true';
-  if ('reengageDays' in body) {
-    const n = parseInt(body.reengageDays, 10);
-    if (!Number.isNaN(n) && n >= 7 && n <= 180) patch.reengageDays = n;
-  }
+  if ('reengageDays' in body) setInt('reengageDays', body.reengageDays, 7, 180);
   if ('reengageChannelId' in body) setChannel('reengageChannelId', body.reengageChannelId);
-  if ('levelRoles' in body && typeof body.levelRoles === 'object') {
-    const clean = {};
-    for (const [lvl, roleId] of Object.entries(body.levelRoles)) {
-      const n = parseInt(lvl, 10);
-      if (!Number.isNaN(n) && n > 0 && roleIds.has(roleId)) clean[n] = roleId;
-    }
-    patch.levelRoles = clean;
+  if ('levelRoles' in body) {
+    if (body.levelRoles && typeof body.levelRoles === 'object') {
+      const clean = {};
+      let dropped = false;
+      for (const [lvl, roleId] of Object.entries(body.levelRoles)) {
+        const n = parseInt(lvl, 10);
+        if (!Number.isNaN(n) && n > 0 && roleIds.has(roleId)) clean[n] = roleId;
+        else dropped = true;
+      }
+      if (dropped) rejectOnce('levelRoles');
+      patch.levelRoles = clean;
+    } else rejectOnce('levelRoles');
   }
+  // M-13: refuse the whole save rather than silently dropping the bad
+  // fields and reporting success — nothing is saved, so the user can fix
+  // the named fields and retry.
+  if (rejected.length) return res.status(400).json({ error: `Invalid value for: ${rejected.join(', ')} — nothing was saved.` });
   const { saved, settings } = await setGuildSettings(req.params.id, patch);
   if (!saved) return res.status(503).json({ error: 'Settings saved in memory only — MySQL is not connected.' });
   if (isFormPost) {
@@ -1715,18 +1834,39 @@ app.post('/api/guilds/:id/translate-settings', requireAuth, requireGuildAccess, 
   if (!db.isEnabled()) return res.status(503).json({ error: 'Database unavailable.' });
   const body = req.body || {};
   const { channels } = await guildChannelsRoles(req.params.id).catch(() => ({ channels: [] }));
-  const channelIds = Array.isArray(body.channels) ? body.channels : (body.channelId ? [body.channelId] : []);
-  const valid = channelIds.filter((id) => channels.some((c) => c.id === id && c.type === 0));
+  const textChannels = new Set(channels.filter((c) => c.type === 0).map((c) => c.id));
+  // H-17: translate_settings.channels_json is a multi-channel list, but
+  // the old route replaced the whole list with whatever one picker held —
+  // merely toggling auto-translate wiped every watched channel. The form
+  // is now a multi-select (settings.ejs, sent via getAll), and the route
+  // only replaces the list when an explicit list is supplied: 'channels'
+  // (array, or a single id), or the legacy 'channelId'. When neither is
+  // present the stored list is preserved (saveTranslateSettings keeps it
+  // when patch.channels is undefined). An explicit empty list clears it.
+  // The '' entries come from the form's hidden empty marker — drop them
+  // before validating; unknown ids are dropped and reported as warnings.
+  let channelsPatch;
+  let invalidChannels = [];
+  if ('channels' in body) {
+    const list = Array.isArray(body.channels) ? body.channels : (body.channels ? [body.channels] : []);
+    const supplied = list.map((id) => String(id)).filter((id) => id !== '');
+    invalidChannels = supplied.filter((id) => !textChannels.has(id));
+    channelsPatch = supplied.filter((id) => textChannels.has(id));
+  } else if ('channelId' in body) {
+    const id = String(body.channelId || '');
+    if (id === '') channelsPatch = [];
+    else if (textChannels.has(id)) channelsPatch = [id];
+    else { channelsPatch = []; invalidChannels = [id]; }
+  }
   const targetLang = (body.targetLang || 'en').toLowerCase();
   const { SUPPORTED, saveTranslateSettings } = require('./utils/translate');
   if (!SUPPORTED[targetLang]) return res.status(400).json({ error: 'Unsupported target language.' });
-  await saveTranslateSettings(req.params.id, {
-    enabled: body.enabled === true || body.enabled === 'true',
-    channels: valid,
-    targetLang,
-  });
+  const patch = { enabled: body.enabled === true || body.enabled === 'true', targetLang };
+  if (channelsPatch !== undefined) patch.channels = channelsPatch;
+  const savedOk = await saveTranslateSettings(req.params.id, patch);
+  if (!savedOk) return res.status(503).json({ error: 'Translate settings could not be saved — MySQL is not connected or the write failed.' });
   if (req.is('application/x-www-form-urlencoded')) return res.redirect(`/guilds/${req.params.id}/general?saved=1`);
-  res.json({ ok: true });
+  res.json({ ok: true, ...(invalidChannels.length ? { warnings: [`Unknown channel(s) ignored: ${invalidChannels.join(', ')}`] } : {}) });
 });
 
 // --- Stream clip toggle API (1.4.5) --------------------------------------------
@@ -1895,13 +2035,34 @@ app.post('/api/staff/serverbackups', requireStaffWrite, async (req, res) => {
   }
 });
 
-app.post('/api/staff/serverbackups/:backupId/restore', requireStaffWrite, async (req, res) => {
+// M-19: a replace-mode restore deletes roles/channels not in the backup
+// — destructive and global, so owner-only. Plain restores stay behind
+// requireStaffWrite but gain a per-guild check in the handler below.
+async function requireOwnerForReplaceRestore(req, res, next) {
+  const replace = req.body?.replace === true || req.body?.replace === 'true';
+  if (replace) return requireOwner(req, res, next);
+  return next();
+}
+app.post('/api/staff/serverbackups/:backupId/restore', requireStaffWrite, requireOwnerForReplaceRestore, async (req, res) => {
   if (!db.isEnabled()) return res.status(503).json({ error: 'Database unavailable.' });
   const rows = await db.query('SELECT * FROM server_backups WHERE id = ?', [req.params.backupId]);
   const backup = rows?.[0];
   if (!backup) return res.status(404).json({ error: 'Backup not found.' });
   const { restoreBackupViaApi } = require('./utils/serverBackup');
   const replace = req.body?.replace === true || req.body?.replace === 'true';
+  // M-19: the route used to look the backup up by id only, so any staff
+  // member could restore a backup into ANY guild the bot is in. A Discord
+  // login (other than the owner, who bypasses guild checks everywhere)
+  // must have Manage Guild in the backup's guild, and the bot must be a
+  // member there. Local accounts have no Discord guild membership to
+  // check, so the staff role itself remains the trust basis for them.
+  if (req.session.user && !staffUtils.isOwner(req.session.user.id)) {
+    const guilds = await userGuilds(req).catch(() => []);
+    const guild = (guilds || []).find((g) => g.id === backup.guild_id);
+    if (!guild || !canManage(guild) || !(await botInGuild(backup.guild_id))) {
+      return res.status(403).json({ error: 'You do not have Manage Guild permission for the server this backup belongs to.' });
+    }
+  }
   const api = {
     get: (url) => discordApi.get(url, { headers: botHeaders() }),
     post: (url, data) => discordApi.post(url, data, { headers: botHeaders() }),
@@ -1926,11 +2087,15 @@ app.delete('/api/staff/serverbackups/:backupId', requireStaffWrite, async (req, 
   res.json({ ok: true });
 });
 
-app.get('/staff/serverbackups/download/:backupId', requireStaff, async (req, res) => {
+// H-19: same gate as the DB backup download above — a server backup
+// snapshot holds the guild's roles, channels and settings. Owner-only,
+// audited. (Behaviour change for non-owner staff.)
+app.get('/staff/serverbackups/download/:backupId', requireOwner, async (req, res) => {
   if (!db.isEnabled()) return res.status(503).send('Database unavailable.');
   const rows = await db.query('SELECT * FROM server_backups WHERE id = ?', [req.params.backupId]);
   const backup = rows?.[0];
   if (!backup || !require('fs').existsSync(backup.file_path)) return res.status(404).send('Backup not found.');
+  await staffUtils.audit(actorId(req), 'serverbackup.download', String(backup.id), `guild=${backup.guild_id}`).catch(() => {});
   res.download(backup.file_path, require('path').basename(backup.file_path));
 });
 
@@ -2358,19 +2523,49 @@ app.post('/api/guilds/:id/automod', requireAuth, requireGuildAccess, async (req,
   const channelIds = new Set(channels.map((c) => c.id));
   const roleIds = new Set(roles.map((r) => r.id));
   const patch = {};
+  // M-13: rejected values are named in a 400 instead of being silently
+  // dropped while the save reports success (same pattern as the main
+  // settings handler).
+  const rejected = [];
+  const rejectOnce = (key) => { if (!rejected.includes(key)) rejected.push(key); };
+  const setInt = (key, value, min, max) => {
+    const n = parseInt(value, 10);
+    if (!Number.isNaN(n) && n >= min && n <= max) patch[key] = n;
+    else rejectOnce(key);
+  };
   if ('enabled' in body) patch.enabled = Boolean(body.enabled);
-  if ('spamMaxMessages' in body) { const n = parseInt(body.spamMaxMessages, 10); if (!Number.isNaN(n) && n >= 2 && n <= 50) patch.spamMaxMessages = n; }
-  if ('spamWindowSeconds' in body) { const n = parseInt(body.spamWindowSeconds, 10); if (!Number.isNaN(n) && n >= 2 && n <= 120) patch.spamWindowSeconds = n; }
-  if ('spamAction' in body && ['delete', 'warn', 'timeout', 'delete_warn', 'delete_timeout'].includes(body.spamAction)) patch.spamAction = body.spamAction;
-  if ('spamTimeoutMinutes' in body) { const n = parseInt(body.spamTimeoutMinutes, 10); if (!Number.isNaN(n) && n >= 1 && n <= 40320) patch.spamTimeoutMinutes = n; }
+  if ('spamMaxMessages' in body) setInt('spamMaxMessages', body.spamMaxMessages, 2, 50);
+  if ('spamWindowSeconds' in body) setInt('spamWindowSeconds', body.spamWindowSeconds, 2, 120);
+  if ('spamAction' in body) {
+    if (['delete', 'warn', 'timeout', 'delete_warn', 'delete_timeout'].includes(body.spamAction)) patch.spamAction = body.spamAction;
+    else rejectOnce('spamAction');
+  }
+  if ('spamTimeoutMinutes' in body) setInt('spamTimeoutMinutes', body.spamTimeoutMinutes, 1, 40320);
   if ('blockLinks' in body) patch.blockLinks = Boolean(body.blockLinks);
   if ('blockInvites' in body) patch.blockInvites = Boolean(body.blockInvites);
-  if ('logChannelId' in body && (body.logChannelId === '' || channelIds.has(body.logChannelId))) patch.logChannelId = body.logChannelId || '';
-  if ('bannedWords' in body && Array.isArray(body.bannedWords)) {
-    patch.bannedWords = body.bannedWords.map((w) => String(w).trim().toLowerCase()).filter(Boolean).slice(0, 200);
+  if ('logChannelId' in body) {
+    if (body.logChannelId === '' || channelIds.has(body.logChannelId)) patch.logChannelId = body.logChannelId || '';
+    else rejectOnce('logChannelId');
   }
-  if ('exemptRoles' in body && Array.isArray(body.exemptRoles)) patch.exemptRoles = body.exemptRoles.filter((r) => roleIds.has(r));
-  if ('exemptChannels' in body && Array.isArray(body.exemptChannels)) patch.exemptChannels = body.exemptChannels.filter((c) => channelIds.has(c));
+  if ('bannedWords' in body) {
+    if (Array.isArray(body.bannedWords)) patch.bannedWords = body.bannedWords.map((w) => String(w).trim().toLowerCase()).filter(Boolean).slice(0, 200);
+    else rejectOnce('bannedWords');
+  }
+  if ('exemptRoles' in body) {
+    if (Array.isArray(body.exemptRoles)) {
+      const valid = body.exemptRoles.filter((r) => roleIds.has(r));
+      if (valid.length !== body.exemptRoles.length) rejectOnce('exemptRoles');
+      patch.exemptRoles = valid;
+    } else rejectOnce('exemptRoles');
+  }
+  if ('exemptChannels' in body) {
+    if (Array.isArray(body.exemptChannels)) {
+      const valid = body.exemptChannels.filter((c) => channelIds.has(c));
+      if (valid.length !== body.exemptChannels.length) rejectOnce('exemptChannels');
+      patch.exemptChannels = valid;
+    } else rejectOnce('exemptChannels');
+  }
+  if (rejected.length) return res.status(400).json({ error: `Invalid value for: ${rejected.join(', ')} — nothing was saved.` });
   const { saved, settings } = await automodUtils.setSettings(req.params.id, patch);
   if (!saved) return res.status(503).json({ error: 'Settings saved in memory only — MySQL is not connected.' });
   res.json({ ok: true, settings });
@@ -2395,17 +2590,26 @@ app.post('/api/guilds/:id/log-channels', requireAuth, requireGuildAccess, async 
   const channelIds = new Set(channels.map((c) => c.id));
   const channelNames = new Map(channels.map((c) => [c.id, c.name]));
   const patch = {};
-  if ('masterChannelId' in body && (body.masterChannelId === '' || channelIds.has(body.masterChannelId))) patch.master = body.masterChannelId || '';
+  // M-13: unknown ids are rejected with a 400 naming them, not silently
+  // ignored. L-10: '' for a type now means "use master" (null) explicitly
+  // — previously it was silently ignored (old value kept) while '' for
+  // the master cleared it, an inconsistent trap for API callers.
+  const rejected = [];
+  if ('masterChannelId' in body) {
+    if (body.masterChannelId === '' || channelIds.has(body.masterChannelId)) patch.master = body.masterChannelId || '';
+    else rejected.push('masterChannelId');
+  }
   for (const t of logChannelsUtils.LOG_TYPES) {
     const key = `log_${t.key}`;
     if (!(key in body)) continue;
     const v = body[key];
     if (v === 'master') patch[t.key] = null;
     else if (v === 'off') patch[t.key] = '';
-    else if (typeof v === 'string' && v !== '' && channelIds.has(v)) patch[t.key] = v;
-    // Anything else (unknown id, empty string) is ignored — never save a
-    // channel the bot cannot see.
+    else if (v === '') patch[t.key] = null;
+    else if (typeof v === 'string' && channelIds.has(v)) patch[t.key] = v;
+    else rejected.push(key);
   }
+  if (rejected.length) return res.status(400).json({ error: `Invalid value for: ${rejected.join(', ')} — nothing was saved.` });
   let savedChannels;
   try {
     const { saved, channels: next } = await logChannelsUtils.setLogChannels(req.params.id, patch);
@@ -2489,15 +2693,24 @@ app.post('/api/guilds/:id/premium', requireAuth, requireGuildAccess, async (req,
   const channelIds = new Set(channels.map((c) => c.id));
   const roleIds = new Set(roles.map((r) => r.id));
   const patch = {};
-  const setChannel = (key, value) => { if (value === '' || channelIds.has(value)) patch[key] = value || ''; };
-  const setRole = (key, value) => { if (value === '' || roleIds.has(value)) patch[key] = value || ''; };
+  // M-13: rejected values are named in a 400 instead of being silently
+  // dropped while the save reports success.
+  const rejected = [];
+  const rejectOnce = (key) => { if (!rejected.includes(key)) rejected.push(key); };
+  const setChannel = (key, value) => { if (value === '' || channelIds.has(value)) patch[key] = value || ''; else rejectOnce(key); };
+  const setRole = (key, value) => { if (value === '' || roleIds.has(value)) patch[key] = value || ''; else rejectOnce(key); };
   const setInt = (key, value, min, max) => {
     const n = parseInt(value, 10);
     if (!Number.isNaN(n) && n >= min && n <= max) patch[key] = n;
+    else rejectOnce(key);
+  };
+  const setNonEmptyString = (key, value) => {
+    if (typeof value === 'string' && value.trim()) patch[key] = value.trim().slice(0, 32);
+    else rejectOnce(key);
   };
   if ('starboardChannelId' in body) setChannel('starboardChannelId', body.starboardChannelId);
   if ('starboardThreshold' in body) setInt('starboardThreshold', body.starboardThreshold, 1, 25);
-  if ('starboardEmoji' in body && typeof body.starboardEmoji === 'string' && body.starboardEmoji.trim()) patch.starboardEmoji = body.starboardEmoji.trim().slice(0, 32);
+  if ('starboardEmoji' in body) setNonEmptyString('starboardEmoji', body.starboardEmoji);
   if ('modlogChannelId' in body) setChannel('modlogChannelId', body.modlogChannelId);
   if ('autoroleId' in body) setRole('autoroleId', body.autoroleId);
   if ('stickyRolesEnabled' in body) patch.stickyRolesEnabled = body.stickyRolesEnabled === true || body.stickyRolesEnabled === 'true';
@@ -2506,8 +2719,9 @@ app.post('/api/guilds/:id/premium', requireAuth, requireGuildAccess, async (req,
   if ('economyDailyMax' in body) setInt('economyDailyMax', body.economyDailyMax, 0, 100000);
   if ('economyWorkMin' in body) setInt('economyWorkMin', body.economyWorkMin, 0, 100000);
   if ('economyWorkMax' in body) setInt('economyWorkMax', body.economyWorkMax, 0, 100000);
-  if ('economyCurrencyName' in body && typeof body.economyCurrencyName === 'string' && body.economyCurrencyName.trim()) patch.economyCurrencyName = body.economyCurrencyName.trim().slice(0, 32);
-  if ('economyCurrencyEmoji' in body && typeof body.economyCurrencyEmoji === 'string' && body.economyCurrencyEmoji.trim()) patch.economyCurrencyEmoji = body.economyCurrencyEmoji.trim().slice(0, 32);
+  if ('economyCurrencyName' in body) setNonEmptyString('economyCurrencyName', body.economyCurrencyName);
+  if ('economyCurrencyEmoji' in body) setNonEmptyString('economyCurrencyEmoji', body.economyCurrencyEmoji);
+  if (rejected.length) return res.status(400).json({ error: `Invalid value for: ${rejected.join(', ')} — nothing was saved.` });
   const { saved, settings } = await premiumUtils.setPremiumSettings(req.params.id, patch);
   if (!saved) return res.status(503).json({ error: 'Settings saved in memory only — MySQL is not connected.' });
   if (isFormPost) {
@@ -2718,7 +2932,10 @@ app.get('/staff/errors', requireStaff, async (req, res) => {
     const params = [];
     if (level && ['error', 'warn', 'info'].includes(level)) { where.push('level = ?'); params.push(level); }
     if (command) { where.push('command_name = ?'); params.push(command); }
-    if (shard !== undefined && shard !== '') { where.push('shard_id = ?'); params.push(parseInt(shard, 10)); }
+    // L-13: parseInt('abc') is NaN — binding it silently returns an
+    // empty list. A non-numeric shard means "no shard filter".
+    const shardNum = parseShardFilter(shard);
+    if (shardNum !== null) { where.push('shard_id = ?'); params.push(shardNum); }
     const mainWhere = [...where, `NOT ${AUTO_TRANSLATE_PREDICATE}`];
     const autoWhere = [...where, AUTO_TRANSLATE_PREDICATE];
     rows = await db.query(
@@ -2746,10 +2963,17 @@ app.get('/staff/errors/:id', requireStaff, async (req, res) => {
   res.render('staff', { user: req.session.user, section: 'error-detail', data: { error: row }, isStaff: true, inviteUrl: inviteUrl(), saved: req.query.saved === '1' });
 });
 
-app.post('/api/staff/errors/purge', requireStaffWrite, async (req, res) => {
+// M-19: purging ALL error logs (ids omitted) also clears
+// logs/bot-errors.log — destructive and global, so owner-only. Purging
+// selected ids stays behind requireStaffWrite.
+async function requireOwnerForPurgeAll(req, res, next) {
+  if (req.body?.ids === undefined) return requireOwner(req, res, next);
+  return next();
+}
+app.post('/api/staff/errors/purge', requireStaffWrite, requireOwnerForPurgeAll, async (req, res) => {
   const ids = req.body?.ids;
   if (ids !== undefined && (!Array.isArray(ids) || !ids.length || !ids.every((v) => Number.isInteger(Number(v)) && Number(v) > 0))) {
-    return res.status(400).json({ error: 'ids must be a non-empty array of error log ids, or omitted to purge all.' });
+    return res.status(400).json({ error: 'ids must be a non-empty array of error log ids (omit ids only to purge all — owner only).' });
   }
   try {
     const result = await errorLogger.purgeErrorLogs(ids);
@@ -2829,11 +3053,16 @@ app.get('/staff/backups', requireStaff, async (req, res) => {
   res.render('staff', { user: req.session.user, section: 'backups', data: { logs, files, serverBackups, guilds, retentionDays: retentionDays(), scheduleTime: (config.backups?.time || '03:00') }, isStaff: true, inviteUrl: inviteUrl(), saved: req.query.saved === '1' });
 });
 
-app.get('/staff/backups/download/:filename', requireStaff, async (req, res) => {
+// H-19: the full DB dump contains every table, including
+// dashboard_accounts.password_hash — it was downloadable by any staff
+// member, including a read-only local Viewer. Owner-only now, and audited.
+// (Behaviour change for non-owner staff — flag in the 2.0.0 changelog.)
+app.get('/staff/backups/download/:filename', requireOwner, async (req, res) => {
   const filename = path.basename(req.params.filename);
   if (!filename.endsWith('.sql.gz')) return res.status(400).send('Invalid backup file.');
   const full = path.join(BACKUP_DIR, filename);
   if (!fs.existsSync(full)) return res.status(404).send('Backup not found.');
+  await staffUtils.audit(actorId(req), 'backup.download', filename, `${fs.statSync(full).size} bytes`).catch(() => {});
   res.download(full, filename);
 });
 
@@ -3070,17 +3299,43 @@ app.get('/staff/antinuke', requireStaff, async (req, res) => {
   res.render('staff', { user: req.session.user, section: 'antinuke', data: { guilds, guildId, events, antinukeSettings }, isStaff: true, inviteUrl: inviteUrl(), saved: req.query.saved === '1' });
 });
 
+// L-11: validate the anti-nuke log channel and whitelist roles against
+// the guild's real channel/role lists (the per-guild settings route does
+// this; the staff route used to store any string verbatim, so the values
+// could never match anything). Returns { error } or the cleaned values.
+async function validateAntinukeTargets(guildId, body) {
+  const { logChannelId, whitelistRoles } = body || {};
+  let channels = [];
+  let roles = [];
+  try {
+    ({ channels, roles } = await guildChannelsRoles(guildId));
+  } catch {
+    return { error: "Could not verify the server's channels and roles — Discord is unreachable, try again." };
+  }
+  const channelIds = new Set(channels.map((c) => c.id));
+  const roleIds = new Set(roles.map((r) => r.id));
+  const cleanLog = logChannelId ? String(logChannelId) : '';
+  if (cleanLog !== '' && !channelIds.has(cleanLog)) return { error: `Log channel ${cleanLog} does not exist in this server.` };
+  const list = Array.isArray(whitelistRoles) ? whitelistRoles : (whitelistRoles ? [whitelistRoles] : []);
+  const cleanRoles = list.map((r) => String(r));
+  const bad = cleanRoles.filter((r) => !roleIds.has(r));
+  if (bad.length) return { error: `Unknown role(s): ${bad.join(', ')} — they do not exist in this server.` };
+  return { logChannelId: cleanLog, whitelistRoles: cleanRoles };
+}
+
 app.post('/api/staff/antinuke/settings', requireStaffWrite, async (req, res) => {
-  const { guildId, enabled, action, threshold, logChannelId, whitelistRoles } = req.body || {};
+  const { guildId, enabled, action, threshold } = req.body || {};
   if (!guildId) return res.status(400).json({ error: 'guildId is required.' });
   if (action && !['kick', 'ban', 'lockdown'].includes(action)) return res.status(400).json({ error: 'action must be kick, ban, or lockdown.' });
   if (threshold != null && (threshold < 1 || threshold > 20)) return res.status(400).json({ error: 'Threshold must be 1–20.' });
+  const validated = await validateAntinukeTargets(guildId, req.body || {});
+  if (validated.error) return res.status(400).json({ error: validated.error });
   const saved = await setGuildSettings(guildId, {
     antinukeEnabled: enabled === true || enabled === 'true',
     antinukeAction: action || 'kick',
     antinukeThreshold: threshold == null || threshold === '' ? 5 : parseInt(threshold, 10),
-    antinukeLogChannelId: logChannelId || '',
-    antinukeWhitelistRoles: Array.isArray(whitelistRoles) ? whitelistRoles : [],
+    antinukeLogChannelId: validated.logChannelId,
+    antinukeWhitelistRoles: validated.whitelistRoles,
   });
   if (!saved.saved) return res.status(500).json({ error: 'Database unavailable — settings kept in memory only.' });
   await staffUtils.audit(actorId(req), 'antinuke.settings', guildId, `enabled=${enabled} action=${action} threshold=${threshold}`);
@@ -3089,15 +3344,18 @@ app.post('/api/staff/antinuke/settings', requireStaffWrite, async (req, res) => 
 
 // Plain-POST fallback for the anti-nuke settings form (no-JS browsers).
 app.post('/staff/antinuke/settings', requireStaffWrite, async (req, res) => {
-  const { guildId, enabled, action, threshold, logChannelId } = req.body || {};
+  const { guildId, enabled, action, threshold } = req.body || {};
   if (!guildId) return res.redirect('/staff/antinuke?saved=0');
-  const whitelistRoles = Array.isArray(req.body.whitelistRoles) ? req.body.whitelistRoles : (req.body.whitelistRoles ? [req.body.whitelistRoles] : []);
+  // L-11: same validation as the API route above — an invalid channel or
+  // role redirects back without saving (and without a false ?saved=1).
+  const validated = await validateAntinukeTargets(guildId, req.body || {});
+  if (validated.error) return res.redirect(`/staff/antinuke?guild=${encodeURIComponent(guildId)}`);
   await setGuildSettings(guildId, {
     antinukeEnabled: enabled === 'true' || enabled === 'on',
     antinukeAction: ['kick', 'ban', 'lockdown'].includes(action) ? action : 'kick',
     antinukeThreshold: threshold ? parseInt(threshold, 10) : 5,
-    antinukeLogChannelId: logChannelId || '',
-    antinukeWhitelistRoles: whitelistRoles,
+    antinukeLogChannelId: validated.logChannelId,
+    antinukeWhitelistRoles: validated.whitelistRoles,
   });
   await staffUtils.audit(actorId(req), 'antinuke.settings', guildId, `enabled=${enabled} action=${action} (form POST)`);
   res.redirect(`/staff/antinuke?guild=${encodeURIComponent(guildId)}&saved=1`);
@@ -3280,7 +3538,12 @@ app.post('/api/staff/embed-creator', requireStaffWrite, async (req, res) => {
   if (!channel) return res.status(400).json({ error: 'That channel does not exist in this server (or is not a text channel).' });
   try {
     const msg = await discordApi.post(`/channels/${channelId}/messages`, payload, { headers: botHeaders() });
-    await staffUtils.audit(req.session.user.id, 'embed.send', channelId, `guild=${guildId} msg=${msg.data.id} title=${payload.embeds[0].title || '(no title)'}`);
+    // H-16: actorId(req), not req.session.user.id — handleLocalLogin
+    // deletes req.session.user, so the old call threw TypeError for local
+    // staff/admin AFTER the message was posted (user retried, duplicates,
+    // no audit row). The audit is best-effort so a logging failure can
+    // never turn a successful send into a 400 either.
+    await staffUtils.audit(actorId(req), 'embed.send', channelId, `guild=${guildId} msg=${msg.data.id} title=${payload.embeds[0].title || '(no title)'}`).catch(() => {});
     res.json({ ok: true, messageId: msg.data.id, channelId, channelName: channel.name });
   } catch (e) {
     const detail = e.response?.data?.message || e.message;

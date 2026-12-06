@@ -278,6 +278,23 @@
         await AceBot.postJSON(api('/settings'), body);
         AceBot.toast('Ticket settings saved');
       },
+      // H-17 (2.0.0): translate watched channels are a multi-select too —
+      // the generic form handler would keep only the last selected channel
+      // and the old single-select route wiped the rest of the list. This
+      // form is data-plain-submit, so only this handler posts it, with
+      // the full list via getAll (the '' entry is the form's hidden empty
+      // marker for the no-JS path — filtered out here).
+      'translate-form': async () => {
+        const fd = new FormData(form);
+        const channels = fd.getAll('channels').filter((c) => c !== '');
+        const j = await AceBot.postJSON(api('/translate-settings'), {
+          enabled: fd.get('enabled') === 'true',
+          targetLang: fd.get('targetLang'),
+          channels,
+        });
+        if (j && Array.isArray(j.warnings) && j.warnings.length) AceBot.toast('Saved with warnings: ' + j.warnings.join(' '), 'error');
+        else AceBot.toast('Translate settings saved');
+      },
       // Bot identity (1.16.8): nickname + prefix (JSON), and the avatar
       // picture (raw file bytes — the route uses express.raw, not
       // multipart, so the file goes up as the request body).

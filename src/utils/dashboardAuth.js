@@ -11,6 +11,7 @@
 const staffUtils = require('./staff');
 const localAccounts = require('./localAccounts');
 const db = require('./database');
+const { clientSocketAddress } = require('./dashboardSecurity');
 
 function getLocalAccount(req) {
   return req.session?.localAccount || null;
@@ -99,7 +100,13 @@ async function handleLocalLogin(req, res) {
   const fail = () => res.status(401).render('login', { error: 'Invalid username or password.', username });
   try {
     if (!username || !password) return fail();
-    const ip = req.ip || '';
+    // M-17: the lockout key is the TCP peer address, never req.ip — under
+    // trust proxy: 1 req.ip comes from the client-controlled
+    // X-Forwarded-For header, so an attacker could rotate it per request
+    // and defeat the lockout. NOTE: the lockout itself is still a
+    // process-local Map (a restart clears it); the per-route login
+    // limiter in dashboard.js is the durable backstop.
+    const ip = clientSocketAddress(req);
     if (localAccounts.isLockedOut(username, ip)) return fail();
     const account = await localAccounts.findByUsername(username);
     // Always run a verify (against a dummy hash when unknown) so the

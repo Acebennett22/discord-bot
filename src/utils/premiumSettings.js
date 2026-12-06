@@ -66,7 +66,10 @@ async function setPremiumSettings(guildId, patch) {
   const next = { ...current, ...patch };
   cache.set(guildId, { settings: next, at: Date.now() });
   if (!db.isEnabled()) return { saved: false, settings: next };
-  await db.query(
+  // M-14: db.query() swallows errors — use queryDetailed so a failed
+  // write reports saved: false instead of saved: true, and drop the
+  // optimistic cache entry on failure.
+  const { error } = await db.queryDetailed(
     `INSERT INTO guild_premium_settings
        (guild_id, starboard_channel_id, starboard_threshold, starboard_emoji, modlog_channel_id, autorole_id, sticky_roles_enabled, economy_starting_balance, economy_daily_min, economy_daily_max, economy_work_min, economy_work_max, economy_currency_name, economy_currency_emoji)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -90,6 +93,11 @@ async function setPremiumSettings(guildId, patch) {
      next.economyWorkMin, next.economyWorkMax,
      next.economyCurrencyName || 'coins', next.economyCurrencyEmoji || '🪙'],
   );
+  if (error) {
+    cache.delete(guildId);
+    console.warn('[premiumSettings] setPremiumSettings write failed:', error.message);
+    return { saved: false, settings: next };
+  }
   // 1.16.20: keep the new log_channels table in sync — only when the modlog
   // channel actually changed, so a save that only touches economy/starboard
   // never touches it.

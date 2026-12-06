@@ -26,7 +26,7 @@
     <% if (module === 'general') { %>
     <h1>General settings</h1>
     <p class="muted">Welcome messages, logs, and the bot's look in this server.</p>
-    <form method="post" action="/api/guilds/<%= guild.id %>/settings">
+    <form method="post" action="/api/guilds/<%= guild.id %>/settings"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <label>Welcome channel</label>
       <select name="welcomeChannelId"><option value="">— none —</option>
         <% channels.filter(c => c.type === 0).forEach(c => { %><option value="<%= c.id %>" <%= settings.welcomeChannelId === c.id ? 'selected' : '' %>>#<%= c.name %></option><% }); %>
@@ -42,7 +42,7 @@
     </form>
     <h2>📜 Server rules</h2>
     <p class="muted">One rules embed per server, posted in a channel. Saving edits the existing message instead of posting a duplicate. Same as /rules-setup in Discord.</p>
-    <form id="rules-form">
+    <form id="rules-form"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <label>Rules title</label>
       <input type="text" name="title" maxlength="256" value="<%= serverRules?.title || '' %>" placeholder="Server Rules">
       <label>Rules (one rule per line)</label>
@@ -57,7 +57,7 @@
     <% if (serverRules?.message_id) { %><p class="muted">Posted message ID: <code><%= serverRules.message_id %></code></p><% } %>
     <h2>🎉 Member milestones</h2>
     <p class="muted">Round member counts (100, 250, 500, 1000…) get a celebration embed, and the member who triggers one earns 100 coins. Same as /milestone-setup in Discord.<%= milestoneNext ? ` Next milestone: <strong>${milestoneNext} members</strong>.` : '' %></p>
-    <form method="post" action="/api/guilds/<%= guild.id %>/milestone-settings">
+    <form method="post" action="/api/guilds/<%= guild.id %>/milestone-settings"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <label class="toggle"><input type="checkbox" name="enabled" value="true" <%= milestoneSettings?.enabled !== 0 ? 'checked' : '' %>><span class="track"></span><span>Milestone celebrations enabled</span></label>
       <label>Milestone channel</label>
       <select name="channelId"><option value="">— none —</option>
@@ -67,14 +67,15 @@
     </form>
     <h2>🌐 Auto-translate</h2>
     <p class="muted">Messages in watched channels are auto-translated into the target language (Google's free unofficial endpoint — no key, no SLA). Same as /translate-setup in Discord.</p>
-    <form method="post" action="/api/guilds/<%= guild.id %>/translate-settings">
+    <form id="translate-form" method="post" action="/api/guilds/<%= guild.id %>/translate-settings" data-plain-submit><input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <label class="toggle"><input type="checkbox" name="enabled" value="true" <%= translateSettings?.enabled ? 'checked' : '' %>><span class="track"></span><span>Auto-translate enabled</span></label>
       <label>Target language</label>
       <select name="targetLang">
         <% [['en','English'],['es','Spanish'],['fr','French'],['de','German'],['it','Italian'],['pt','Portuguese'],['nl','Dutch'],['ru','Russian'],['ja','Japanese'],['ko','Korean'],['zh','Chinese']].forEach(([code, name]) => { %><option value="<%= code %>" <%= (translateSettings?.target_lang || 'en') === code ? 'selected' : '' %>><%= name %></option><% }); %>
       </select>
-      <label>Watched channel (add more with /translate-setup)</label>
-      <select name="channelId"><option value="">— none —</option>
+      <label>Watched channels (Ctrl/Cmd-click for several — saving keeps every channel shown here)</label>
+      <input type="hidden" name="channels" value="">
+      <select name="channels" multiple size="5">
         <% channels.filter(c => c.type === 0).forEach(c => { %><option value="<%= c.id %>" <%= (translateSettings?.channels || []).includes(c.id) ? 'selected' : '' %>>#<%= c.name %></option><% }); %>
       </select>
       <% if ((translateSettings?.channels || []).length) { %><p class="muted">Currently watched: <%= (translateSettings.channels || []).map(id => '#' + ((channels.find(c => c.id === id) || {}).name || id)).join(', ') %></p><% } %>
@@ -97,7 +98,7 @@
       </div>
       <h2>Picture</h2>
       <p class="muted">PNG, JPG, or GIF under 8 MB. Uploading replaces the picture immediately; the old picture is gone, not kept.</p>
-      <form id="identity-avatar-form">
+      <form id="identity-avatar-form"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <label>New picture</label>
         <input type="file" id="identity-avatar-file" accept="image/png,image/jpeg,image/gif" required>
         <br><br><button class="btn" type="submit">Upload picture</button>
@@ -105,7 +106,7 @@
       </form>
       <p id="identity-avatar-result" class="muted"></p>
       <h2>Nickname &amp; command prefix</h2>
-      <form id="identity-form">
+      <form id="identity-form"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <label>Nickname in this server (1–32 characters; blank clears it)</label>
         <input type="text" name="nickname" maxlength="32" value="<%= identity?.nickname || '' %>" placeholder="Bot's global name">
         <label>Command prefix (optional, up to 32 characters; blank = none)</label>
@@ -120,7 +121,7 @@
     <% if (module === 'threads') { %>
     <h1>🧵 Thread auto-archive</h1>
     <p class="muted">Threads inactive longer than the configured duration are archived automatically (checked every 15 min). Pinned threads are never archived, and threads whose last message is from staff are skipped.</p>
-    <form method="post" action="/api/guilds/<%= guild.id %>/settings">
+    <form method="post" action="/api/guilds/<%= guild.id %>/settings"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <label>Default auto-archive after (minutes, 0 = Discord default)</label>
       <input type="number" name="threadArchiveMinutes" min="0" max="10080" value="<%= settings.threadArchiveMinutes ?? 1440 %>">
       <br><br><button class="btn" type="submit">Save default</button>
@@ -130,7 +131,7 @@
       <table><tr><th>Channel</th><th>Minutes</th><th></th></tr>
       <% threadOverrides.forEach(o => { %><tr><td>#<%= (channels.find(c => c.id === o.channel_id) || {}).name || o.channel_id %></td><td><%= o.archive_minutes %></td><td><button class="btn danger" data-delete="/api/guilds/<%= guild.id %>/thread-archive/<%= o.channel_id %>">Remove</button></td></tr><% }); %></table>
     <% } %>
-    <form id="thread-override-form" action="/api/guilds/<%= guild.id %>/thread-archive">
+    <form id="thread-override-form" action="/api/guilds/<%= guild.id %>/thread-archive"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <label>Channel</label>
       <select name="channelId"><% channels.filter(c => c.type === 0).forEach(c => { %><option value="<%= c.id %>">#<%= c.name %></option><% }); %></select>
       <label>Minutes of inactivity</label>
@@ -142,7 +143,7 @@
     <% if (module === 'confessions') { %>
     <h1>🤫 Confessions</h1>
     <p class="muted">Anonymous confessions via /confess. Authors are stored for moderation only and are <strong>never shown publicly</strong> — posted confessions show only "Anonymous" + a number. Review the pending queue below (the author is visible to you here, as staff).</p>
-    <form method="post" action="/api/guilds/<%= guild.id %>/settings">
+    <form method="post" action="/api/guilds/<%= guild.id %>/settings"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <label class="toggle"><input type="checkbox" name="confessionsEnabled" value="true" <%= settings.confessionsEnabled ? 'checked' : '' %>><span class="track"></span><span>Confessions enabled</span></label>
       <label>Confessions channel</label>
       <select name="confessionsChannelId"><option value="">— none —</option>
@@ -169,7 +170,7 @@
       <table><tr><th>Channel</th><th></th></tr>
       <% settings.mediaChannels.forEach(id => { %><tr><td>#<%= (channels.find(c => c.id === id) || {}).name || id %></td><td><button class="btn danger" data-delete="/api/guilds/<%= guild.id %>/media/<%= id %>">Remove</button></td></tr><% }); %></table>
     <% } %>
-    <form id="media-add-form" action="/api/guilds/<%= guild.id %>/media">
+    <form id="media-add-form" action="/api/guilds/<%= guild.id %>/media"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <label>Add a media channel</label>
       <select name="channelId">
         <% channels.filter(c => c.type === 0).forEach(c => { %><option value="<%= c.id %>">#<%= c.name %></option><% }); %>
@@ -181,7 +182,7 @@
     <% if (module === 'moderation') { %>
     <h1>Moderation</h1>
     <p class="muted">Warn thresholds and automatic actions.</p>
-    <form method="post" action="/api/guilds/<%= guild.id %>/settings">
+    <form method="post" action="/api/guilds/<%= guild.id %>/settings"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <label>Warn threshold (warns before auto-action, 0 = off)</label>
       <input type="number" name="warnThreshold" min="0" max="100" value="<%= settings.warnThreshold ?? '' %>">
       <label>Auto-action at threshold</label>
@@ -195,7 +196,7 @@
     </form>
     <h2>👻 Anti-ghost-ping</h2>
     <p class="muted">When someone deletes a message that mentioned a user or role, the bot calls it out. Bot-deleted messages (automod, purge) are ignored; max 1 callout per user per minute; token/password patterns are redacted.</p>
-    <form method="post" action="/api/guilds/<%= guild.id %>/settings">
+    <form method="post" action="/api/guilds/<%= guild.id %>/settings"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <label class="toggle"><input type="checkbox" name="ghostpingEnabled" value="true" <%= settings.ghostpingEnabled ? 'checked' : '' %>><span class="track"></span><span>Ghost-ping callouts enabled</span></label>
       <label>Callout channel (blank = same channel as the deleted message)</label>
       <select name="ghostpingChannelId"><option value="">— same channel —</option>
@@ -205,7 +206,7 @@
     </form>
     <h2>Message logging (modlog)</h2>
     <p class="muted">Deleted and edited messages are stored in MySQL and posted here. Content that looks like a token or password is redacted before it is stored. Same channel as /modlog-setup in Discord.</p>
-    <form method="post" action="/api/guilds/<%= guild.id %>/premium">
+    <form method="post" action="/api/guilds/<%= guild.id %>/premium"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <label>Modlog channel</label>
       <select name="modlogChannelId"><option value="">— off —</option>
         <% channels.filter(c => c.type === 0).forEach(c => { %><option value="<%= c.id %>" <%= logChannelsEffective?.message === c.id ? 'selected' : '' %>>#<%= c.name %></option><% }); %>
@@ -226,7 +227,7 @@
       <% slowmodeSchedules.forEach(s => { %><tr><td>#<%= (channels.find(c => c.id === s.channel_id) || {}).name || s.channel_id %></td><td><%= s.day_seconds %>s</td><td><%= s.night_seconds %>s</td><td><%= s.night_start_hour %>:00–<%= s.night_end_hour %>:00</td><td><button class="btn danger" data-post="/api/guilds/<%= guild.id %>/slowmode-schedules/<%= s.channel_id %>/remove">Remove</button></td></tr><% }); %></table>
     <% } %>
     </div>
-    <form id="add-slowmode-form">
+    <form id="add-slowmode-form"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <label>Channel</label>
       <select name="channelId"><% channels.filter(c => c.type === 0).forEach(c => { %><option value="<%= c.id %>">#<%= c.name %></option><% }); %></select>
       <label>Day slowmode (seconds, 0 = off)</label>
@@ -242,7 +243,7 @@
     <p id="slowmode-result" class="muted"></p>
     <h2>🎙️ AFK voice kick</h2>
     <p class="muted">Members muted/deafened in voice for longer than the threshold are moved to the AFK channel (or disconnected if none is set). Bots, members already in the AFK channel, and the exempt role are never moved. Same as /afkvoice-setup in Discord.</p>
-    <form method="post" action="/api/guilds/<%= guild.id %>/settings">
+    <form method="post" action="/api/guilds/<%= guild.id %>/settings"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <label class="toggle"><input type="checkbox" name="afkVoiceEnabled" value="true" <%= settings.afkVoiceEnabled ? 'checked' : '' %>><span class="track"></span><span>AFK voice kick enabled</span></label>
       <label>Minutes muted/deafened before moving (5–1440)</label>
       <input type="number" name="afkVoiceMinutes" min="5" max="1440" value="<%= settings.afkVoiceMinutes ?? 30 %>">
@@ -261,7 +262,7 @@
     <% if (module === 'logs') { %>
     <h1>📋 Log Channels</h1>
     <p class="muted">Where each kind of log goes. Pick a channel per type (Dyno-style), or leave it on <strong>Use master</strong> to send it to the master log channel. <strong>Off</strong> silences that type entirely. If no master channel is set and a type has no channel of its own, that type is not logged anywhere. Existing log channel settings were carried over automatically — member logs, message logs, moderation logs, ticket logs, invite logs, anti-nuke logs, and automod logs keep going where they already did.</p>
-    <form id="log-channels-form" method="post" action="/api/guilds/<%= guild.id %>/log-channels">
+    <form id="log-channels-form" method="post" action="/api/guilds/<%= guild.id %>/log-channels"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <label>Master log channel — the fallback for every type set to “Use master”</label>
       <select name="masterChannelId"><option value="">— none —</option>
         <% channels.filter(c => c.type === 0).forEach(c => { %><option value="<%= c.id %>" <%= logChannels?.master === c.id ? 'selected' : '' %>>#<%= c.name %></option><% }); %>
@@ -284,7 +285,7 @@
     <% if (module === 'tickets') { %>
     <h1>Tickets</h1>
     <p class="muted">Where tickets live and who can work them.</p>
-    <form id="ticket-settings-form" method="post" action="/api/guilds/<%= guild.id %>/settings" data-plain-submit>
+    <form id="ticket-settings-form" method="post" action="/api/guilds/<%= guild.id %>/settings" data-plain-submit><input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <label>Ticket category</label>
       <select name="ticketCategoryId"><option value="">— none —</option>
         <% channels.filter(c => c.type === 4).forEach(c => { %><option value="<%= c.id %>" <%= settings.ticketCategoryId === c.id ? 'selected' : '' %>><%= c.name %></option><% }); %>
@@ -316,11 +317,11 @@
     <div id="ticket-panels-list">
     <% if (!ticketPanels.length) { %><p class="muted">No extra panels yet.</p><% } else { %>
       <table><tr><th>ID</th><th>Title</th><th>Category</th><th>Staff role</th><th>Channel</th><th>Ping roles</th><th></th></tr>
-      <% ticketPanels.forEach(p => { %><tr><td>#<%= p.id %></td><td><%= p.title %></td><td><%= p.category_id ? (channels.find(c => c.id === p.category_id)?.name || p.category_id) : 'default' %></td><td><%= p.staff_role_id ? '@' + (roles.find(r => r.id === p.staff_role_id)?.name || p.staff_role_id) : 'default' %></td><td>#<%= (channels.find(c => c.id === p.channel_id)?.name || p.channel_id) %></td><td><form class="panel-ping-roles-form" data-panel-id="<%= p.id %>"><select name="pingRoleIds" multiple size="3"><% roles.forEach(r => { %><option value="<%= r.id %>" <%= (p.pingRoleIds || []).includes(r.id) ? 'selected' : '' %>><%= r.name %></option><% }); %></select><br><button class="btn ghost" type="submit">Save ping roles</button></form></td><td><button class="btn" data-repost-panel="/api/guilds/<%= guild.id %>/ticket-panels/<%= p.id %>/repost">Repost</button> <button class="btn danger" data-delete="/api/guilds/<%= guild.id %>/ticket-panels/<%= p.id %>">Delete</button></td></tr><% }); %></table>
+      <% ticketPanels.forEach(p => { %><tr><td>#<%= p.id %></td><td><%= p.title %></td><td><%= p.category_id ? (channels.find(c => c.id === p.category_id)?.name || p.category_id) : 'default' %></td><td><%= p.staff_role_id ? '@' + (roles.find(r => r.id === p.staff_role_id)?.name || p.staff_role_id) : 'default' %></td><td>#<%= (channels.find(c => c.id === p.channel_id)?.name || p.channel_id) %></td><td><form class="panel-ping-roles-form" data-panel-id="<%= p.id %>"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><select name="pingRoleIds" multiple size="3"><% roles.forEach(r => { %><option value="<%= r.id %>" <%= (p.pingRoleIds || []).includes(r.id) ? 'selected' : '' %>><%= r.name %></option><% }); %></select><br><button class="btn ghost" type="submit">Save ping roles</button></form></td><td><button class="btn" data-repost-panel="/api/guilds/<%= guild.id %>/ticket-panels/<%= p.id %>/repost">Repost</button> <button class="btn danger" data-delete="/api/guilds/<%= guild.id %>/ticket-panels/<%= p.id %>">Delete</button></td></tr><% }); %></table>
     <% } %>
     </div>
     <h3>Add a panel</h3>
-    <form id="add-ticket-panel-form">
+    <form id="add-ticket-panel-form"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <label>Title</label>
       <input type="text" name="title" placeholder="Support" required maxlength="256">
       <label>Description (optional)</label>
@@ -351,7 +352,7 @@
     <p class="muted">Live stat channels, like the ServerStats bot.</p>
     <p>Server Stats are <%= settings.serverStatsEnabled ? '✅ enabled' : '❌ disabled' %> in this server.</p>
     <p>Enabled channels: <%= Object.keys(settings.serverStatsChannels || {}).join(', ') || 'none' %></p>
-    <form method="post" action="/api/guilds/<%= guild.id %>/settings">
+    <form method="post" action="/api/guilds/<%= guild.id %>/settings"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <label class="toggle"><input type="checkbox" name="serverStatsEnabled" value="true" <%= settings.serverStatsEnabled ? 'checked' : '' %>><span class="track"></span><span>Server stats enabled</span></label>
       <br><button class="btn" type="submit">Save</button>
     </form>
@@ -364,7 +365,7 @@
 
     <h2>Live channel name template</h2>
     <p class="muted">Used when a streamer's live channel is renamed while they stream. Placeholders: <code>{name}</code> (required), <code>{game}</code>, <code>{title}</code>. Max 100 characters, one line. Stored in the database (guild_settings) — the same field /stream-template edits in Discord.</p>
-    <form method="post" action="/api/guilds/<%= guild.id %>/settings" id="template-form">
+    <form method="post" action="/api/guilds/<%= guild.id %>/settings" id="template-form"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <input type="text" name="liveChannelNameTemplate" id="template-input" value="<%= settings.liveChannelNameTemplate || '' %>" placeholder="🔴 LIVE: {name}" maxlength="100">
       <p class="muted">Preview: <code id="template-preview"></code></p>
       <button class="btn" type="submit">Save template</button>
@@ -392,7 +393,7 @@
         </td>
       </tr>
       <tr id="edit-row-<%= s.id %>" style="display:none"><td colspan="8">
-        <form class="edit-streamer-form" data-streamer-id="<%= s.id %>">
+        <form class="edit-streamer-form" data-streamer-id="<%= s.id %>"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
           <label>Notify channel</label>
           <select name="notifyChannelId"><% channels.filter(c => c.type === 0).forEach(c => { %><option value="<%= c.id %>" <%= s.notify_channel_id === c.id ? 'selected' : '' %>>#<%= c.name %></option><% }); %></select>
           <label>Ping role (optional)</label>
@@ -408,7 +409,7 @@
     <div id="stream-preview" class="discord-preview" style="display:none" aria-live="polite"></div>
 
     <h2>Add a streamer</h2>
-    <form id="add-streamer-form">
+    <form id="add-streamer-form"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <label>Platform</label>
       <select name="platform">
         <option value="twitch">Twitch</option><option value="youtube">YouTube</option><option value="kick">Kick</option>
@@ -430,7 +431,7 @@
     <% if (module === 'music') { %>
     <h1>Music</h1>
     <p class="muted">Who can control the music. DJ mode gates the control commands — skip, stop, pause, resume, filter, queue-clear — behind the DJ role. /play, /lyrics, /queue and /nowplaying stay open to everyone while "gate only control commands" is on.</p>
-    <form method="post" action="/api/guilds/<%= guild.id %>/settings">
+    <form method="post" action="/api/guilds/<%= guild.id %>/settings"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <label>DJ role</label>
       <select name="djRoleId"><option value="">— none —</option>
         <% roles.forEach(r => { %><option value="<%= r.id %>" <%= settings.djRoleId === r.id ? 'selected' : '' %>><%= r.name %></option><% }); %>
@@ -441,7 +442,7 @@
     </form>
     <h2>⏰ 24/7 music mode</h2>
     <p class="muted">Keep the bot in a voice channel around the clock — it stays connected even with an empty queue and rejoins if disconnected or kicked. Same settings as /247 in Discord.</p>
-    <form method="post" action="/api/guilds/<%= guild.id %>/settings">
+    <form method="post" action="/api/guilds/<%= guild.id %>/settings"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <label class="toggle"><input type="checkbox" name="music247Enabled" value="true" <%= settings.music247Enabled ? 'checked' : '' %>><span class="track"></span><span>24/7 mode enabled</span></label>
       <label>Voice channel to stay in</label>
       <select name="music247ChannelId"><option value="">— none —</option>
@@ -463,7 +464,7 @@
     <% if (module === 'leveling') { %>
     <h1>Leveling</h1>
     <p class="muted">XP rewards and level-up role rewards.</p>
-    <form method="post" action="/api/guilds/<%= guild.id %>/settings">
+    <form method="post" action="/api/guilds/<%= guild.id %>/settings"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <label class="toggle"><input type="checkbox" name="levelUpMessages" value="true" <%= settings.levelUpMessages ? 'checked' : '' %>><span class="track"></span><span>Send level-up messages in-channel</span></label>
       <label>Level role rewards (JSON: {"5": "roleId", "10": "roleId"})</label>
       <input type="text" name="levelRoles" value='<%= JSON.stringify(settings.levelRoles || {}) %>'>
@@ -477,7 +478,7 @@
     <% } %>
     <h2>🎙️ Voice XP</h2>
     <p class="muted">Members earn XP for time in voice — only while unmuted, undeafened, and not alone in the channel (anti-AFK-farm rule). Voice XP feeds the same levels and role rewards as text XP.</p>
-    <form method="post" action="/api/guilds/<%= guild.id %>/settings">
+    <form method="post" action="/api/guilds/<%= guild.id %>/settings"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <label>Voice XP per minute (blank = config default)</label>
       <input type="number" name="voiceXpPerMinute" min="0" max="100" value="<%= voiceRate ?? '' %>" placeholder="2">
       <br><br><button class="btn" type="submit">Save voice XP rate</button>
@@ -490,14 +491,14 @@
     <p class="muted">Multiply all XP earned in this server for a while. Same as /xpboost in Discord.</p>
     <% if (analyticsData?.activeBoost) { %>
       <p><strong>Active:</strong> <%= parseFloat(analyticsData.activeBoost.multiplier) %>x XP until <%= analyticsData.activeBoost.ends_at %></p>
-      <form method="post" action="/api/guilds/<%= guild.id %>/xpboost">
+      <form method="post" action="/api/guilds/<%= guild.id %>/xpboost"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <input type="hidden" name="action" value="stop">
         <button class="btn danger" type="submit">Stop boost</button>
       </form>
     <% } else { %>
       <p class="muted">No boost active right now.</p>
     <% } %>
-    <form id="xpboost-form" action="/api/guilds/<%= guild.id %>/xpboost">
+    <form id="xpboost-form" action="/api/guilds/<%= guild.id %>/xpboost"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <input type="hidden" name="action" value="start">
       <label>Multiplier</label>
       <select name="multiplier"><option value="2">2x (double XP)</option><option value="3">3x (triple XP)</option></select>
@@ -514,7 +515,7 @@
     </form>
     <h2>⭐ Prestige</h2>
     <p class="muted">At the max level (100, from config.json <code>leveling.maxLevel</code>) members can run /prestige to reset to level 1 and gain +1 prestige — a permanent +10% XP multiplier, capped at +100% (prestige 10). The prestige role below is granted when they prestige.</p>
-    <form method="post" action="/api/guilds/<%= guild.id %>/settings">
+    <form method="post" action="/api/guilds/<%= guild.id %>/settings"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <label>Prestige role (optional)</label>
       <select name="prestigeRoleId"><option value="">— none —</option>
         <% roles.forEach(r => { %><option value="<%= r.id %>" <%= settings.prestigeRoleId === r.id ? 'selected' : '' %>><%= r.name %></option><% }); %>
@@ -527,7 +528,7 @@
     <% } %>
     <h2>📣 Level-up announcements</h2>
     <p class="muted">When a member levels up <strong>and gains a role</strong>, the bot posts an announcement here. Level-ups without a role reward are still announced in the channel where they happened. Same as /levelup-channel in Discord.</p>
-    <form method="post" action="/api/guilds/<%= guild.id %>/settings">
+    <form method="post" action="/api/guilds/<%= guild.id %>/settings"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <label>Level-up announcement channel</label>
       <select name="levelupChannelId"><option value="">— none (in-channel only) —</option>
         <% channels.filter(c => c.type === 0).forEach(c => { %><option value="<%= c.id %>" <%= settings.levelupChannelId === c.id ? 'selected' : '' %>>#<%= c.name %></option><% }); %>
@@ -585,7 +586,7 @@
       <% inactiveMembers.slice(0, 25).forEach(m => { %><tr><td>&lt;@<%= m.member.id %>&gt;</td><td><%= m.lastActivity ? new Date(m.lastActivity).toISOString().slice(0, 10) : 'never recorded' %></td></tr><% }); %></table>
       <% if (inactiveMembers.length > 25) { %><p class="muted">…and <%= inactiveMembers.length - 25 %> more.</p><% } %>
     <% } %>
-    <form method="post" action="/api/guilds/<%= guild.id %>/settings">
+    <form method="post" action="/api/guilds/<%= guild.id %>/settings"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <label class="toggle"><input type="checkbox" name="reengageEnabled" value="true" <%= settings.reengageEnabled ? 'checked' : '' %>><span class="track"></span><span>Re-engagement enabled</span></label>
       <label>Days of inactivity before messaging (7–180)</label>
       <input type="number" name="reengageDays" min="7" max="180" value="<%= settings.reengageDays ?? 30 %>">
@@ -633,7 +634,7 @@
     <% } else { %><p class="muted">No reaction-role mappings yet.</p><% } %>
     </div>
     <h2>Add reaction roles</h2>
-    <form id="add-reaction-role-form">
+    <form id="add-reaction-role-form"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <div id="rr-rows">
       <div class="rr-row" data-rr-row>
       <label>Channel (where the message lives)</label>
@@ -668,7 +669,7 @@
     <% if (module === 'verification') { %>
     <h1>Verification</h1>
     <p class="muted">New members verify before getting the member role. Button mode: click Verify and you're in. Captcha mode: click Verify, then answer a quick math question in a modal (image-free captcha). Same settings as /verify-setup and /verify-toggle in Discord. Verifications are logged to the <code>verification_logs</code> table.</p>
-    <form method="post" action="/api/guilds/<%= guild.id %>/settings">
+    <form method="post" action="/api/guilds/<%= guild.id %>/settings"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <label class="toggle"><input type="checkbox" name="verificationEnabled" value="true" <%= settings.verificationEnabled ? 'checked' : '' %>><span class="track"></span><span>Verification gate enabled</span></label>
       <label>Verification channel (where the Verify button panel lives)</label>
       <select name="verificationChannelId"><option value="">— none —</option>
@@ -692,7 +693,7 @@
     <h1>Counting &amp; Bump Reminders</h1>
     <p class="muted">Counting: each message in the counting channel must start with the next number. A wrong number, or the same person counting twice in a row, deletes the message and resets the count to 0. Bump reminders: 2 hours after the last bump the bot reminds the bump channel. Same settings as /counting-setup, /counting-reset, /bump-setup and /bump in Discord.</p>
     <p>Current count: <strong><%= countingSettings?.current_count ?? 0 %></strong> · Highest: <strong><%= countingSettings?.highest_count ?? 0 %></strong> · Channel: <strong><%= countingSettings?.channel_id ? `#${(channels.find(c => c.id === countingSettings.channel_id) || {}).name || countingSettings.channel_id}` : '— none —' %></strong></p>
-    <form method="post" action="/api/guilds/<%= guild.id %>/settings">
+    <form method="post" action="/api/guilds/<%= guild.id %>/settings"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <label>Bump reminder channel</label>
       <select name="bumpChannelId"><option value="">— none —</option>
         <% channels.filter(c => c.type === 0).forEach(c => { %><option value="<%= c.id %>" <%= settings.bumpChannelId === c.id ? 'selected' : '' %>>#<%= c.name %></option><% }); %>
@@ -721,7 +722,7 @@
     <% } else { %><p class="muted">No temp VC hubs yet.</p><% } %>
     </div>
     <h2>Add a hub</h2>
-    <form id="add-tempvc-hub-form">
+    <form id="add-tempvc-hub-form"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <label>Category the hub channel is created in</label>
       <select name="categoryId" required>
         <% channels.filter(c => c.type === 4).forEach(c => { %><option value="<%= c.id %>"><%= c.name %></option><% }); %>
@@ -733,7 +734,7 @@
     </form>
     <h2>😴 AFK channel auto-create</h2>
     <p class="muted">When the primary AFK channel fills up, the bot creates a second AFK voice channel ("AFK 2") in the same category and deletes it when it empties. If the primary is empty for 10 minutes and the secondary is also empty, the secondary is deleted. Same as /afkchannel-setup in Discord.</p>
-    <form method="post" action="/api/guilds/<%= guild.id %>/settings">
+    <form method="post" action="/api/guilds/<%= guild.id %>/settings"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <label class="toggle"><input type="checkbox" name="afkAutocreateEnabled" value="true" <%= settings.afkAutocreateEnabled ? 'checked' : '' %>><span class="track"></span><span>AFK auto-create enabled</span></label>
       <label>Primary AFK voice channel</label>
       <select name="afkChannelId"><option value="">— none —</option>
@@ -748,7 +749,7 @@
     <% if (module === 'birthdays') { %>
     <h1>Birthdays</h1>
     <p class="muted">Members set their birthday with /birthday set (year optional). On the day, the bot posts a birthday embed in the announcement channel at the hour below (bot host local time), once per user per year. Same settings as /birthday-setup in Discord.</p>
-    <form method="post" action="/api/guilds/<%= guild.id %>/settings">
+    <form method="post" action="/api/guilds/<%= guild.id %>/settings"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <label>Birthday announcement channel</label>
       <select name="birthdayChannelId"><option value="">— none —</option>
         <% channels.filter(c => c.type === 0).forEach(c => { %><option value="<%= c.id %>" <%= settings.birthdayChannelId === c.id ? 'selected' : '' %>>#<%= c.name %></option><% }); %>
@@ -777,7 +778,7 @@
     <% if (module === 'applications') { %>
     <h1>Applications</h1>
     <p class="muted">Appy-style application forms. Members apply with /apply; submissions land in the review channel and here, in the review queue.</p>
-    <form method="post" action="/api/guilds/<%= guild.id %>/settings">
+    <form method="post" action="/api/guilds/<%= guild.id %>/settings"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <label>Application reviewer role (can review besides admins)</label>
       <select name="applicationReviewerRoleId"><option value="">— admins only —</option>
         <% roles.forEach(r => { %><option value="<%= r.id %>" <%= settings.applicationReviewerRoleId === r.id ? 'selected' : '' %>><%= r.name %></option><% }); %>
@@ -797,7 +798,7 @@
     <% }); %></table>
     </div>
     <h2>Create a form</h2>
-    <form id="create-app-form">
+    <form id="create-app-form"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <label>Name</label>
       <input type="text" name="name" required maxlength="128" placeholder="e.g. Staff Application">
       <label>Description</label>
@@ -830,7 +831,7 @@
     <% if (module === 'invites') { %>
     <h1>Invites</h1>
     <p class="muted">Invite tracking: on every join the bot compares its cached invite uses to the live list to find the inviter. Joins from accounts younger than the fake threshold are flagged fake and don't count as valid. Vanity URL joins are counted separately.</p>
-    <form method="post" action="/api/guilds/<%= guild.id %>/settings">
+    <form method="post" action="/api/guilds/<%= guild.id %>/settings"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <label>Invite log channel (defaults to the welcome channel if unset)</label>
       <select name="inviteLogChannelId"><option value="">— use welcome channel —</option>
         <% channels.filter(c => c.type === 0).forEach(c => { %><option value="<%= c.id %>" <%= settings.inviteLogChannelId === c.id ? 'selected' : '' %>>#<%= c.name %></option><% }); %>
@@ -848,7 +849,7 @@
       <% inviteRoleRules.forEach(r => { %><tr><td>discord.gg/<%= r.invite_code %></td><td>@<%= (roles.find(x => x.id === r.role_id) || {}).name || r.role_id %></td><td><button class="btn danger" data-delete="/api/guilds/<%= guild.id %>/invite-roles/<%= r.invite_code %>">Remove</button></td></tr><% }); %></table>
     <% } %>
     </div>
-    <form id="add-invite-role-form">
+    <form id="add-invite-role-form"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <label>Invite code (or full discord.gg link)</label>
       <input type="text" name="code" placeholder="abc123" required>
       <label>Role to grant</label>
@@ -873,7 +874,7 @@
       <% inviteRewardList.forEach(r => { %><tr><td><%= r.invites_required %></td><td><%= r.reward_type === 'role' ? '@' + ((roles.find(x => x.id === r.role_id) || {}).name || r.role_id) : r.coins + ' coins' %></td><td><button class="btn danger" data-post="/api/guilds/<%= guild.id %>/inviterewards/<%= r.invites_required %>/remove">Remove</button></td></tr><% }); %></table>
     <% } %>
     </div>
-    <form id="add-invitereward-form">
+    <form id="add-invitereward-form"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <label>Valid invites needed</label>
       <input type="number" name="invites" min="1" max="10000" value="5" required>
       <label>Reward type</label>
@@ -906,7 +907,7 @@
     <p class="muted">Members can ask the AI in the AI channel (plain messages are answered) or with /ask anywhere. The bot uses an OpenAI-compatible API — the owner's own key in config.json <code>ai</code> (get one at <a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener">platform.openai.com/api-keys</a>). Without a key the feature is disabled with a clear message. History is in-memory only (last 10 messages per channel) and never stored in the DB.</p>
     <p><strong>API key configured:</strong> <%= aiConfigured ? '✅ yes' : '❌ no — add ai.apiKey in config.json' %></p>
     <p><strong>Usage today:</strong> <%= aiUsage ? `${aiUsage.count} questions, ${aiUsage.tokens} tokens` : '—' %> (daily limit: 100)</p>
-    <form method="post" action="/api/guilds/<%= guild.id %>/settings">
+    <form method="post" action="/api/guilds/<%= guild.id %>/settings"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <label class="toggle"><input type="checkbox" name="aiEnabled" value="true" <%= settings.aiEnabled ? 'checked' : '' %>><span class="track"></span><span>AI chat enabled</span></label>
       <label>AI channel</label>
       <select name="aiChannelId"><option value="">— none —</option>
@@ -919,7 +920,7 @@
     <% if (module === 'modmail') { %>
     <h1>📬 Modmail</h1>
     <p class="muted">Users DM the bot; staff answer from a private thread channel here. When enabled, DMs are routed to the first server where the user is a member and modmail is on.</p>
-    <form method="post" action="/api/guilds/<%= guild.id %>/settings">
+    <form method="post" action="/api/guilds/<%= guild.id %>/settings"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <label class="toggle"><input type="checkbox" name="modmailEnabled" value="true" <%= settings.modmailEnabled ? 'checked' : '' %>><span class="track"></span><span>Modmail enabled</span></label>
       <label>Thread category</label>
       <select name="modmailCategoryId"><option value="">— none —</option>
@@ -943,7 +944,7 @@
     <% if (module === 'economy') { %>
     <h1>Economy</h1>
     <p class="muted">Server currency: /daily, /work, /pay, /balance, wallet vs bank, and the shop. Amounts below are the per-server settings — global defaults live in config.json <code>economy</code>.</p>
-    <form method="post" action="/api/guilds/<%= guild.id %>/premium">
+    <form method="post" action="/api/guilds/<%= guild.id %>/premium"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <label>Starting balance (coins a new user starts with)</label>
       <input type="number" name="economyStartingBalance" min="0" max="100000" value="<%= premiumSettings?.economyStartingBalance ?? 100 %>">
       <label>Daily reward — min / max coins</label>
@@ -960,7 +961,7 @@
     </form>
     <h2>🎟️ Lottery</h2>
     <p class="muted">Weekly draw, Sundays 20:00 server time. Jackpot is 50% of this week's ticket sales, split between players matching all 3 numbers; 2 matches pay 100 coins. Results post to the lottery channel and winners are DM'd. Same as /lottery in Discord.</p>
-    <form method="post" action="/api/guilds/<%= guild.id %>/settings">
+    <form method="post" action="/api/guilds/<%= guild.id %>/settings"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <label>Ticket price (coins, 10–10000)</label>
       <input type="number" name="lotteryTicketPrice" min="10" max="10000" value="<%= settings.lotteryTicketPrice ?? 100 %>">
       <label>Lottery results channel</label>
@@ -985,7 +986,7 @@
     <% shopItems.forEach(i => { %><tr><td>#<%= i.id %></td><td><strong><%= i.name %></strong><% if (i.description) { %><br><span class="muted"><%= i.description %></span><% } %></td><td><%= i.price %></td><td><%= i.role_id ? '@' + (roles.find(r => r.id === i.role_id)?.name || i.role_id) : '—' %></td><td><button class="btn danger" data-remove-shop="<%= i.id %>">Remove</button></td></tr><% }); %></table>
     </div>
     <h2>Add a shop item</h2>
-    <form id="add-shop-form">
+    <form id="add-shop-form"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <label>Name</label><input type="text" name="name" required maxlength="128">
       <label>Price (coins)</label><input type="number" name="price" min="1" required>
       <label>Description</label><input type="text" name="description" maxlength="512">
@@ -1002,7 +1003,7 @@
     <% } else { %><p class="muted">No jobs yet — they seed automatically the first time someone runs /jobs or /work.</p><% } %>
     <h2>🦹 Robbery</h2>
     <p class="muted">/rob lets members steal 10–30% of another member's wallet (35% success). On failure the robber pays a fine of up to 100 coins to the victim, capped at what they can afford. The bank can never be robbed.</p>
-    <form method="post" action="/api/guilds/<%= guild.id %>/settings">
+    <form method="post" action="/api/guilds/<%= guild.id %>/settings"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <label class="toggle"><input type="checkbox" name="robberyEnabled" value="true" <%= settings.robberyEnabled !== false ? 'checked' : '' %>><span class="track"></span><span>Robbery enabled</span></label>
       <br><br><button class="btn" type="submit">Save robbery setting</button>
     </form>
@@ -1016,7 +1017,7 @@
     <% if (module === 'starboard') { %>
     <h1>Starboard</h1>
     <p class="muted">When a message collects enough reactions of the star emoji, it gets posted here as an embed with a jump link. The count updates as stars arrive; dropping below threshold removes the post. Same settings as /starboard-setup in Discord.</p>
-    <form method="post" action="/api/guilds/<%= guild.id %>/premium">
+    <form method="post" action="/api/guilds/<%= guild.id %>/premium"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <label>Starboard channel</label>
       <select name="starboardChannelId"><option value="">— off —</option>
         <% channels.filter(c => c.type === 0).forEach(c => { %><option value="<%= c.id %>" <%= premiumSettings?.starboardChannelId === c.id ? 'selected' : '' %>>#<%= c.name %></option><% }); %>
@@ -1029,7 +1030,7 @@
     </form>
     <h2>🖼️ Image starboard</h2>
     <p class="muted">Messages with image/video attachments that reach the threshold post to a separate image channel as a large-image embed — same star-reaction flow, image posts only. If no image channel is set, image posts go to the main starboard as before. Same as /starboard-image-setup in Discord.</p>
-    <form method="post" action="/api/guilds/<%= guild.id %>/settings">
+    <form method="post" action="/api/guilds/<%= guild.id %>/settings"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <label>Image starboard channel</label>
       <select name="imageStarboardChannelId"><option value="">— use main starboard —</option>
         <% channels.filter(c => c.type === 0).forEach(c => { %><option value="<%= c.id %>" <%= settings.imageStarboardChannelId === c.id ? 'selected' : '' %>>#<%= c.name %></option><% }); %>
@@ -1049,7 +1050,7 @@
     <% customCommands.forEach(c => { %><tr><td><strong><%= c.trigger_word %></strong></td><td><%= c.response.slice(0, 200) %></td><td><%= c.use_count %></td><td><button class="btn danger" data-remove-custom="<%= c.trigger_word %>">Remove</button></td></tr><% }); %></table>
     </div>
     <h2>Add a custom command</h2>
-    <form id="add-custom-form">
+    <form id="add-custom-form"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <label>Trigger (single word, lowercase)</label><input type="text" name="trigger" required maxlength="64">
       <label>Response</label><textarea name="response" rows="3" required maxlength="2000"></textarea>
       <br><br><button class="btn" type="submit">Add custom command</button>
@@ -1066,7 +1067,7 @@
     <% faqs.forEach(f => { %><tr><td><strong><%= f.trigger_phrase %></strong></td><td><%= f.match_type %></td><td><%= f.response.slice(0, 200) %></td><td><%= f.use_count %></td><td><button class="btn danger" data-remove-faq="<%= f.id %>">Remove</button></td></tr><% }); %></table>
     </div>
     <h2>Add an FAQ response</h2>
-    <form id="add-faq-form">
+    <form id="add-faq-form"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <label>Trigger phrase</label><input type="text" name="trigger" required maxlength="100">
       <label>Response</label><textarea name="response" rows="3" required maxlength="2000"></textarea>
       <label>Match type</label>
@@ -1093,7 +1094,7 @@
       <% countdowns.forEach(c => { %><tr><td>#<%= c.id %></td><td><%= c.title %></td><td>#<%= (channels.find(x => x.id === c.channel_id)?.name || c.channel_id) %></td><td><%= c.ends_at %></td><td><button class="btn danger" data-delete="/api/guilds/<%= guild.id %>/countdowns/<%= c.id %>">Cancel</button></td></tr><% }); %></table>
     <% } %>
     </div>
-    <form id="add-countdown-form">
+    <form id="add-countdown-form"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <label>Title</label>
       <input type="text" name="title" placeholder="Christmas" required maxlength="256">
       <label>When ("in 2h30m", "in 3d", or "2026-12-25 18:00")</label>
@@ -1109,7 +1110,7 @@
     <h1>Games</h1>
     <p class="muted">Daily trivia and other games. Same settings as /trivia-daily setup in Discord.</p>
     <h2>🧠 Daily trivia</h2>
-    <form method="post" action="/api/guilds/<%= guild.id %>/trivia-settings">
+    <form method="post" action="/api/guilds/<%= guild.id %>/trivia-settings"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <label class="toggle"><input type="checkbox" name="enabled" value="true" <%= triviaSettings?.enabled !== 0 ? 'checked' : '' %>><span class="track"></span><span>Daily trivia enabled</span></label>
       <label>Channel to post the daily question in</label>
       <select name="channelId"><option value="">— none —</option>
@@ -1136,7 +1137,7 @@
     <% if (module === 'roles') { %>
     <h1>Roles</h1>
     <p class="muted">Auto-role is given to every new member on join. Sticky roles save a member's roles when they leave and restore them if they rejoin. Same settings as /autorole in Discord.</p>
-    <form method="post" action="/api/guilds/<%= guild.id %>/premium">
+    <form method="post" action="/api/guilds/<%= guild.id %>/premium"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <label>Auto-role (given on join)</label>
       <select name="autoroleId"><option value="">— none —</option>
         <% roles.forEach(r => { %><option value="<%= r.id %>" <%= premiumSettings?.autoroleId === r.id ? 'selected' : '' %>><%= r.name %></option><% }); %>
@@ -1146,7 +1147,7 @@
     </form>
     <h2>🚀 Nitro booster role</h2>
     <p class="muted">Granted automatically when a member starts boosting, removed when they stop. Same settings as /boosterrole in Discord.</p>
-    <form method="post" action="/api/guilds/<%= guild.id %>/settings">
+    <form method="post" action="/api/guilds/<%= guild.id %>/settings"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <label>Booster role</label>
       <select name="boosterRoleId"><option value="">— none —</option>
         <% roles.forEach(r => { %><option value="<%= r.id %>" <%= settings.boosterRoleId === r.id ? 'selected' : '' %>><%= r.name %></option><% }); %>
@@ -1159,7 +1160,7 @@
       <table><tr><th>Role</th><th>Color</th><th></th></tr>
       <% colorRoles.forEach(c => { %><tr><td><%= (roles.find(r => r.id === c.role_id) || {}).name || c.name || c.role_id %></td><td><span style="display:inline-block;width:16px;height:16px;border-radius:4px;background:<%= c.hex %>;vertical-align:middle"></span> <%= c.hex %></td><td><button class="btn danger" data-delete="/api/guilds/<%= guild.id %>/colorroles/<%= c.role_id %>">Remove</button></td></tr><% }); %></table>
     <% } %>
-    <form id="colorrole-add-form" action="/api/guilds/<%= guild.id %>/colorroles">
+    <form id="colorrole-add-form" action="/api/guilds/<%= guild.id %>/colorroles"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <label>Add a color role</label>
       <select name="roleId">
         <% roles.filter(r => r.color).forEach(r => { %><option value="<%= r.id %>"><%= r.name %></option><% }); %>
@@ -1178,7 +1179,7 @@
       <table><tr><th>Role</th><th>XP price</th><th></th></tr>
       <% xpShopItems.forEach(i => { %><tr><td><%= (roles.find(r => r.id === i.role_id) || {}).name || i.role_id %></td><td><%= i.xp_price %></td><td><button class="btn danger" data-delete="/api/guilds/<%= guild.id %>/xpshop/<%= i.role_id %>">Remove</button></td></tr><% }); %></table>
     <% } %>
-    <form id="xpshop-add-form" action="/api/guilds/<%= guild.id %>/xpshop">
+    <form id="xpshop-add-form" action="/api/guilds/<%= guild.id %>/xpshop"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <label>Role</label>
       <select name="roleId"><% roles.forEach(r => { %><option value="<%= r.id %>"><%= r.name %></option><% }); %></select>
       <label>XP price</label>
@@ -1193,7 +1194,7 @@
       <% statusRoleRules.forEach(r => { %><tr><td><%= r.trigger_text %></td><td>@<%= (roles.find(x => x.id === r.role_id) || {}).name || r.role_id %></td><td><button class="btn danger" data-post="/api/guilds/<%= guild.id %>/statusroles/<%= encodeURIComponent(r.trigger_text) %>/remove">Remove</button></td></tr><% }); %></table>
     <% } %>
     </div>
-    <form id="add-statusrole-form">
+    <form id="add-statusrole-form"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <label>Trigger text (matched inside the custom status)</label>
       <input type="text" name="triggerText" placeholder="e.g. streaming" required maxlength="128">
       <label>Role to grant</label>
@@ -1212,7 +1213,7 @@
     <% if (module === 'welcome') { %>
     <h1>Welcome &amp; Goodbye</h1>
     <p class="muted">Messages posted when members join or leave. Placeholders: <code>{user}</code> (mention), <code>{username}</code>, <code>{server}</code>, <code>{membercount}</code>. Same settings as /welcome-setup and /goodbye-setup in Discord.</p>
-    <form method="post" action="/api/guilds/<%= guild.id %>/settings">
+    <form method="post" action="/api/guilds/<%= guild.id %>/settings"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <label class="toggle"><input type="checkbox" name="welcomeEnabled" value="true" <%= settings.welcomeEnabled ? 'checked' : '' %>><span class="track"></span><span>Welcome messages enabled</span></label>
       <label>Welcome channel</label>
       <select name="welcomeChannelId"><option value="">— none —</option>
@@ -1249,7 +1250,7 @@
     <h1>Automod</h1>
     <p class="muted">Spam detection, banned words, and link/invite blocking. Exempt roles and channels bypass every check; admins are always exempt. The configured action (delete / warn / timeout) applies to every Automod hit. Same settings as /automod-setup in Discord.</p>
     <p id="automod-status"><% if (!automodSettings || !automodSettings.enabled) { %>Automod is currently <strong>❌ disabled</strong> in this server.<% } else { %>Automod is currently <strong>✅ enabled</strong> in this server.<% } %></p>
-    <form id="automod-form">
+    <form id="automod-form"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <label class="toggle"><input type="checkbox" name="enabled" value="true" <%= automodSettings?.enabled ? 'checked' : '' %>><span class="track"></span><span>Automod enabled</span></label>
       <label>Spam: max messages</label>
       <input type="number" name="spamMaxMessages" min="2" max="50" value="<%= automodSettings?.spam_max_messages ?? 5 %>">
@@ -1283,7 +1284,7 @@
     <p id="automod-result" class="muted"></p>
     <h2>🔗 New-member link block</h2>
     <p class="muted">Members who joined less than N days ago cannot post links — the message is deleted, they get a warning that deletes itself after 10 seconds, and the block is logged in Automod actions. Staff roles and Automod-exempt roles/channels bypass it. Same settings as /newmemberlinks-setup in Discord.</p>
-    <form method="post" action="/api/guilds/<%= guild.id %>/settings">
+    <form method="post" action="/api/guilds/<%= guild.id %>/settings"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <label class="toggle"><input type="checkbox" name="newMemberLinkEnabled" value="true" <%= settings.newMemberLinkEnabled ? 'checked' : '' %>><span class="track"></span><span>New-member link block enabled</span></label>
       <label>Block links for members younger than (days)</label>
       <input type="number" name="newMemberLinkDays" min="1" max="90" value="<%= settings.newMemberLinkDays ?? 7 %>">
@@ -1300,7 +1301,7 @@
     <% if (module === 'suggestions') { %>
     <h1>Suggestions</h1>
     <p class="muted">Members submit ideas with /suggest; they land in the suggestions channel with 👍/👎 voting (one vote per user, changeable). Staff approve, deny, or mark implemented — the suggester gets a DM.</p>
-    <form method="post" action="/api/guilds/<%= guild.id %>/settings">
+    <form method="post" action="/api/guilds/<%= guild.id %>/settings"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <label>Suggestions channel</label>
       <select name="suggestionChannelId"><option value="">— none —</option>
         <% channels.filter(c => c.type === 0).forEach(c => { %><option value="<%= c.id %>" <%= settings.suggestionChannelId === c.id ? 'selected' : '' %>>#<%= c.name %></option><% }); %>
@@ -1340,7 +1341,7 @@
     <% } %>
     </div>
     <h2>Add an emoji</h2>
-    <form id="add-emoji-form">
+    <form id="add-emoji-form"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <label>Name (2–32 letters, numbers, underscores)</label>
       <input type="text" name="name" placeholder="my_emoji" required pattern="[A-Za-z0-9_]{2,32}" maxlength="32">
       <label>Image URL (PNG, JPG, GIF or WEBP under 256KB)</label>
@@ -1360,7 +1361,7 @@
     <% } %>
     </div>
     <h2>Create an event</h2>
-    <form id="add-event-form">
+    <form id="add-event-form"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <label>Title</label>
       <input type="text" name="title" placeholder="Movie night" required maxlength="256">
       <label>Description (optional)</label>
@@ -1381,7 +1382,7 @@
       <% builtEmbeds.forEach(b => { const d = (b.embed_json && typeof b.embed_json === 'object') ? b.embed_json : {}; %>
       <div class="card card-block" style="margin-bottom:12px">
         <strong><%= (d.title || '(no title)').slice(0, 120) %></strong> · #<%= (channels.find(c => c.id === b.channel_id) || {}).name || b.channel_id %> · <a href="https://discord.com/channels/<%= guild.id %>/<%= b.channel_id %>/<%= b.message_id %>" target="_blank" rel="noopener">jump</a>
-        <form class="edit-embed-form" data-message-id="<%= b.message_id %>">
+        <form class="edit-embed-form" data-message-id="<%= b.message_id %>"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
           <label>Title</label>
           <input type="text" name="title" value="<%= (d.title || '').replace(/"/g, '&quot;') %>" maxlength="256">
           <label>Description</label>
@@ -1448,7 +1449,7 @@
     <% if (module === 'announcements') { %>
     <h1>📣 Auto-publish</h1>
     <p class="muted">Messages posted in these announcement channels are published (crossposted) automatically. Bot messages and already-published messages are skipped; failures are logged to the error log. Same as /autopublish in Discord.</p>
-    <form id="autopublish-form">
+    <form id="autopublish-form"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <label>Announcement channels to auto-publish (hold Ctrl/Cmd to pick several)</label>
       <select name="autopublishChannels" multiple size="6">
         <% channels.filter(c => c.type === 5).forEach(c => { %><option value="<%= c.id %>" <%= (settings.autopublishChannels || []).includes(c.id) ? 'selected' : '' %>>📣 <%= c.name %></option><% }); %>
@@ -1460,7 +1461,7 @@
   </section>
 </div>
 
-<script>window.ACEBOT_PAGE = { page: 'settings', guildId: '<%= guild.id %>' };</script>
+<script nonce="<%= cspNonce %>">window.ACEBOT_PAGE = { page: 'settings', guildId: '<%= guild.id %>' };</script>
 <script src="/js/embed-creator.js" defer></script>
 <script src="/js/settings.js" defer></script>
 
