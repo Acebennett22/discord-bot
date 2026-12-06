@@ -24,7 +24,7 @@ const staffUtils = require('./utils/staff');
 const localAccounts = require('./utils/localAccounts');
 const { staffFlag, requireStaff, requireStaffWrite, requireAdmin, requireOwner, actorId, getLocalAccount, canManageAccounts, handleLocalLogin, createAccountApi, setAccountRoleApi, setAccountStatusApi, resetAccountPasswordApi, deleteAccountApi } = require('./utils/dashboardAuth');
 const { resolveUserLabels, resolveGuildMemberLabels } = require('./utils/userLabels');
-const { parseJsonArray, parseJsonObject } = require('./utils/polls');
+const { parseJsonArray, parseJsonObject } = require('./utils/jsonColumns');
 const { createSessionStore, SESSION_MAX_AGE_MS } = require('./utils/sessionStore');
 const errorLogger = require('./utils/errorLogger');
 const { runBackup, retentionDays, BACKUP_DIR } = require('../scripts/backup-db');
@@ -639,6 +639,12 @@ app.get('/guilds/:id/:module', requireAuth, requireGuildAccess, async (req, res)
     gameServers = await db.query('SELECT * FROM game_servers WHERE guild_id = ?', [id]) || [];
     applicationForms = await db.query(`SELECT f.*, (SELECT COUNT(*) FROM applications a WHERE a.form_id = f.id AND a.status = 'pending') AS pending_count, (SELECT COUNT(*) FROM applications a WHERE a.form_id = f.id) AS total_count FROM application_forms f WHERE f.guild_id = ? ORDER BY f.id`, [id]) || [];
     pendingApplications = await db.query(`SELECT a.*, f.name AS form_name FROM applications a JOIN application_forms f ON f.id = a.form_id WHERE a.guild_id = ? AND a.status = 'pending' ORDER BY a.id DESC LIMIT 50`, [id]) || [];
+    // 2.0.0 (H-01): mysql2 returns JSON columns already parsed — the
+    // settings template JSON.parsed these and the catch wiped them, so
+    // forms showed no questions and the review queue no answers.
+    // Normalize here so the template always sees arrays.
+    for (const f of applicationForms) f.questions = parseJsonArray(f.questions);
+    for (const a of pendingApplications) a.answers = parseJsonArray(a.answers);
     inviteLeaderboard = await db.query('SELECT user_id, total_invites, valid_invites, leaves, fake_invites FROM user_invites WHERE guild_id = ? ORDER BY valid_invites DESC, total_invites DESC LIMIT 10', [id]) || [];
     inviteStats = await db.query('SELECT user_id, total_invites, valid_invites, leaves, fake_invites, updated_at FROM user_invites WHERE guild_id = ? ORDER BY valid_invites DESC LIMIT 50', [id]) || [];
     const automodRows = await db.query('SELECT * FROM automod_settings WHERE guild_id = ?', [id]) || [];
@@ -666,6 +672,9 @@ app.get('/guilds/:id/:module', requireAuth, requireGuildAccess, async (req, res)
     customCommands = await db.query('SELECT trigger_word, response, use_count FROM custom_commands WHERE guild_id = ? ORDER BY trigger_word', [id]) || [];
     faqs = await db.query('SELECT id, trigger_phrase, response, match_type, use_count FROM faq_responses WHERE guild_id = ? ORDER BY created_at ASC', [id]) || [];
     scheduledMessages = await db.query('SELECT * FROM scheduled_messages WHERE guild_id = ? AND sent = 0 ORDER BY send_at LIMIT 20', [id]) || [];
+    // 2.0.0 (H-01): embed_json arrives already parsed — normalize so the
+    // template reads .title off an object instead of JSON.parse()ing it.
+    for (const s of scheduledMessages) s.embed_json = parseJsonObject(s.embed_json);
     const countingRows = await db.query('SELECT * FROM counting_settings WHERE guild_id = ?', [id]) || [];
     countingSettings = countingRows[0] || null;
     birthdays = await db.query('SELECT user_id, month, day, year FROM birthdays WHERE guild_id = ? ORDER BY month, day LIMIT 50', [id]) || [];
@@ -784,6 +793,9 @@ app.get('/guilds/:id/:module', requireAuth, requireGuildAccess, async (req, res)
     // milestones + translate (general).
     if (module === 'music') {
       playlists = await db.query('SELECT * FROM music_playlists WHERE guild_id = ? ORDER BY updated_at DESC LIMIT 100', [id]) || [];
+      // 2.0.0 (H-01): tracks arrives already parsed — normalize so the
+      // template counts the array instead of JSON.parse()ing it.
+      for (const p of playlists) p.tracks = parseJsonArray(p.tracks);
     }
     if (module === 'games') {
       const dailyTrivia = require('./utils/dailyTrivia');
@@ -857,6 +869,9 @@ app.get('/guilds/:id/:module', requireAuth, requireGuildAccess, async (req, res)
     if (module === 'embeds') {
       const { listEmbeds } = require('./utils/customEmbeds');
       builtEmbeds = await listEmbeds(id, 50);
+      // 2.0.0 (H-01): embed_json arrives already parsed — normalize so the
+      // template reads fields off an object instead of JSON.parse()ing it.
+      for (const b of builtEmbeds) b.embed_json = parseJsonObject(b.embed_json);
     }
     if (module === 'polls') {
       pastPolls = await db.query('SELECT * FROM polls WHERE guild_id = ? ORDER BY created_at DESC LIMIT 20', [id]) || [];
@@ -1328,8 +1343,9 @@ app.post('/api/guilds/:id/embeds/:messageId/edit', requireAuth, requireGuildAcce
   const { getEmbedByMessage, updateEmbed, buildEmbedFromData } = require('./utils/customEmbeds');
   const row = await getEmbedByMessage(req.params.id, req.params.messageId);
   if (!row) return res.status(404).json({ error: 'Embed not found in this server.' });
-  let data;
-  try { data = JSON.parse(row.embed_json); } catch { data = {}; }
+  // 2.0.0 (H-01): getEmbedByMessage already normalizes embed_json into
+  // row.data (mysql2 returns the JSON column already parsed).
+  const data = row.data || {};
   if (title !== undefined) data.title = String(title).slice(0, 256);
   if (description !== undefined) data.description = String(description).slice(0, 4096);
   if (color !== undefined && (/^#[0-9a-fA-F]{6}$/.test(color) || color === '')) data.color = color || data.color;
@@ -2259,7 +2275,8 @@ app.post('/api/guilds/:id/commands', requireAuth, requireGuildAccess, async (req
 app.get('/api/guilds/:id/applications/forms', requireAuth, requireGuildAccess, async (req, res) => {
   if (!db.isEnabled()) return res.status(503).json({ error: 'Database unavailable.' });
   const rows = await db.query('SELECT * FROM application_forms WHERE guild_id = ? ORDER BY id', [req.params.id]) || [];
-  res.json(rows.map((f) => { try { f.questions = JSON.parse(f.questions); } catch { f.questions = []; } return f; }));
+  // 2.0.0 (H-01): mysql2 returns the JSON column already parsed.
+  res.json(rows.map((f) => { f.questions = parseJsonArray(f.questions); return f; }));
 });
 
 app.post('/api/guilds/:id/applications/forms', requireAuth, requireGuildAccess, async (req, res) => {
@@ -2291,7 +2308,8 @@ app.get('/api/guilds/:id/applications', requireAuth, requireGuildAccess, async (
   const rows = await db.query(
     `SELECT a.*, f.name AS form_name FROM applications a JOIN application_forms f ON f.id = a.form_id WHERE a.guild_id = ? AND a.status = ? ORDER BY a.id DESC LIMIT 50`,
     [req.params.id, status]) || [];
-  res.json(rows.map((r) => { try { r.answers = JSON.parse(r.answers); } catch { r.answers = []; } return r; }));
+  // 2.0.0 (H-01): mysql2 returns the JSON column already parsed.
+  res.json(rows.map((r) => { r.answers = parseJsonArray(r.answers); return r; }));
 });
 
 // Review from the dashboard: update DB, grant the role + DM via Discord REST.

@@ -4,6 +4,7 @@
 const db = require('./database');
 const config = require('./config');
 const { mirrorLogChannel } = require('./logChannels');
+const { parseJsonArray, parseJsonObject } = require('./jsonColumns');
 
 // Short TTL cache (60s): dashboard edits are picked up without a restart,
 // while the bot still avoids a DB query on every single event.
@@ -143,8 +144,11 @@ async function getGuildSettings(guildId) {
     const rows = await db.query(`SELECT ${COLUMNS.join(', ')} FROM guild_settings WHERE guild_id = ?`, [guildId]);
     if (rows?.length) {
       const r = rows[0];
-      let statChannels = {};
-      try { statChannels = r.server_stats_channels ? JSON.parse(r.server_stats_channels) : {}; } catch {}
+      // 2.0.0 (H-01): mysql2 returns JSON columns already parsed — a bare
+      // JSON.parse() threw and the catch reset these to empty/default, so
+      // level-role rewards, stat channels, media threads and streak
+      // milestones never fired. The helpers accept both shapes.
+      const statChannels = parseJsonObject(r.server_stats_channels, {});
       settings = {
         welcomeChannelId: r.welcome_channel_id || '',
         welcomeMessage: r.welcome_message || DEFAULT_WELCOME_MESSAGE,
@@ -166,7 +170,7 @@ async function getGuildSettings(guildId) {
         embedColor: r.embed_color || '',
         ticketPanelChannelId: r.ticket_panel_channel_id || '',
         levelUpMessages: r.level_up_messages !== 0,
-        levelRoles: (() => { try { return r.level_roles ? JSON.parse(r.level_roles) : {}; } catch { return {}; } })(),
+        levelRoles: parseJsonObject(r.level_roles, {}),
         liveChannelNameTemplate: r.live_channel_name_template || '',
         applicationReviewerRoleId: r.application_reviewer_role_id || '',
         inviteLogChannelId: r.invite_log_channel_id || '',
@@ -193,7 +197,7 @@ async function getGuildSettings(guildId) {
         modmailEnabled: r.modmail_enabled === 1,
         modmailCategoryId: r.modmail_category_id || '',
         voiceXpPerMinute: r.voice_xp_per_minute ?? null,
-        mediaChannels: (() => { try { return r.media_channels ? JSON.parse(r.media_channels) : []; } catch { return []; } })(),
+        mediaChannels: parseJsonArray(r.media_channels, []),
         ghostpingEnabled: r.ghostping_enabled === 1,
         ghostpingChannelId: r.ghostping_channel_id || '',
         threadArchiveMinutes: r.thread_archive_minutes ?? 1440,
@@ -202,7 +206,7 @@ async function getGuildSettings(guildId) {
         confessionsRequireApproval: r.confessions_require_approval !== 0,
         birthdayRoleId: r.birthday_role_id || '',
         streakBonusPerDay: r.streak_bonus_per_day ?? 25,
-        streakMilestoneBonuses: (() => { try { return r.streak_milestone_bonuses ? JSON.parse(r.streak_milestone_bonuses) : { '7': 'Common Crate', '30': 'Rare Crate', '100': 'Legendary Crate' }; } catch { return { '7': 'Common Crate', '30': 'Rare Crate', '100': 'Legendary Crate' }; } })(),
+        streakMilestoneBonuses: parseJsonObject(r.streak_milestone_bonuses, { '7': 'Common Crate', '30': 'Rare Crate', '100': 'Legendary Crate' }),
         djEnabled: r.dj_enabled === 1,
         djOnlySkip: r.dj_only_skip !== 0,
         prestigeRoleId: r.prestige_role_id || '',

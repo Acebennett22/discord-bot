@@ -7,6 +7,7 @@
 //   allowed — the full 14,855-word tabatkins guess list (all valid guesses).
 // Streaks: consecutive winning days; a loss or a missed day resets to 0.
 const db = require('./database');
+const { parseJsonArray } = require('./jsonColumns');
 
 const { answers, allowed } = require('../data/words.json');
 const ANSWER_SET = new Set(answers);
@@ -65,7 +66,10 @@ async function getGame(guildId, userId, date = new Date()) {
 async function getOrCreateGame(guildId, userId, date = new Date()) {
   const existing = await getGame(guildId, userId, date);
   if (existing) {
-    try { existing.guesses = JSON.parse(existing.guesses || '[]'); } catch { existing.guesses = []; }
+    // 2.0.0 (H-01): mysql2 returns the JSON column already parsed — a bare
+    // JSON.parse() threw and the catch reset guesses to [], so a game never
+    // accumulated guesses and the player could guess forever, never losing.
+    existing.guesses = parseJsonArray(existing.guesses);
     return existing;
   }
   const word = dailyWord(guildId, date);

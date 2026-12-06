@@ -1,6 +1,7 @@
 const { SlashCommandBuilder, PermissionFlagsBits, ModalBuilder, TextInputBuilder, TextInputStyle, ActionRowBuilder } = require('discord.js');
 const { successEmbed, errorEmbed, infoEmbed } = require('../../utils/embeds');
 const db = require('../../utils/database');
+const { parseJsonObject } = require('../../utils/jsonColumns');
 const customEmbeds = require('../../utils/customEmbeds');
 
 function parseMessageRef(ref) {
@@ -27,8 +28,9 @@ module.exports = {
       const rows = await customEmbeds.listEmbeds(interaction.guildId, 25);
       if (!rows.length) return interaction.reply({ embeds: [infoEmbed('🧩 Embeds', 'No embeds built yet. Use /embed create.')] });
       const lines = rows.map((r) => {
-        let data = {};
-        try { data = JSON.parse(r.embed_json); } catch {}
+        // 2.0.0 (H-01): mysql2 returns the JSON column already parsed — a
+        // bare JSON.parse() threw and every embed listed as "(no title)".
+        const data = parseJsonObject(r.embed_json);
         return `**#${r.id}** — ${data.title || '(no title)'} — <#${r.channel_id}> — [jump](https://discord.com/channels/${interaction.guildId}/${r.channel_id}/${r.message_id})`;
       });
       return interaction.reply({ embeds: [infoEmbed('🧩 Built embeds', `${lines.join('\n')}\n\nEdit one with /embed edit <message link>.`)] });

@@ -1,6 +1,7 @@
 const { SlashCommandBuilder, PermissionFlagsBits } = require('discord.js');
 const { statsEmbed, errorEmbed } = require('../../utils/embeds');
 const db = require('../../utils/database');
+const { parseJsonObject } = require('../../utils/jsonColumns');
 const { discordTimestamp } = require('../../utils/timeParse');
 
 module.exports = {
@@ -17,7 +18,10 @@ module.exports = {
     const rows = await db.query('SELECT * FROM scheduled_messages WHERE guild_id = ? AND sent = 0 ORDER BY send_at LIMIT 20', [interaction.guildId]) || [];
     if (!rows.length) return interaction.reply({ embeds: [statsEmbed('Scheduled messages', 'Nothing scheduled — use /schedule to add one.')] });
     const lines = rows.map((r) => {
-      const preview = r.content || (() => { try { return JSON.parse(r.embed_json).title; } catch { return '(embed)'; } })();
+      // 2.0.0 (H-01): mysql2 returns the JSON column already parsed — a
+      // bare JSON.parse() threw and every scheduled embed previewed as
+      // "(embed)".
+      const preview = r.content || parseJsonObject(r.embed_json).title || '(embed)';
       return `**#${r.id}** — <#${r.channel_id}> — ${discordTimestamp(r.send_at)}\n> ${String(preview).slice(0, 120)}`;
     });
     return interaction.reply({ embeds: [statsEmbed(`Scheduled messages (${rows.length})`, lines.join('\n\n').slice(0, 4000))] });

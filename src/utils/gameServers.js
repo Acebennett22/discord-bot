@@ -11,6 +11,7 @@ const net = require('net');
 const dgram = require('dgram');
 const db = require('./database');
 const config = require('./config');
+const { parseJsonObject } = require('./jsonColumns');
 const { infoEmbed, errorEmbed } = require('./embeds');
 
 function getPath(obj, path) {
@@ -157,7 +158,10 @@ async function dbServers(guildId) {
   const rows = await db.query('SELECT * FROM game_servers WHERE guild_id = ? OR guild_id IS NULL', [guildId]) || [];
   return rows.map((r) => ({
     id: r.id, guild_id: r.guild_id, name: r.name, provider: r.provider,
-    host: r.host, port: r.port, extra: r.extra ? JSON.parse(r.extra) : {},
+    // 2.0.0 (H-01): mysql2 returns the JSON column already parsed — a bare
+    // JSON.parse() threw UNGUARDED here (no try/catch), so /serverstatus
+    // and the game-server checker crashed on any DB-tracked server.
+    host: r.host, port: r.port, extra: parseJsonObject(r.extra),
     notify_channel_id: r.notify_channel_id, source: 'db',
   }));
 }
@@ -176,7 +180,7 @@ async function checkAllGameServers(client) {
   if (!db.isEnabled()) return;
   const rows = await db.query('SELECT * FROM game_servers') || [];
   for (const row of rows) {
-    const server = { ...row, extra: row.extra ? JSON.parse(row.extra) : {} };
+    const server = { ...row, extra: parseJsonObject(row.extra) };
     const status = await queryServer(server);
     await recordStatus(row.id, status);
     // Notify on transitions (offline -> online or online -> offline).

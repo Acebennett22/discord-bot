@@ -284,7 +284,7 @@
     <% if (module === 'tickets') { %>
     <h1>Tickets</h1>
     <p class="muted">Where tickets live and who can work them.</p>
-    <form method="post" action="/api/guilds/<%= guild.id %>/settings">
+    <form id="ticket-settings-form" method="post" action="/api/guilds/<%= guild.id %>/settings" data-plain-submit>
       <label>Ticket category</label>
       <select name="ticketCategoryId"><option value="">— none —</option>
         <% channels.filter(c => c.type === 4).forEach(c => { %><option value="<%= c.id %>" <%= settings.ticketCategoryId === c.id ? 'selected' : '' %>><%= c.name %></option><% }); %>
@@ -456,7 +456,7 @@
     <p class="muted">Playlists saved with /playlist save. Delete them here; members manage their own with /playlist in Discord.</p>
     <% if (!playlists.length) { %><p class="muted">No saved playlists in this server yet.</p><% } else { %>
       <table><tr><th>Name</th><th>Owner</th><th>Tracks</th><th>Updated</th><th></th></tr>
-      <% playlists.forEach(p => { %><tr><td><%= p.name %></td><td>&lt;@<%= p.user_id %>&gt;</td><td><%= (() => { try { return JSON.parse(p.tracks || '[]').length; } catch { return 0; } })() %></td><td><%= p.updated_at %></td><td><button class="btn danger" data-delete="/api/guilds/<%= guild.id %>/playlists/<%= p.id %>">Delete</button></td></tr><% }); %></table>
+      <% playlists.forEach(p => { %><tr><td><%= p.name %></td><td>&lt;@<%= p.user_id %>&gt;</td><td><%= (Array.isArray(p.tracks) ? p.tracks.length : 0) %></td><td><%= p.updated_at %></td><td><button class="btn danger" data-delete="/api/guilds/<%= guild.id %>/playlists/<%= p.id %>">Delete</button></td></tr><% }); %></table>
     <% } %>
     <% } %>
 
@@ -817,7 +817,7 @@
     <% pendingApplications.forEach(a => { %>
       <div class="card card-block" style="margin-bottom:12px">
         <strong>#<%= a.id %> — <%= a.form_name %></strong> · <code>&lt;@<%= a.user_id %>&gt;</code><br>
-        <% try { const ans = JSON.parse(a.answers); ans.forEach((x, i) => { %><p><strong>Q<%= i + 1 %>:</strong> <%= x %></p><% }); } catch {} %>
+        <% (Array.isArray(a.answers) ? a.answers : []).forEach((x, i) => { %><p><strong>Q<%= i + 1 %>:</strong> <%= x %></p><% }); %>
         <input type="text" placeholder="Review note (optional)" id="note-<%= a.id %>">
         <br><br>
         <button class="btn green" data-app-review="<%= a.id %>" data-app-decision="accepted">✅ Accept</button>
@@ -1082,7 +1082,7 @@
     <% if (!scheduledMessages.length) { %><p class="muted">Nothing scheduled.</p><% } %>
     <div id="scheduled-list">
     <table><tr><th>ID</th><th>Channel</th><th>Send at</th><th>Message</th><th></th></tr>
-    <% scheduledMessages.forEach(s => { %><tr><td>#<%= s.id %></td><td>#<%= (channels.find(c => c.id === s.channel_id)?.name || s.channel_id) %></td><td><%= s.send_at %></td><td><%= (s.content || (() => { try { return JSON.parse(s.embed_json).title; } catch { return '(embed)'; } })()).slice(0, 120) %></td><td><button class="btn danger" data-cancel-scheduled="<%= s.id %>">Cancel</button></td></tr><% }); %></table>
+    <% scheduledMessages.forEach(s => { %><tr><td>#<%= s.id %></td><td>#<%= (channels.find(c => c.id === s.channel_id)?.name || s.channel_id) %></td><td><%= s.send_at %></td><td><%= (s.content || (s.embed_json && s.embed_json.title) || '(embed)').slice(0, 120) %></td><td><button class="btn danger" data-cancel-scheduled="<%= s.id %>">Cancel</button></td></tr><% }); %></table>
     </div>
     <p class="muted">Schedule new messages with <code>/schedule</code> in Discord (times like "in 2h", "tomorrow 9am", "2026-11-14 15:00").</p>
     <h2>⏳ Countdowns</h2>
@@ -1378,7 +1378,7 @@
     <h1>🧩 Built embeds</h1>
     <p class="muted">Embeds made with /embed create in Discord — edit them in place here (title, description, color) or delete them. Only embeds the bot itself posted can be edited.</p>
     <% if (!builtEmbeds.length) { %><p class="muted">No built embeds yet.</p><% } else { %>
-      <% builtEmbeds.forEach(b => { const d = (() => { try { return JSON.parse(b.embed_json); } catch { return {}; } })(); %>
+      <% builtEmbeds.forEach(b => { const d = (b.embed_json && typeof b.embed_json === 'object') ? b.embed_json : {}; %>
       <div class="card card-block" style="margin-bottom:12px">
         <strong><%= (d.title || '(no title)').slice(0, 120) %></strong> · #<%= (channels.find(c => c.id === b.channel_id) || {}).name || b.channel_id %> · <a href="https://discord.com/channels/<%= guild.id %>/<%= b.channel_id %>/<%= b.message_id %>" target="_blank" rel="noopener">jump</a>
         <form class="edit-embed-form" data-message-id="<%= b.message_id %>">

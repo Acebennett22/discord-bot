@@ -6,6 +6,7 @@
 // economy.addCoins so it lands in economy_transactions.
 const db = require('./database');
 const config = require('./config');
+const { parseJsonArray } = require('./jsonColumns');
 const { getBalance, addCoins, getOrCreateUser } = require('./economy');
 
 // Default crate catalogue (config.json economy.crates overrides prices).
@@ -205,8 +206,10 @@ async function buyItem(interaction, item, quantity) {
 
 // --- Crates ---
 function rollCrateContents(item) {
-  let contents = [];
-  try { contents = item.crate_contents ? JSON.parse(item.crate_contents) : []; } catch { contents = []; }
+  // 2.0.0 (H-01): mysql2 returns the JSON column already parsed — a bare
+  // JSON.parse() threw and the catch read [] so /open-crate always said
+  // "no rewards configured", including for the seeded default crates.
+  const contents = parseJsonArray(item.crate_contents);
   if (!contents.length) return null;
   const totalWeight = contents.reduce((s, c) => s + (c.weight || 1), 0);
   let roll = Math.random() * totalWeight;

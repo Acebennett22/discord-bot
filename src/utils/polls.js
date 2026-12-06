@@ -25,21 +25,9 @@ const NUMBER_EMOJIS = ['1️⃣', '2️⃣', '3️⃣', '4️⃣', '5️⃣'];
 // guard dropped every vote before it saved. Accept both shapes: a JSON
 // string parses, an already-parsed value is used as-is, anything else
 // falls back. Same defensive style as normalizePingRoleIds (1.16.21).
-function parseJsonArray(value, fallback = []) {
-  if (Array.isArray(value)) return value;
-  if (typeof value === 'string' && value.trim()) {
-    try { const parsed = JSON.parse(value); return Array.isArray(parsed) ? parsed : fallback; } catch { return fallback; }
-  }
-  return fallback;
-}
-
-function parseJsonObject(value, fallback = {}) {
-  if (value && typeof value === 'object' && !Array.isArray(value)) return value;
-  if (typeof value === 'string' && value.trim()) {
-    try { const parsed = JSON.parse(value); return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : fallback; } catch { return fallback; }
-  }
-  return fallback;
-}
+// 2.0.0 (H-01): the helpers now live in the shared src/utils/jsonColumns.js
+// — re-exported here so existing callers (and dashboard.js) are unaffected.
+const { parseJsonArray, parseJsonObject } = require('./jsonColumns');
 
 function tallyVotes(votes, optionCount) {
   const counts = Array(optionCount).fill(0);
@@ -115,7 +103,8 @@ async function saveVotes(poll) {
 // (JSON_SET adds or replaces the key, JSON_REMOVE drops it), so concurrent
 // votes can't clobber each other. The caller's in-memory poll is stale
 // after this — re-read the poll before rendering a tally. saveVotes stays
-// for the reaction handler, which still does read-modify-write.
+// exported for compatibility but is no longer used by either vote path
+// (button and reaction both use setVote/removeVote now).
 async function setVote(poll, userId, idx) {
   await db.query(
     'UPDATE polls SET votes = JSON_SET(COALESCE(votes, ?), ?, ?) WHERE id = ?',

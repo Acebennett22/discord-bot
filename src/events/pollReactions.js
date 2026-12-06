@@ -3,7 +3,7 @@
 // removes the vote. The tally embed is re-rendered on every change.
 // Partial reactions are fetched first (index.js enables partials).
 const { Events } = require('discord.js');
-const { NUMBER_EMOJIS, getPollByMessage, saveVotes, refreshPollMessage } = require('../utils/polls');
+const { NUMBER_EMOJIS, getPollByMessage, setVote, removeVote, refreshPollMessage } = require('../utils/polls');
 const errorLogger = require('../utils/errorLogger');
 
 async function handleVote(reaction, user, added) {
@@ -21,10 +21,14 @@ async function handleVote(reaction, user, added) {
     if (idx === -1) return;
     const poll = await getPollByMessage(message.id);
     if (!poll || poll.ended || idx >= poll.options.length) return;
+    // 2.0.0 (M-11): votes used to be read-modify-write through saveVotes —
+    // load the whole votes JSON, change one entry, save it back — so two
+    // votes landing at the same instant lost one. Write the single entry
+    // atomically (JSON_SET / JSON_REMOVE, same as the 1.17.1 button path),
+    // then re-read before rendering the tally.
     if (added) {
       const previous = poll.votes[user.id];
-      poll.votes[user.id] = idx;
-      await saveVotes(poll);
+      await setVote(poll, user.id, idx);
       // One vote per user: remove their reaction on any other option.
       if (previous !== undefined && previous !== idx) {
         try {
@@ -33,10 +37,10 @@ async function handleVote(reaction, user, added) {
         } catch {}
       }
     } else if (poll.votes[user.id] === idx) {
-      delete poll.votes[user.id];
-      await saveVotes(poll);
+      await removeVote(poll, user.id);
     } else return;
-    await refreshPollMessage(message.client, poll);
+    const fresh = (await getPollByMessage(message.id)) || poll;
+    await refreshPollMessage(message.client, fresh);
   } catch (err) {
     // 1.17.0: this used to be a silent `catch {}` — the poll-votes bug
     // failed here for days with nothing logged. Log it like other handlers.

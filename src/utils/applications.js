@@ -1,6 +1,7 @@
 // Application forms + submissions (Appy-style), stored in MySQL.
 const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
 const db = require('./database');
+const { parseJsonArray } = require('./jsonColumns');
 
 function parseQuestions(raw) {
   return String(raw || '').split('\n').map((q) => q.trim()).filter(Boolean).slice(0, 5);
@@ -10,7 +11,10 @@ async function getForm(formId, guildId) {
   if (!db.isEnabled()) return null;
   const rows = await db.query('SELECT * FROM application_forms WHERE id = ? AND guild_id = ?', [formId, guildId]);
   const form = rows?.[0];
-  if (form) { try { form.questions = JSON.parse(form.questions); } catch { form.questions = []; } }
+  // 2.0.0 (H-01): mysql2 returns the JSON column already parsed — a bare
+  // JSON.parse() threw and the catch wiped the questions, so forms had
+  // none. parseJsonArray accepts both shapes.
+  if (form) form.questions = parseJsonArray(form.questions);
   return form || null;
 }
 
@@ -21,7 +25,7 @@ async function listForms(guildId, openOnly = false) {
             (SELECT COUNT(*) FROM applications a WHERE a.form_id = f.id) AS total_count
      FROM application_forms f WHERE f.guild_id = ? ${openOnly ? 'AND f.is_open = 1' : ''} ORDER BY f.id`,
     [guildId]) || [];
-  return rows.map((f) => { try { f.questions = JSON.parse(f.questions); } catch { f.questions = []; } return f; });
+  return rows.map((f) => { f.questions = parseJsonArray(f.questions); return f; });
 }
 
 async function createForm({ guildId, name, description, questions, roleToGrant, reviewChannelId, createdBy }) {
@@ -42,7 +46,7 @@ async function getApplication(appId, guildId) {
   if (!db.isEnabled()) return null;
   const rows = await db.query('SELECT * FROM applications WHERE id = ? AND guild_id = ?', [appId, guildId]);
   const app = rows?.[0];
-  if (app) { try { app.answers = JSON.parse(app.answers); } catch { app.answers = []; } }
+  if (app) app.answers = parseJsonArray(app.answers);
   return app || null;
 }
 

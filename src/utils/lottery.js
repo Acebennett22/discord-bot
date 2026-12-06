@@ -15,6 +15,7 @@
 //   lottery_tickets / lottery_draws tables (see report). Until then the
 //   settings read below fall back to the defaults via `??`.
 const db = require('./database');
+const { parseJsonArray } = require('./jsonColumns');
 const { getBalance, addCoins } = require('./economy');
 const { getGuildSettings } = require('./guildSettings');
 const { getPremiumSettings } = require('./premiumSettings');
@@ -127,7 +128,10 @@ async function getUserTicket(guildId, userId, weekStart) {
     [guildId, userId, week],
   );
   if (!rows?.length) return null;
-  try { return JSON.parse(rows[0].numbers); } catch { return null; }
+  // 2.0.0 (H-01): mysql2 returns the JSON column already parsed — a bare
+  // JSON.parse() threw and the catch returned null, so the duplicate-ticket
+  // check always missed and a second buy charged the user for no ticket.
+  return parseJsonArray(rows[0].numbers, null);
 }
 
 // Buy one ticket for the current week. numbers = [n1, n2, n3] or null (random).
@@ -200,9 +204,10 @@ async function drawGuildWeek(client, guildId, week) {
   const emoji = premium?.economyCurrencyEmoji || '🪙';
   const currency = premium?.economyCurrencyName || 'coins';
 
+  // 2.0.0 (H-01): same double-parse as above — matchCount was always 0
+  // because every ticket's numbers read as [].
   const parsed = tickets.map((t) => {
-    let nums = [];
-    try { nums = JSON.parse(t.numbers); } catch {}
+    const nums = parseJsonArray(t.numbers);
     return { userId: t.user_id, numbers: nums, matches: matchCount(nums, winning) };
   });
   const jackpotWinners = parsed.filter((t) => t.matches === 3);

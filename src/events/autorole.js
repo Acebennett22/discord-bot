@@ -4,6 +4,7 @@
 // save the member's assignable roles (if sticky roles are enabled).
 const { Events } = require('discord.js');
 const db = require('../utils/database');
+const { parseJsonArray } = require('../utils/jsonColumns');
 const { getPremiumSettings } = require('../utils/premiumSettings');
 
 module.exports = [
@@ -17,8 +18,10 @@ module.exports = [
         if (settings.stickyRolesEnabled && db.isEnabled()) {
           const rows = await db.query('SELECT roles FROM sticky_roles WHERE guild_id = ? AND user_id = ?', [member.guild.id, member.id]);
           if (rows?.length) {
-            let saved = [];
-            try { saved = JSON.parse(rows[0].roles); } catch {}
+            // 2.0.0 (H-01): mysql2 returns the JSON column already parsed
+            // — a bare JSON.parse() threw and the catch read [], so sticky
+            // roles were never restored on rejoin.
+            const saved = parseJsonArray(rows[0].roles);
             for (const roleId of saved) {
               if (roleId !== member.guild.id && !toAdd.includes(roleId)) toAdd.push(roleId);
             }

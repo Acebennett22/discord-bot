@@ -7,6 +7,7 @@
 const { EmbedBuilder } = require('discord.js');
 const db = require('./database');
 const config = require('./config');
+const { parseJsonObject } = require('./jsonColumns');
 const { queryServer } = require('./gameServers');
 const { logWarn } = require('./errorLogger');
 
@@ -36,7 +37,9 @@ async function updateWidget(client, widget) {
   const rows = await db.query('SELECT * FROM game_servers WHERE id = ?', [widget.server_id]);
   const server = rows?.[0];
   if (!server) return;
-  const status = await queryServer({ ...server, extra: server.extra ? JSON.parse(server.extra) : {} });
+  // 2.0.0 (H-01): same unguarded double-parse as gameServers.js — the
+  // widget updater threw and widgets never updated.
+  const status = await queryServer({ ...server, extra: parseJsonObject(server.extra) });
   const channel = await client.channels.fetch(widget.channel_id).catch(() => null);
   if (!channel?.isTextBased()) return;
   const embed = widgetEmbed(server, status);

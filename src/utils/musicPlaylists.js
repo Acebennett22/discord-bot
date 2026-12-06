@@ -1,6 +1,7 @@
 // Saved music playlists — per-user, per-server named queues.
 // Tracks are plain { title, url, durationSec } objects, stored as JSON.
 const db = require('./database');
+const { parseJsonArray } = require('./jsonColumns');
 
 const MAX_PLAYLISTS_PER_USER = 10;
 const MAX_TRACKS_PER_PLAYLIST = 50;
@@ -24,7 +25,10 @@ async function getPlaylist(guildId, userId, name) {
 }
 
 function parseTracks(row) {
-  try { const t = JSON.parse(row.tracks || '[]'); return Array.isArray(t) ? t : []; } catch { return []; }
+  // 2.0.0 (H-01): mysql2 returns the JSON column already parsed — a bare
+  // JSON.parse() threw and the catch read [], so playlists showed 0 tracks
+  // and /playlist load said "Playlist is empty".
+  return parseJsonArray(row.tracks);
 }
 
 async function savePlaylist(guildId, userId, name, tracks) {

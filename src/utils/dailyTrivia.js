@@ -5,6 +5,7 @@
 // First correct answer wins 50 coins (economy wallet) + a trivia point.
 const { ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
 const db = require('./database');
+const { parseJsonArray } = require('./jsonColumns');
 const triviaBank = require('../data/trivia.json');
 const { infoEmbed, successEmbed } = require('./embeds');
 const { addCoins } = require('./economy');
@@ -109,13 +110,27 @@ async function answerDaily(interaction, guildId, dateStr, pickedIdx) {
   const row = await getDailyRow(guildId, new Date(`${dateStr}T12:00:00Z`));
   if (!row) return { status: 'gone', message: "Today's trivia has expired." };
   if (row.winner_id) return { status: 'won', message: `Already answered — <@${row.winner_id}> got it first! The answer was **${row.answer}**.` };
-  const options = JSON.parse(row.options_json || '[]');
+  // 2.0.0 (H-01): mysql2 returns the JSON column already parsed — a bare
+  // JSON.parse() threw UNGUARDED here, so every daily-trivia answer errored.
+  const options = parseJsonArray(row.options_json);
   const picked = options[pickedIdx];
   if (picked === undefined) return { status: 'gone', message: 'That answer is no longer available.' };
   if (picked !== row.answer) {
     return { status: 'wrong', message: `❌ **${picked}** isn't right — try another answer!` };
   }
-  await db.query('UPDATE trivia_daily SET winner_id = ? WHERE guild_id = ? AND date = ?', [interaction.user.id, guildId, dateStr]);
+  // 2.0.0 (H-22): claim the win atomically — the UPDATE only lands when no
+  // winner is set yet, so two users answering correctly at the same moment
+  // can't both be paid. Only the claimer (affectedRows === 1) gets the
+  // score + coins; the loser is told who won.
+  const claim = await db.query(
+    'UPDATE trivia_daily SET winner_id = ? WHERE guild_id = ? AND date = ? AND winner_id IS NULL',
+    [interaction.user.id, guildId, dateStr],
+  );
+  if (!claim || claim.affectedRows !== 1) {
+    const fresh = await getDailyRow(guildId, new Date(`${dateStr}T12:00:00Z`));
+    const winnerId = fresh?.winner_id || row.winner_id;
+    return { status: 'won', message: winnerId ? `Already answered — <@${winnerId}> got it first! The answer was **${row.answer}**.` : `Already answered — the answer was **${row.answer}**.` };
+  }
   await db.query(
     `INSERT INTO trivia_scores (guild_id, user_id, wins, points) VALUES (?, ?, 1, 1)
      ON DUPLICATE KEY UPDATE wins = wins + 1, points = points + 1`,

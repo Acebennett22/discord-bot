@@ -9,6 +9,7 @@ const { addWarn } = require('./warns');
 const { infoEmbed } = require('./embeds');
 const { logWarn } = require('./errorLogger');
 const { getGuildSettings } = require('./guildSettings');
+const { parseJsonArray } = require('./jsonColumns');
 const { resolveLogChannel, mirrorLogChannel } = require('./logChannels');
 const contentFilter = require('./contentFilter');
 const { markBotDeleted } = require('../events/ghostPing');
@@ -119,7 +120,11 @@ async function getSettings(guildId) {
   const rows = await db.query('SELECT * FROM automod_settings WHERE guild_id = ?', [guildId]);
   const r = rows?.[0];
   if (!r) return { ...DEFAULTS };
-  const parseList = (v) => { try { const a = JSON.parse(v || '[]'); return Array.isArray(a) ? a : []; } catch { return []; } };
+  // 2.0.0 (H-01): mysql2 returns JSON columns already parsed — a bare
+  // JSON.parse() on the array throws and the catch wiped the lists, so
+  // exempt roles/channels never exempted anyone. parseJsonArray accepts
+  // both the parsed array and a JSON string.
+  const parseList = (v) => parseJsonArray(v, []);
   return {
     enabled: Boolean(r.enabled),
     spamMaxMessages: r.spam_max_messages,

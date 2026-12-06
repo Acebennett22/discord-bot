@@ -3,6 +3,7 @@
 // them too. Only embeds the bot itself posted can be edited.
 const { EmbedBuilder } = require('discord.js');
 const db = require('./database');
+const { parseJsonObject } = require('./jsonColumns');
 
 function buildEmbedFromData(data) {
   const embed = new EmbedBuilder();
@@ -31,7 +32,11 @@ async function getEmbed(id, guildId) {
   const rows = await db.query('SELECT * FROM embeds WHERE id = ? AND guild_id = ?', [id, guildId]);
   if (!rows?.length) return null;
   const row = rows[0];
-  try { row.data = JSON.parse(row.embed_json); } catch { row.data = {}; }
+  // 2.0.0 (H-01): mysql2 returns the JSON column already parsed — a bare
+  // JSON.parse() threw and the catch wiped the embed, so the edit form
+  // loaded blank and saving it overwrote the stored embed (and patched
+  // the live Discord message to match).
+  row.data = parseJsonObject(row.embed_json);
   return row;
 }
 
@@ -40,7 +45,7 @@ async function getEmbedByMessage(guildId, messageId) {
   const rows = await db.query('SELECT * FROM embeds WHERE guild_id = ? AND message_id = ?', [guildId, messageId]);
   if (!rows?.length) return null;
   const row = rows[0];
-  try { row.data = JSON.parse(row.embed_json); } catch { row.data = {}; }
+  row.data = parseJsonObject(row.embed_json);
   return row;
 }
 

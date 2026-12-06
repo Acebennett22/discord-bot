@@ -1,6 +1,7 @@
 const { SlashCommandBuilder } = require('discord.js');
 const { successEmbed, errorEmbed, infoEmbed } = require('../../utils/embeds');
 const db = require('../../utils/database');
+const { parseJsonArray } = require('../../utils/jsonColumns');
 const daily = require('../../utils/dailyTrivia');
 
 module.exports = {
@@ -35,7 +36,9 @@ module.exports = {
     if (row.winner_id) {
       return interaction.reply({ embeds: [infoEmbed('🧠 Daily trivia', `Today's question was already answered by <@${row.winner_id}> — the answer was **${row.answer}**. Come back tomorrow!`)] });
     }
-    const options = JSON.parse(row.options_json || '[]');
+    // 2.0.0 (H-01): mysql2 returns the JSON column already parsed — a bare
+    // JSON.parse() threw UNGUARDED here, so /trivia-daily play failed.
+    const options = parseJsonArray(row.options_json);
     const q = { question: row.question, answer: row.answer };
     return interaction.reply({
       embeds: [daily.dailyEmbed(interaction.guildId, now, q, options, null)],

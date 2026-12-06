@@ -263,6 +263,21 @@
         await AceBot.postJSON(api('/settings'), { autopublishChannels: fd.getAll('autopublishChannels') });
         AceBot.toast('Auto-publish channels saved');
       },
+      // 2.0.0 (H-18): global ticket ping roles — the multi-select needs
+      // getAll, or the generic form handler (app.js formToJSON) keeps only
+      // the last selected role. The form carries data-plain-submit so the
+      // generic path never fires alongside this one (two POSTs, and the
+      // collapsed one could win the race); with JS off, the plain
+      // urlencoded POST still works (qs parses repeated keys into an
+      // array) and the server redirects back with ?saved=1.
+      'ticket-settings-form': async () => {
+        const fd = new FormData(form);
+        const body = AceBot.formToJSON(form);
+        // Drop the hidden input's empty value; an empty selection clears.
+        body.ticketPingRoleIds = fd.getAll('ticketPingRoleIds').filter((r) => r);
+        await AceBot.postJSON(api('/settings'), body);
+        AceBot.toast('Ticket settings saved');
+      },
       // Bot identity (1.16.8): nickname + prefix (JSON), and the avatar
       // picture (raw file bytes — the route uses express.raw, not
       // multipart, so the file goes up as the request body).
