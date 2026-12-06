@@ -10,9 +10,14 @@
 // with the message-delete log) and retries once after ~1.5s, because the
 // gateway event can fire before Discord has written the audit entry —
 // that race is why the bot's own autorole once logged "By: unknown".
+// (2.0.0, H-13) The log post no longer blocks on the actor lookup:
+// logWithActor posts with By: unknown immediately, then resolves the
+// actor in the background and edits the post when it resolves. The
+// audit fetch itself is coalesced per guild+type in resolveActor.js.
 const { Events, AuditLogEvent } = require('discord.js');
 const { logEvent } = require('../utils/memberLog');
 const { resolveActor } = require('../utils/resolveActor');
+const { infoEmbed } = require('../utils/embeds');
 
 function roleDiff(oldMember, newMember) {
   const oldRoles = new Set(oldMember.roles.cache.keys());
@@ -22,21 +27,33 @@ function roleDiff(oldMember, newMember) {
   return { added, removed };
 }
 
+// Post the log line with By: unknown, then resolve the actor in the
+// background and edit the post when it resolves. `describe(by)` builds
+// the embed description for a given actor string; `resolve` is the
+// resolveActor call. Never throws — a failed lookup leaves 'unknown'.
+async function logWithActor(guild, event, title, describe, resolve) {
+  const sent = await logEvent(guild, event, title, describe('unknown')).catch(() => null);
+  if (!sent) return;
+  resolve().then((by) => {
+    if (by && by !== 'unknown') sent.edit({ embeds: [infoEmbed(title, describe(by))] }).catch(() => {});
+  }).catch(() => {});
+}
+
 module.exports = [
   {
     name: Events.GuildBanAdd,
     async execute(ban) {
-      const by = await resolveActor(ban.guild, AuditLogEvent.MemberBanAdd, ban.user.id);
-      await logEvent(ban.guild, 'bans', '🔨 Member banned',
-        `**User:** ${ban.user.tag} (<@${ban.user.id}>)\n**By:** ${by}\n**Reason:** ${ban.reason || 'no reason given'}`).catch(() => {});
+      await logWithActor(ban.guild, 'bans', '🔨 Member banned',
+        (by) => `**User:** ${ban.user.tag} (<@${ban.user.id}>)\n**By:** ${by}\n**Reason:** ${ban.reason || 'no reason given'}`,
+        () => resolveActor(ban.guild, AuditLogEvent.MemberBanAdd, ban.user.id));
     },
   },
   {
     name: Events.GuildBanRemove,
     async execute(ban) {
-      const by = await resolveActor(ban.guild, AuditLogEvent.MemberBanRemove, ban.user.id);
-      await logEvent(ban.guild, 'bans', '🔓 Member unbanned',
-        `**User:** ${ban.user.tag} (<@${ban.user.id}>)\n**By:** ${by}`).catch(() => {});
+      await logWithActor(ban.guild, 'bans', '🔓 Member unbanned',
+        (by) => `**User:** ${ban.user.tag} (<@${ban.user.id}>)\n**By:** ${by}`,
+        () => resolveActor(ban.guild, AuditLogEvent.MemberBanRemove, ban.user.id));
     },
   },
   {
@@ -49,19 +66,22 @@ module.exports = [
       const isTimedOut = Boolean(newMember.communicationDisabledUntil && newMember.communicationDisabledUntil > Date.now());
       if (!wasTimedOut && isTimedOut) {
         const until = newMember.communicationDisabledUntil;
-        const by = await resolveActor(newMember.guild, AuditLogEvent.MemberUpdate, newMember.id);
-        await logEvent(newMember.guild, 'timeouts', '⏱️ Member timed out',
-          `**User:** ${newMember.user.tag} (<@${newMember.id}>)\n**By:** ${by}\n**Until:** <t:${Math.floor(until.getTime() / 1000)}:F>`).catch(() => {});
+        await logWithActor(newMember.guild, 'timeouts', '⏱️ Member timed out',
+          (by) => `**User:** ${newMember.user.tag} (<@${newMember.id}>)\n**By:** ${by}\n**Until:** <t:${Math.floor(until.getTime() / 1000)}:F>`,
+          () => resolveActor(newMember.guild, AuditLogEvent.MemberUpdate, newMember.id));
       }
       // Role changes (booster-role syncs also pass through here; that's
       // fine — a role change is a role change).
       const { added, removed } = roleDiff(oldMember, newMember);
       if (added.length || removed.length) {
-        const by = await resolveActor(newMember.guild, AuditLogEvent.MemberRoleUpdate, newMember.id);
-        const lines = [`**User:** ${newMember.user.tag} (<@${newMember.id}>)`, `**By:** ${by}`];
-        if (added.length) lines.push(`**Added:** ${added.map((r) => `\`${r}\``).join(', ')}`);
-        if (removed.length) lines.push(`**Removed:** ${removed.map((r) => `\`${r}\``).join(', ')}`);
-        await logEvent(newMember.guild, 'roleChanges', '🎭 Roles changed', lines.join('\n')).catch(() => {});
+        await logWithActor(newMember.guild, 'roleChanges', '🎭 Roles changed',
+          (by) => {
+            const lines = [`**User:** ${newMember.user.tag} (<@${newMember.id}>)`, `**By:** ${by}`];
+            if (added.length) lines.push(`**Added:** ${added.map((r) => `\`${r}\``).join(', ')}`);
+            if (removed.length) lines.push(`**Removed:** ${removed.map((r) => `\`${r}\``).join(', ')}`);
+            return lines.join('\n');
+          },
+          () => resolveActor(newMember.guild, AuditLogEvent.MemberRoleUpdate, newMember.id));
       }
     },
   },

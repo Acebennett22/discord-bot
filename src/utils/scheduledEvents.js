@@ -83,7 +83,15 @@ async function refreshEventMessage(client, event) {
 }
 
 // Timer: every minute — send 1-hour reminders and "starting now" posts.
+// 2.0.0 (L-35): the flags are set AFTER the sends succeed. The tick used
+// to set reminded = 1 / status = 'started' BEFORE doing the DM/channel
+// work, so a crash mid-loop lost reminders/posts with no retry — the
+// flags said it already happened. Now a crash leaves the flags unset and
+// the next tick retries (at most one duplicate DM for members already
+// reminded before the crash). A permanently failing "starting now" post
+// (channel gone) is warned once per event, not every minute.
 function startEventChecker(client) {
+  const warnedStartFailures = new Set();
   const tick = async () => {
     if (!db.isEnabled()) return;
     try {
@@ -93,10 +101,10 @@ function startEventChecker(client) {
         "SELECT * FROM scheduled_events WHERE status = 'upcoming' AND reminded = 0 AND starts_at <= DATE_ADD(NOW(), INTERVAL 1 HOUR) AND starts_at > NOW()",
       ) || [];
       for (const event of due) {
-        await db.query('UPDATE scheduled_events SET reminded = 1 WHERE id = ?', [event.id]);
         const rsvps = await db.query("SELECT user_id FROM event_rsvps WHERE event_id = ? AND status IN ('going','maybe')", [event.id]) || [];
         const guild = client.guilds.cache.get(event.guild_id) || await client.guilds.fetch(event.guild_id).catch(() => null);
-        const channel = guild ? (guild.channels.cache.get(event.channel_id) || await guild.channels.fetch(event.channel_id).catch(() => null)) : null;
+        if (!guild) continue; // guild unreachable — leave reminded = 0, retry next tick
+        const channel = guild.channels.cache.get(event.channel_id) || await guild.channels.fetch(event.channel_id).catch(() => null);
         let dmFailed = [];
         for (const r of rsvps) {
           const member = guild ? await guild.members.fetch(r.user_id).catch(() => null) : null;
@@ -107,21 +115,37 @@ function startEventChecker(client) {
         if (dmFailed.length && channel?.isTextBased()) {
           await channel.send({ content: `⏰ **${event.title}** starts in 1 hour! ${dmFailed.map((id) => `<@${id}>`).join(' ')} (couldn't DM you)` }).catch(() => {});
         }
+        // Flag only after the sends were attempted — a crash mid-loop
+        // leaves reminded = 0 and the next tick retries.
+        await db.query('UPDATE scheduled_events SET reminded = 1 WHERE id = ?', [event.id]);
       }
       // Starting now.
       const starting = await db.query(
         "SELECT * FROM scheduled_events WHERE status = 'upcoming' AND starts_at <= NOW()",
       ) || [];
       for (const event of starting) {
-        await db.query("UPDATE scheduled_events SET status = 'started' WHERE id = ?", [event.id]);
         const channel = await client.channels.fetch(event.channel_id).catch(() => null);
-        if (!channel?.isTextBased()) continue;
+        if (!channel?.isTextBased()) {
+          if (!warnedStartFailures.has(event.id)) {
+            warnedStartFailures.add(event.id);
+            await errorLogger.log({ level: 'warn', guildId: event.guild_id, commandName: 'event', message: `Event #${event.id} "${event.title}" started but its channel is gone — "starting now" post skipped, will retry.` });
+          }
+          continue;
+        }
         const counts = await getRsvpCounts(event.id);
         const rsvps = await db.query("SELECT user_id FROM event_rsvps WHERE event_id = ? AND status IN ('going','maybe')", [event.id]) || [];
-        await channel.send({
+        const posted = await channel.send({
           content: rsvps.length ? `🎉 **${event.title}** is starting now! ${rsvps.map((r) => `<@${r.user_id}>`).join(' ')}` : `🎉 **${event.title}** is starting now!`,
           embeds: [eventEmbed({ ...event, status: 'started' }, counts)],
-        }).catch(() => {});
+        }).then(() => true).catch(() => false);
+        // Only flip to 'started' once the post landed — a failed post
+        // stays 'upcoming' and the next tick retries it.
+        if (posted) {
+          await db.query("UPDATE scheduled_events SET status = 'started' WHERE id = ?", [event.id]);
+        } else if (!warnedStartFailures.has(event.id)) {
+          warnedStartFailures.add(event.id);
+          await errorLogger.log({ level: 'warn', guildId: event.guild_id, commandName: 'event', message: `Event #${event.id} "${event.title}" "starting now" post failed — will retry next tick.` });
+        }
       }
     } catch (e) {
       errorLogger.log({ level: 'error', commandName: 'event', message: `Event checker tick failed: ${e.message}`, stack: e.stack });

@@ -55,6 +55,13 @@ async function sweepStatusRoles(client) {
       const members = await guild.members.fetch().catch(() => null);
       if (!members) continue;
       for (const member of members.values()) {
+        // M-35: absent presence is unknown state, not "no status".
+        // Offline members have no presence object even when their custom
+        // status is still set — applying the rules to them stripped
+        // their status roles every 10 minutes until they came online.
+        // Only remove on a positive signal (presence exists and the
+        // status does not match); skip unknown-state members entirely.
+        if (!member.presence) continue;
         await applyStatusRoles(member).catch(() => {});
       }
     } catch (e) {

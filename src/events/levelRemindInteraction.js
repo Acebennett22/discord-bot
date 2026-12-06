@@ -13,16 +13,15 @@ module.exports = {
     if (!db.isEnabled() || Number.isNaN(targetLevel) || !roleId) {
       return interaction.reply({ embeds: [errorEmbed('Could not set reminder', 'Something went wrong — try again.')] });
     }
-    const existing = await db.query(
-      'SELECT id FROM level_reminders WHERE guild_id = ? AND user_id = ? AND target_level = ? AND reminded_at IS NULL',
-      [interaction.guildId, interaction.user.id, targetLevel],
+    // L-34: one INSERT with ON DUPLICATE KEY UPDATE against the new
+    // UNIQUE KEY (guild_id, user_id, target_level) — the old
+    // check-then-insert raced with itself on a double-click and created
+    // duplicate rows (and duplicate DMs). The SELECT is gone; the
+    // unique key is the guard, and a re-click just refreshes the row.
+    await db.query(
+      'INSERT INTO level_reminders (guild_id, user_id, target_level, role_id) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE role_id = VALUES(role_id)',
+      [interaction.guildId, interaction.user.id, targetLevel, roleId],
     );
-    if (!existing?.length) {
-      await db.query(
-        'INSERT INTO level_reminders (guild_id, user_id, target_level, role_id) VALUES (?, ?, ?, ?)',
-        [interaction.guildId, interaction.user.id, targetLevel, roleId],
-      );
-    }
     const role = interaction.guild.roles.cache.get(roleId);
     return interaction.reply({
       embeds: [successEmbed('Reminder set!', `🔔 I'll DM you when you hit **level ${targetLevel}** — that's when you earn the **${role ? role.name : 'reward'}** role.`)],

@@ -16,11 +16,23 @@ async function canUseMusic(member, guildId, commandName) {
   if (!settings.djEnabled) return true;
   if (!settings.djRoleId) return true;
   if (settings.djOnlySkip && !DJ_ONLY_COMMANDS.includes(commandName)) return true;
+  // L-27: defence in depth — in a DM member is null, and dereferencing
+  // member.permissions threw a TypeError that surfaced as a generic
+  // "Something went wrong". A null member can never hold the DJ role.
+  if (!member) return false;
   if (member.permissions.has(PermissionsBitField.Flags.Administrator)) return true;
   return member.roles.cache.has(settings.djRoleId);
 }
 
 async function requireDJ(interaction, commandName) {
+  // L-27: guild-only commands cannot run in DMs at all — say so plainly
+  // instead of the misleading DJ-only error.
+  if (!interaction.guild || !interaction.member) {
+    await interaction.reply({
+      embeds: [errorEmbed('Server only', 'Music commands only work in a server, not in DMs.')],
+    }).catch(() => {});
+    return false;
+  }
   if (await canUseMusic(interaction.member, interaction.guildId, commandName)) return true;
   const settings = await getGuildSettings(interaction.guildId);
   const role = interaction.guild?.roles.cache.get(settings.djRoleId);

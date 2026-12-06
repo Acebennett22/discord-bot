@@ -68,21 +68,29 @@ async function runReengageJob(client, guildId) {
   let skipped = 0;
   for (const { member } of inactive) {
     const sentAt = new Date();
+    // M-34: the reengage_logs row is written ONLY when delivery actually
+    // succeeded. A failed DM/channel post used to be logged as contacted,
+    // and findInactiveMembers then suppressed that member for 30 days
+    // even though they never received anything.
+    let delivered = false;
     if (settings.reengageChannelId) {
       const channel = guild.channels.cache.get(settings.reengageChannelId)
         || await guild.channels.fetch(settings.reengageChannelId).catch(() => null);
       if (channel?.isTextBased()) {
-        await channel.send({ embeds: [infoEmbed(`We miss you, ${member.displayName}!`, `Hey <@${member.id}> — it's been a while since we've seen you in **${guild.name}**! Here's what's new… hop back in and say hi. 👋`)] }).catch(() => {});
-        sent += 1;
-      } else { skipped += 1; }
+        delivered = await channel.send({ embeds: [infoEmbed(`We miss you, ${member.displayName}!`, `Hey <@${member.id}> — it's been a while since we've seen you in **${guild.name}**! Here's what's new… hop back in and say hi. 👋`)] }).then(() => true).catch(() => false);
+      }
     } else {
-      const ok = await member.send({ embeds: [infoEmbed(`We miss you in ${guild.name}!`, `Hey ${member.displayName} — it's been a while since we've seen you around! Here's what's new in **${guild.name}**… come say hi when you get a chance. 👋`)] }).then(() => true).catch(() => false);
-      if (ok) sent += 1; else skipped += 1;
+      delivered = await member.send({ embeds: [infoEmbed(`We miss you in ${guild.name}!`, `Hey ${member.displayName} — it's been a while since we've seen you around! Here's what's new in **${guild.name}**… come say hi when you get a chance. 👋`)] }).then(() => true).catch(() => false);
     }
-    await db.query(
-      'INSERT INTO reengage_logs (guild_id, user_id, messaged_at) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE messaged_at = VALUES(messaged_at)',
-      [guildId, member.id, sentAt],
-    ).catch(() => {});
+    if (delivered) {
+      sent += 1;
+      await db.query(
+        'INSERT INTO reengage_logs (guild_id, user_id, messaged_at) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE messaged_at = VALUES(messaged_at)',
+        [guildId, member.id, sentAt],
+      ).catch(() => {});
+    } else {
+      skipped += 1;
+    }
   }
   return { sent, skipped, total: inactive.length };
 }

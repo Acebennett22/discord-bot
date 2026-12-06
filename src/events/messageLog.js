@@ -37,13 +37,23 @@ async function modlogChannel(guild) {
 // "no entry after the retry" honestly means self-deleted — the log says
 // so instead of a bare 'unknown'.
 async function resolveDeletedBy(message) {
+  // H-13: a self-delete never writes a MessageDelete entry, so a first
+  // fetch that finds nothing is final — skip the retry (one fetch
+  // instead of two for the common case). A bulk delete always writes an
+  // entry, so that lookup keeps its retry (the entry may lag the event).
   const byMod = await resolveActor(message.guild, AuditLogEvent.MessageDelete, message.author.id, {
     extraMatch: (e) => e.extra?.channel?.id === message.channelId,
+    skipRetryWhenEmpty: true,
   });
   if (byMod !== 'unknown') return byMod;
   const byBulk = await resolveActor(message.guild, AuditLogEvent.MessageBulkDelete, message.channelId);
   if (byBulk !== 'unknown') return byBulk;
   return 'the author (deleted their own message)';
+}
+
+function deletedEmbed(message, deletedBy, content) {
+  return infoEmbed('🗑️ Message deleted',
+    `**Author:** ${message.author.tag} (<@${message.author.id}>)\n**Deleted by:** ${deletedBy}\n**Channel:** <#${message.channelId}>\n**Content:**\n${excerpt(content)}`);
 }
 
 module.exports = [
@@ -59,11 +69,15 @@ module.exports = [
         );
         const channel = await modlogChannel(message.guild);
         if (!channel) return;
-        const deletedBy = await resolveDeletedBy(message);
-        await channel.send({
-          embeds: [infoEmbed('🗑️ Message deleted',
-            `**Author:** ${message.author.tag} (<@${message.author.id}>)\n**Deleted by:** ${deletedBy}\n**Channel:** <#${message.channelId}>\n**Content:**\n${excerpt(content)}`)],
-        }).catch(() => {});
+        // H-13 (d): the log post does not block on the actor lookup —
+        // post with 'unknown', then edit in the resolved deleter (the
+        // audit entry may lag the gateway event by a second or two).
+        const sent = await channel.send({ embeds: [deletedEmbed(message, 'unknown', content)] }).catch(() => null);
+        if (sent) {
+          resolveDeletedBy(message).then((deletedBy) => {
+            if (deletedBy && deletedBy !== 'unknown') sent.edit({ embeds: [deletedEmbed(message, deletedBy, content)] }).catch(() => {});
+          }).catch(() => {});
+        }
       } catch {}
     },
   },

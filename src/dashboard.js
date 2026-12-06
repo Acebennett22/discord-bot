@@ -2382,8 +2382,12 @@ app.post('/api/guilds/:id/log-channels', requireAuth, requireGuildAccess, async 
     const v = body[key];
     if (v === 'master') patch[t.key] = null;
     else if (v === 'off') patch[t.key] = '';
+    // 2.0.0 (M-20): an empty per-type value means "use master" (null),
+    // consistently with the master field, where '' clears it. It used to
+    // be silently ignored, leaving the old value in place.
+    else if (v === '') patch[t.key] = null;
     else if (typeof v === 'string' && v !== '' && channelIds.has(v)) patch[t.key] = v;
-    // Anything else (unknown id, empty string) is ignored — never save a
+    // Anything else (unknown id) is ignored — never save a
     // channel the bot cannot see.
   }
   let savedChannels;

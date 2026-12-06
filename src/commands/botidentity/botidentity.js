@@ -13,6 +13,7 @@ module.exports = {
   data: new SlashCommandBuilder()
     .setName('botidentity')
     .setDescription('Admin only: give the bot its own nickname in this server.')
+    .setDMPermission(false)
     .addSubcommand((s) => s.setName('set-name').setDescription('Set the nickname the bot uses in this server (other servers unaffected).')
       .addStringOption((o) => o.setName('name').setDescription('Nickname for the bot here (1–32 characters)').setRequired(true).setMinLength(1).setMaxLength(32)))
     .addSubcommand((s) => s.setName('show').setDescription('Show the nickname and avatar picture the bot uses in this server.'))

@@ -23,8 +23,40 @@ const { PermissionFlagsBits } = require('discord.js');
 
 const queues = new Map();
 
+// 2.0.0 (M-27): in-flight joins, one promise per guild. createQueue used
+// to queues.set() synchronously BEFORE awaiting entersState(Ready), so a
+// second /play during the join window saw a half-ready queue, pushed its
+// track, and playNext threw VOICE_NOT_READY and destroyed the connection
+// the first join was still establishing. Now the queue is only published
+// once the connection is Ready, and concurrent joiners await the same
+// promise instead of creating/using a half-ready queue.
+const joining = new Map(); // guildId -> Promise<{ ok, queue?, reason? }>
+
 function getQueue(guildId) {
   return queues.get(guildId);
+}
+
+// Join (or wait for an in-flight join) and return the ready queue.
+// Shared by addTrack, joinVoice, and 24/7 (music247.js) — one mechanism
+// for every path that can race a join (M-27/M-28).
+async function ensureJoined(guildId, voiceChannel, textChannel) {
+  const existing = queues.get(guildId);
+  if (existing) {
+    if (existing.connection.state.status === VoiceConnectionStatus.Destroyed) destroyQueue(guildId);
+    else return { ok: true, queue: existing };
+  }
+  const inflight = joining.get(guildId);
+  if (inflight) return inflight;
+  const promise = (async () => {
+    try {
+      return await createQueue(guildId, voiceChannel, textChannel);
+    } catch (err) {
+      errorLogger.log({ level: 'error', guildId, commandName: 'play', message: `Voice join failed: ${err?.message || err}`, stack: err?.stack });
+      return { ok: false, reason: JOIN_FAILED_REASON };
+    }
+  })();
+  joining.set(guildId, promise);
+  try { return await promise; } finally { joining.delete(guildId); }
 }
 
 // The bot must be able to Connect and Speak in the target voice channel.
@@ -170,8 +202,10 @@ async function createQueue(guildId, voiceChannel, textChannel) {
   });
   const player = createAudioPlayer();
   connection.subscribe(player);
-  const queue = { connection, player, queue: [], textChannel, playing: null, filter: 'off', playingStartedAt: null };
-  queues.set(guildId, queue);
+  // M-27: the queue object exists now (listeners attach to it), but it is
+  // only published to `queues` once the connection is Ready — a
+  // half-ready queue must never be visible to a concurrent /play.
+  const queue = { connection, player, queue: [], textChannel, playing: null, filter: 'off', playingStartedAt: null, pausedAt: null, idleTimer: null };
 
   player.on(AudioPlayerStatus.Idle, () => {
     playNext(guildId);
@@ -206,13 +240,24 @@ async function createQueue(guildId, voiceChannel, textChannel) {
       level: 'error', guildId, commandName: 'play',
       message: `Voice join timed out after 10s — stuck in ${connection.state?.status ?? 'unknown'} (channel ${voiceChannel.id})`,
     });
-    destroyQueue(guildId);
+    // The queue was never published, so destroyQueue would be a no-op —
+    // destroy the connection directly.
+    try { connection.destroy(); } catch {}
     return { ok: false, reason: JOIN_FAILED_REASON };
   }
+  // Only now is the queue visible to other callers (M-27).
+  queues.set(guildId, queue);
   return { ok: true, queue };
 }
 
 const VOICE_NOT_READY = 'VOICE_NOT_READY';
+
+// L-36: the idle-destroy timer handle lives on the queue object and is
+// cleared whenever the queue is destroyed or a track is added/starts, so
+// a stale timer can never destroy a NEW queue up to 60s early.
+function clearIdleTimer(queue) {
+  if (queue?.idleTimer) { clearTimeout(queue.idleTimer); queue.idleTimer = null; }
+}
 
 // Returns true when a track started playing, 'voice-failed' when the voice
 // connection was not Ready (join failure), false when nothing started
@@ -226,9 +271,14 @@ async function playNext(guildId) {
     queue.playing = null;
     // Stay connected for a bit in case more songs come; destroy after 60s idle.
     // 24/7 mode (1.12.1): never destroy — the bot sits in the channel.
-    setTimeout(async () => {
+    // L-36: one timer per queue, stored on it and cleared on destroy/add
+    // — the callback also checks it is still the same queue object, so a
+    // stale timer from a previous queue can never kill a new one.
+    clearIdleTimer(queue);
+    queue.idleTimer = setTimeout(async () => {
+      queue.idleTimer = null;
       const q = queues.get(guildId);
-      if (!q || q.playing || q.queue.length !== 0) return;
+      if (!q || q !== queue || q.playing || q.queue.length !== 0) return;
       const { getGuildSettings } = require('./guildSettings');
       const s = await getGuildSettings(guildId).catch(() => null);
       if (s?.music247Enabled) return;
@@ -236,8 +286,10 @@ async function playNext(guildId) {
     }, 60_000);
     return false;
   }
+  clearIdleTimer(queue);
   queue.playing = next;
   queue.playingStartedAt = Date.now();
+  queue.pausedAt = null;
   try {
     // Gate the announcement on the CONNECTION, not just the player: the
     // player can reach Playing on a dead connection, which used to post
@@ -299,7 +351,8 @@ async function addTrack(guildId, voiceChannel, textChannel, query) {
   const maxQueue = (config.music && config.music.maxQueueSize) || 25;
   let queue = queues.get(guildId);
   if (!queue) {
-    const created = await createQueue(guildId, voiceChannel, textChannel);
+    // M-27: concurrent /play calls share one in-flight join promise.
+    const created = await ensureJoined(guildId, voiceChannel, textChannel);
     if (!created.ok) return { added: false, reason: created.reason };
     queue = created.queue;
   }
@@ -339,6 +392,8 @@ async function addTrack(guildId, voiceChannel, textChannel, query) {
 
   const track = { title, url, durationSec, requestedBy: null };
   queue.queue.push(track);
+  // L-36: a track arriving while idle cancels the pending destroy.
+  clearIdleTimer(queue);
   if (!queue.playing) {
     // Await the start so a failed join is reported to the caller instead of
     // a phantom "Now playing" (1.15.17). Only a voice failure flips the
@@ -359,6 +414,17 @@ async function addTrack(guildId, voiceChannel, textChannel, query) {
 // { joined: true, already?: boolean, moved?: boolean } or
 // { joined: false, reason }.
 async function joinVoice(guildId, voiceChannel, textChannel) {
+  // M-27: if a join is already in flight for this guild, wait for it
+  // instead of moving/creating a second connection mid-join.
+  if (joining.has(guildId)) {
+    const created = await joining.get(guildId);
+    if (!created.ok) return { joined: false, reason: created.reason };
+    const q = queues.get(guildId);
+    if (q) {
+      q.textChannel = textChannel;
+      return { joined: true, already: q.connection.joinConfig?.channelId === voiceChannel.id };
+    }
+  }
   const existing = queues.get(guildId);
   if (existing) {
     const currentChannelId = existing.connection.joinConfig?.channelId;
@@ -388,16 +454,18 @@ async function joinVoice(guildId, voiceChannel, textChannel) {
       return { joined: true, moved: true };
     }
   }
-  const created = await createQueue(guildId, voiceChannel, textChannel);
+  const created = await ensureJoined(guildId, voiceChannel, textChannel);
   if (!created.ok) return { joined: false, reason: created.reason };
   return { joined: true, moved: false };
 }
 
 // Current track + progress for /nowplaying. Returns null when idle.
+// L-24: while paused the elapsed clock freezes at the pause instant.
 function getNowPlaying(guildId) {
   const queue = queues.get(guildId);
   if (!queue || !queue.playing) return null;
-  const elapsedSec = queue.playingStartedAt ? Math.floor((Date.now() - queue.playingStartedAt) / 1000) : 0;
+  const endMs = queue.pausedAt ?? Date.now();
+  const elapsedSec = queue.playingStartedAt ? Math.floor((endMs - queue.playingStartedAt) / 1000) : 0;
   return {
     track: queue.playing,
     elapsedSec,
@@ -445,18 +513,27 @@ function stop(guildId) {
 function pause(guildId) {
   const queue = queues.get(guildId);
   if (!queue || !queue.playing) return false;
+  // L-24: record when the pause started so resume can shift
+  // playingStartedAt forward by the paused duration. A second pause
+  // while already paused does not reset the clock.
+  if (queue.pausedAt == null) queue.pausedAt = Date.now();
   return queue.player.pause();
 }
 
 function resume(guildId) {
   const queue = queues.get(guildId);
   if (!queue || !queue.playing) return false;
+  if (queue.pausedAt != null) {
+    if (queue.playingStartedAt) queue.playingStartedAt += Date.now() - queue.pausedAt;
+    queue.pausedAt = null;
+  }
   return queue.player.unpause();
 }
 
 function destroyQueue(guildId) {
   const queue = queues.get(guildId);
   if (!queue) return;
+  clearIdleTimer(queue);
   try { queue.player.stop(); } catch {}
   try { queue.connection.destroy(); } catch {}
   queues.delete(guildId);
@@ -470,4 +547,4 @@ function clearQueue(guildId) {
   return cleared;
 }
 
-module.exports = { getQueue, addTrack, joinVoice, skip, stop, pause, resume, destroyQueue, getNowPlaying, applyFilter, setFilterOnly, clearQueue };
+module.exports = { getQueue, addTrack, joinVoice, skip, stop, pause, resume, destroyQueue, getNowPlaying, applyFilter, setFilterOnly, clearQueue, ensureJoined, createQueue };

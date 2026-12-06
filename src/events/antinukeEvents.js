@@ -11,6 +11,7 @@
 // deletions. All counting/action logic lives in src/utils/antinuke.js.
 const { Events, AuditLogEvent } = require('discord.js');
 const { recordEvent, checkThreshold, takeAction } = require('../utils/antinuke');
+const { fetchAuditLogsCached } = require('../utils/resolveActor');
 
 const AUDIT_RECENT_MS = 30_000; // audit entries older than this are stale
 
@@ -20,7 +21,9 @@ const AUDIT_RECENT_MS = 30_000; // audit entries older than this are stale
 async function resolveExecutor(guild, auditType, targetId) {
   let logs;
   try {
-    logs = await guild.fetchAuditLogs({ type: auditType, limit: 5 });
+    // H-13: shared cached fetch — the member-log listener handling the
+    // same gateway event reads the same entry from one fetch.
+    logs = await fetchAuditLogsCached(guild, auditType, 5);
   } catch {
     return null; // no View Audit Log permission, or Discord error
   }

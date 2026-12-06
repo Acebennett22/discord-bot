@@ -40,7 +40,6 @@ module.exports = {
       return interaction.reply({ embeds: [infoEmbed('Manual-only platform', `**${platform}** has no public live-status API, so there's nothing to check automatically. Use /stream-announce to post when **${channelName}** goes live.`)] });
     }
     await interaction.deferReply();
-    const wasLive = Boolean(row.is_live);
     const status = await checkOneStreamer(interaction.client, row.id).catch(() => null);
     if (!status || status.error) {
       return interaction.editReply({ embeds: [errorEmbed('Check failed', `Couldn't check **${channelName}** on **${platform}** right now — the platform API may be down, or the credentials for it aren't set. Try again in a bit; the regular poller will keep trying too.`)] });
@@ -53,7 +52,11 @@ module.exports = {
     if (status.game) lines.push(`Category: ${status.game}`);
     if (status.viewers != null) lines.push(`Viewers: ${status.viewers}`);
     if (status.url) lines.push(status.url);
-    if (!wasLive) {
+    // M-38: only announce when THIS check won the atomic offline -> live
+    // claim. If the poller (or another /stream-check) flipped is_live
+    // first, claimedTransition is false and the announcement already
+    // went out — announcing again would double-post it.
+    if (status.claimedTransition) {
       // Fresh transition — announce it to the notify channel like the poller.
       const channel = interaction.guild.channels.cache.get(row.notify_channel_id)
         || await interaction.guild.channels.fetch(row.notify_channel_id).catch(() => null);

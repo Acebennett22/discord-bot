@@ -4,6 +4,7 @@
 const db = require('./database');
 const { getGuildSettings } = require('./guildSettings');
 const { infoEmbed } = require('./embeds');
+const errorLogger = require('./errorLogger');
 
 const DAYS_IN_MONTH = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 
@@ -55,13 +56,45 @@ async function checkBirthdays(client) {
     'SELECT guild_id, user_id, month, day, year, announced_last_year FROM birthdays',
   ) || [];
   for (const row of rows) {
-    if (!isBirthdayToday(row, today)) continue;
-    if (row.announced_last_year === today.getFullYear()) continue;
+    // M-09 (a): one bad row must not abort the loop — every other
+    // birthday that day would be skipped for the year. Log and continue.
+    try {
+      await announceBirthday(client, row, today, hour);
+    } catch (err) {
+      await errorLogger.log({ level: 'error', guildId: row?.guild_id || null, commandName: 'birthday', message: `Birthday announcement failed for user ${row?.user_id ?? 'unknown'}: ${err?.message || err}`, stack: err?.stack }).catch(() => {});
+    }
+  }
+  // Remove yesterday's birthday roles (roles are for the birthday day only).
+  // M-09 (b): cleanup looks at every grant from yesterday or earlier, not
+  // just yesterday — a missed day (bot down, restart, or the abort in (a))
+  // used to leave the role on the member permanently.
+  const yesterday = new Date(today);
+  yesterday.setDate(yesterday.getDate() - 1);
+  const granted = await db.query('SELECT * FROM birthday_roles_granted WHERE granted_on <= ?', [yesterday.toISOString().slice(0, 10)]) || [];
+  for (const g of granted) {
+    try {
+      const guild = client.guilds.cache.get(g.guild_id);
+      if (!guild) continue;
+      const member = await guild.members.fetch(g.user_id).catch(() => null);
+      const role = guild.roles.cache.get(g.role_id);
+      if (member && role && member.roles.cache.has(role.id)) {
+        await member.roles.remove(role).catch(() => {});
+      }
+      await db.query('DELETE FROM birthday_roles_granted WHERE guild_id = ? AND user_id = ? AND granted_on = ?', [g.guild_id, g.user_id, g.granted_on]).catch(() => {});
+    } catch (err) {
+      await errorLogger.log({ level: 'error', guildId: g?.guild_id || null, commandName: 'birthday', message: `Birthday role cleanup failed for user ${g?.user_id ?? 'unknown'}: ${err?.message || err}`, stack: err?.stack }).catch(() => {});
+    }
+  }
+}
+
+async function announceBirthday(client, row, today, hour) {
+    if (!isBirthdayToday(row, today)) return;
+    if (row.announced_last_year === today.getFullYear()) return;
     const settings = await getGuildSettings(row.guild_id).catch(() => null);
-    if (!settings?.birthdayChannelId) continue;
-    if ((settings.birthdayAnnounceHour ?? 9) !== hour) continue;
+    if (!settings?.birthdayChannelId) return;
+    if ((settings.birthdayAnnounceHour ?? 9) !== hour) return;
     const channel = await client.channels.fetch(settings.birthdayChannelId).catch(() => null);
-    if (!channel?.isTextBased()) continue;
+    if (!channel?.isTextBased()) return;
     const age = ageOn(row.month, row.day, row.year, today);
     const ageText = age !== null ? ` — turning **${age}**!` : '!';
     await channel.send({
@@ -85,21 +118,6 @@ async function checkBirthdays(client) {
       'UPDATE birthdays SET announced_last_year = ? WHERE guild_id = ? AND user_id = ?',
       [today.getFullYear(), row.guild_id, row.user_id],
     );
-  }
-  // Remove yesterday's birthday roles (roles are for the birthday day only).
-  const yesterday = new Date(today);
-  yesterday.setDate(yesterday.getDate() - 1);
-  const granted = await db.query('SELECT * FROM birthday_roles_granted WHERE granted_on = ?', [yesterday.toISOString().slice(0, 10)]) || [];
-  for (const g of granted) {
-    const guild = client.guilds.cache.get(g.guild_id);
-    if (!guild) continue;
-    const member = await guild.members.fetch(g.user_id).catch(() => null);
-    const role = guild.roles.cache.get(g.role_id);
-    if (member && role && member.roles.cache.has(role.id)) {
-      await member.roles.remove(role).catch(() => {});
-    }
-    await db.query('DELETE FROM birthday_roles_granted WHERE guild_id = ? AND user_id = ? AND granted_on = ?', [g.guild_id, g.user_id, g.granted_on]).catch(() => {});
-  }
 }
 
 function startBirthdayChecker(client) {

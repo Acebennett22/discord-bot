@@ -219,6 +219,8 @@ CREATE TABLE IF NOT EXISTS sticky_roles (
 
 -- Scheduled messages: posted by the bot at send_at, then marked sent.
 -- content is plain text; embed_json (optional) holds an embed object.
+-- 2.0.0 (H-02/M-04): attempts + last_error + dead = retry/dead-letter
+-- state; claimed_at = the atomic multi-shard claim (5-minute TTL).
 CREATE TABLE IF NOT EXISTS scheduled_messages (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   guild_id VARCHAR(32) NOT NULL,
@@ -228,6 +230,10 @@ CREATE TABLE IF NOT EXISTS scheduled_messages (
   embed_json JSON NULL,
   send_at TIMESTAMP NOT NULL,
   sent TINYINT(1) NOT NULL DEFAULT 0,
+  attempts INT UNSIGNED NOT NULL DEFAULT 0,
+  last_error VARCHAR(500) NULL,
+  dead TINYINT(1) NOT NULL DEFAULT 0,
+  claimed_at TIMESTAMP NULL,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   INDEX idx_scheduled_due (sent, send_at),
@@ -236,6 +242,7 @@ CREATE TABLE IF NOT EXISTS scheduled_messages (
 
 -- Reminders: DM the user at remind_at (falls back to the channel if DMs
 -- are closed), then marked sent.
+-- 2.0.0 (H-02/M-04): attempts + last_error + dead + claimed_at, as above.
 CREATE TABLE IF NOT EXISTS reminders (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   guild_id VARCHAR(32) NOT NULL,
@@ -244,6 +251,10 @@ CREATE TABLE IF NOT EXISTS reminders (
   text VARCHAR(1000) NOT NULL,
   remind_at TIMESTAMP NOT NULL,
   sent TINYINT(1) NOT NULL DEFAULT 0,
+  attempts INT UNSIGNED NOT NULL DEFAULT 0,
+  last_error VARCHAR(500) NULL,
+  dead TINYINT(1) NOT NULL DEFAULT 0,
+  claimed_at TIMESTAMP NULL,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   INDEX idx_reminders_due (sent, remind_at),
