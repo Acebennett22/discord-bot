@@ -106,8 +106,21 @@ const setupLimiter = rateLimit({
   windowMs: 15 * 60_000, limit: 20, keyGenerator: socketKeyGenerator, validate: rateLimitValidate,
   message: 'Too many setup attempts — try again in 15 minutes.',
 });
+// 2.0.0 (M-03): the session secret fallback 'dev-only-change-me' is a
+// publicly-known string (it is in this repo). Warn loudly whenever the
+// EFFECTIVE secret is the fallback — the old check only fired for values
+// containing 'CHANGE_ME', which the fallback does not. And refuse to start
+// on a public interface with the fallback: app.listen(PORT) below binds
+// 0.0.0.0, so the dashboard is always public-facing unless the operator
+// binds it otherwise. First-run setup is exempt: the wizard generates a
+// random secret when it finishes (see the /setup/finish handler), so the
+// dashboard must be allowed to start before setup completes.
+const FALLBACK_SESSION_SECRET = 'dev-only-change-me';
+const configuredSessionSecret = config.dashboard?.sessionSecret || '';
+const effectiveSessionSecret = configuredSessionSecret || FALLBACK_SESSION_SECRET;
+const usingFallbackSessionSecret = effectiveSessionSecret === FALLBACK_SESSION_SECRET;
 app.use(session({
-  secret: (config.dashboard && config.dashboard.sessionSecret) || 'dev-only-change-me',
+  secret: effectiveSessionSecret,
   resave: false,
   saveUninitialized: false,
   // 30-day login cookie, refreshed on activity (rolling). Sessions live in
@@ -124,7 +137,17 @@ app.use(session({
 // session token (see src/utils/dashboardSecurity.js). Mounted after the
 // session middleware so req.session is populated.
 app.use(requireCsrf);
-if ((config.dashboard?.sessionSecret || '').includes('CHANGE_ME')) {
+if (usingFallbackSessionSecret) {
+  console.warn('[dashboard] WARNING: dashboard.sessionSecret is not set in config.json — running with the public fallback session secret "dev-only-change-me". Set a long random sessionSecret before exposing this dashboard.');
+  // setupComplete is set by the wizard at finish, together with the
+  // generated secret — while it is unset, setup hasn't finished and the
+  // dashboard must stay up to serve the wizard. (setupNeeded() itself
+  // can't be called here: it reads a const declared further down.)
+  if (config.setupComplete) {
+    console.error('[dashboard] REFUSING TO START: no dashboard.sessionSecret is configured and setup is already complete. Set a long random sessionSecret in config.json (the setup wizard generates one) and restart.');
+    process.exit(1);
+  }
+} else if (configuredSessionSecret.includes('CHANGE_ME')) {
   console.warn('[dashboard] WARNING: dashboard.sessionSecret in config.json is still the default — set a long random string before exposing this publicly.');
 }
 
@@ -2018,7 +2041,9 @@ app.post('/api/staff/serverbackups', requireStaffWrite, async (req, res) => {
     ]);
     const roles = (rolesRes.data || []).filter((r) => r.id !== guildId)
       .sort((a, b) => (a.position || 0) - (b.position || 0))
-      .map((r) => ({ name: r.name, color: r.color, hoist: r.hoist, mentionable: r.mentionable, permissions: String(r.permissions), position: r.position }));
+      // 2.0.0 (M-12): store the role id — restore maps channel overwrites
+      // back to roles by id, and the lookup could never hit without it.
+      .map((r) => ({ id: r.id, name: r.name, color: r.color, hoist: r.hoist, mentionable: r.mentionable, permissions: String(r.permissions), position: r.position }));
     const channels = (channelsRes.data || [])
       .sort((a, b) => (a.position || 0) - (b.position || 0))
       .map((c) => ({
