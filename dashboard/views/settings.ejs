@@ -1416,6 +1416,30 @@
             <span class="bar-pct"><%= counts[i] || 0 %> (<%= pct %>%)</span>
           </div>
         <% }); %>
+        <details style="margin-top:8px">
+          <summary style="cursor:pointer"><strong>📊 Poll stats — who voted</strong> (<%= total %> total vote<%= total === 1 ? '' : 's' %>)</summary>
+          <% if (!total) { %>
+            <p class="muted">No votes yet.</p>
+          <% } else { %>
+            <% (p.options || []).forEach((opt, i) => { const pct = total ? Math.round((counts[i] || 0) / total * 100) : 0; const voters = (p.votersByOption || [])[i] || []; %>
+              <div style="margin-top:10px">
+                <strong><%= opt %></strong> — <%= counts[i] || 0 %> vote<%= (counts[i] || 0) === 1 ? '' : 's' %> (<%= pct %>%)
+                <div class="bar-row">
+                  <span class="bar-opt"><%= opt %></span>
+                  <div class="bar-fill"><div style="width:<%= Math.round((counts[i] || 0) / max * 100) %>%;background:#5865f2"></div></div>
+                  <span class="bar-pct"><%= counts[i] || 0 %> (<%= pct %>%)</span>
+                </div>
+                <% if (!voters.length) { %>
+                  <p class="muted">No votes for this option.</p>
+                <% } else { %>
+                  <ul style="margin:4px 0 0 18px">
+                    <% voters.forEach(v => { %><li><%= v %></li><% }); %>
+                  </ul>
+                <% } %>
+              </div>
+            <% }); %>
+          <% } %>
+        </details>
       </div>
       <% }); %>
     <% } %>

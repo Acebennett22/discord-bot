@@ -863,6 +863,30 @@ app.get('/guilds/:id/:module', requireAuth, requireGuildAccess, async (req, res)
         try { p.options = JSON.parse(p.options); p.votes = JSON.parse(p.votes || '{}'); } catch { p.options = []; p.votes = {}; }
         try { p.finalCounts = p.final_counts ? JSON.parse(p.final_counts) : null; } catch { p.finalCounts = null; }
       }
+      // 1.16.23: interactive poll stats — group voters by the option they
+      // picked and resolve each voter to a "Name (id)" label (same
+      // resolveGuildMemberLabels as the Birthdays tab). One resolve call
+      // covers all polls on the page; votes for an option index that no
+      // longer exists are skipped, and unresolvable IDs fall back to the
+      // raw ID — never crash the page.
+      const voterIds = [];
+      for (const p of pastPolls) {
+        for (const [userId, idx] of Object.entries(p.votes || {})) {
+          if (Number.isInteger(idx) && idx >= 0 && idx < (p.options || []).length) voterIds.push(userId);
+        }
+      }
+      const pollLabels = voterIds.length
+        ? await resolveGuildMemberLabels(id, voterIds).catch(() => new Map())
+        : new Map();
+      for (const p of pastPolls) {
+        const groups = (p.options || []).map(() => []);
+        for (const [userId, idx] of Object.entries(p.votes || {})) {
+          if (Number.isInteger(idx) && idx >= 0 && idx < groups.length) {
+            groups[idx].push(pollLabels.get(String(userId)) || String(userId));
+          }
+        }
+        p.votersByOption = groups;
+      }
     }
     if (module === 'tickets') {
       const { getRatingStats } = require('./utils/ticketRatings');
