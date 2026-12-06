@@ -20,6 +20,8 @@ const { startSlowmodeChecker } = require('../utils/slowmode');
 const { startAfkVoiceChecker } = require('../utils/afkVoice');
 const { startStatusRoleSweep } = require('../utils/statusRoles');
 const { startReengageChecker } = require('../utils/reengage');
+const { runStartupSweep } = require('../utils/startupSweep');
+const { startTempVcSweep } = require('../utils/tempvc');
 
 // 2.0.0 (M-05): each starter runs in its own try/catch — one failing
 // subsystem must not skip the remaining starters or reject the whole
@@ -39,6 +41,9 @@ module.exports = {
   name: Events.ClientReady,
   once: true,
   async execute(client) {
+    // 2.0.0 (L-06): resolve due work the in-memory timers lost on
+    // restart (due polls, closed ticket channels, expired trades).
+    await runStartupSweep(client).catch(() => {});
     safeStart('scheduler', () => startScheduler(client));
     // Rotating Discord presence (global stats as the bot's status).
     safeStart('presence', () => startPresence(client));
@@ -75,5 +80,8 @@ module.exports = {
     safeStart('status role sweep', () => startStatusRoleSweep(client));
     // Inactive-member re-engagement (1.8.8): daily job per guild.
     safeStart('re-engage checker', () => startReengageChecker(client));
+    // Temporary voice channels (2.0.0, M-31): periodic sweep for empty
+    // tracked temp channels the leave path missed.
+    safeStart('tempvc sweep', () => startTempVcSweep(client));
   },
 };

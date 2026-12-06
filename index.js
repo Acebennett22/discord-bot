@@ -81,6 +81,10 @@ if (!client.shard) {
     getStatus: () => ({
       shards: [{ id: 0, ready: client.isReady() }],
       guilds: client.guilds.cache.size,
+      // M-02: DB health (enabled, failure count, last error) so the
+      // dashboard can show a degraded database instead of it going
+      // silently invisible after the first failure.
+      dbHealth: db.getHealth(),
     }),
   });
 }

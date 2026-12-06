@@ -115,11 +115,18 @@ function writeFile(entry) {
 }
 
 async function insertDb(entry) {
-  await db.query(
+  // H-03: this used to call db.query(), which returns null instead of
+  // throwing on failure — so log()'s catch (retryQueue.push) never ran
+  // and failed error_logs inserts were silently dropped from the
+  // dashboard-visible copy. Use queryDetailed and throw on failure (or
+  // when the DB went away mid-call) so the entry lands in retryQueue.
+  if (!db.isEnabled()) throw new Error('Database is not enabled — error_logs insert skipped.');
+  const { error } = await db.queryDetailed(
     'INSERT INTO error_logs (level, shard_id, guild_id, command_name, user_id, message, stack, context) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
     [entry.level, entry.shard_id, entry.guild_id, entry.command_name, entry.user_id,
      entry.message, entry.stack, entry.context ? JSON.stringify(entry.context) : null],
   );
+  if (error) throw new Error(`error_logs insert failed: ${error.message || error.sqlMessage || 'unknown DB error'}`);
 }
 
 function readPurgeMarkerMs() {

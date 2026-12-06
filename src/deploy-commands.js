@@ -75,11 +75,20 @@ if (skipped.length && !singleMode) console.log(`[deploy] WARNING: a bulk deploy 
   } catch (err) {
     console.error('❌ Failed to register commands:', err.message);
     // The flattened message hides which element Discord rejected — print
-    // the raw error object and, for bulk mode, the exact command at index 0
-    // of the sent array so the culprit is visible. (Single mode already
-    // names the failing command above.)
+    // the raw error object and, for bulk mode, the exact command Discord
+    // rejected. Discord reports the failing element's index in
+    // err.rawError.errors (keys are the array indices); fall back to [0]
+    // only when no index is reported. (Single mode already names the
+    // failing command above.)
     if (err.rawError) console.error('[deploy] Raw Discord error:', JSON.stringify(err.rawError, null, 2));
-    if (!singleMode && commands[0]) console.error('[deploy] Rejected element [0]:', JSON.stringify(commands[0], null, 2));
+    if (!singleMode && commands.length) {
+      const errors = err.rawError?.errors;
+      const indices = errors && typeof errors === 'object'
+        ? Object.keys(errors).map((k) => parseInt(k, 10)).filter((n) => Number.isInteger(n) && n >= 0 && n < commands.length)
+        : [];
+      const idx = indices.length ? Math.min(...indices) : 0;
+      console.error(`[deploy] Rejected element [${idx}]:`, JSON.stringify(commands[idx], null, 2));
+    }
     process.exit(1);
   }
 })();

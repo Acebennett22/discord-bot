@@ -36,6 +36,7 @@ async function twitchAccessToken() {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({ client_id: tw.clientId, client_secret: tw.clientSecret, grant_type: 'client_credentials' }),
+    signal: AbortSignal.timeout(10_000),
   });
   if (!res.ok) throw new Error(`Twitch token request failed: ${res.status}`);
   const json = await res.json();
@@ -44,15 +45,18 @@ async function twitchAccessToken() {
   return twitchToken;
 }
 
-async function checkTwitch(login) {
+async function checkTwitch(login, { bypassCache = false } = {}) {
   const key = `twitch:${login}`;
-  const hit = cached(key);
-  if (hit) return hit;
+  if (!bypassCache) {
+    const hit = cached(key);
+    if (hit) return hit;
+  }
   const token = await twitchAccessToken();
   if (!token) return null;
   const tw = config.streams.twitch;
   const res = await fetch(`https://api.twitch.tv/helix/streams?user_login=${encodeURIComponent(login)}`, {
     headers: { 'Client-Id': tw.clientId, Authorization: `Bearer ${token}` },
+    signal: AbortSignal.timeout(10_000),
   });
   if (!res.ok) throw new Error(`Twitch Helix failed: ${res.status}`);
   const json = await res.json();
@@ -66,14 +70,57 @@ async function checkTwitch(login) {
   return result;
 }
 
-async function checkYouTube(channelId) {
+// M-38: Helix accepts up to 100 user_login values per request — one
+// batched request for all watched Twitch streamers instead of one per
+// streamer. Returns Map<login, result>; logins with no cached/live data
+// map to { live: false }. On-demand callers pass bypassCache so a stale
+// cached { live: false } never reports "Offline" after a go-live (L-33).
+async function checkTwitchBatch(logins, { bypassCache = false } = {}) {
+  const results = new Map();
+  const missing = [];
+  for (const login of logins) {
+    if (!bypassCache) {
+      const hit = cached(`twitch:${login}`);
+      if (hit) { results.set(login, hit); continue; }
+    }
+    missing.push(login);
+  }
+  if (!missing.length) return results;
+  const token = await twitchAccessToken();
+  if (!token) return results;
+  const tw = config.streams.twitch;
+  const params = new URLSearchParams();
+  for (const login of missing.slice(0, 100)) params.append('user_login', login);
+  const res = await fetch(`https://api.twitch.tv/helix/streams?${params}`, {
+    headers: { 'Client-Id': tw.clientId, Authorization: `Bearer ${token}` },
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (!res.ok) throw new Error(`Twitch Helix failed: ${res.status}`);
+  const json = await res.json();
+  const byLogin = new Map((json.data || []).map((s) => [String(s.user_login).toLowerCase(), s]));
+  for (const login of missing) {
+    const s = byLogin.get(String(login).toLowerCase());
+    const result = s ? {
+      live: true, id: s.id, title: s.title, game: s.game_name,
+      viewers: s.viewer_count, thumbnail: s.thumbnail_url?.replace('{width}', '1280').replace('{height}', '720'),
+      url: `https://twitch.tv/${s.user_login}`,
+    } : { live: false };
+    setCached(`twitch:${login}`, result);
+    results.set(login, result);
+  }
+  return results;
+}
+
+async function checkYouTube(channelId, { bypassCache = false } = {}) {
   const key = `youtube:${channelId}`;
-  const hit = cached(key);
-  if (hit) return hit;
+  if (!bypassCache) {
+    const hit = cached(key);
+    if (hit) return hit;
+  }
   const apiKey = config.streams?.youtube?.apiKey;
   if (!apiKey || apiKey.includes('YOUR_')) return null;
   const url = `https://www.googleapis.com/youtube/v3/search?part=snippet&channelId=${encodeURIComponent(channelId)}&eventType=live&type=video&maxResults=1&key=${encodeURIComponent(apiKey)}`;
-  const res = await fetch(url);
+  const res = await fetch(url, { signal: AbortSignal.timeout(10_000) });
   if (!res.ok) throw new Error(`YouTube API failed: ${res.status}`);
   const json = await res.json();
   const item = json.items?.[0];
@@ -86,12 +133,15 @@ async function checkYouTube(channelId) {
   return result;
 }
 
-async function checkKick(slug) {
+async function checkKick(slug, { bypassCache = false } = {}) {
   const key = `kick:${slug}`;
-  const hit = cached(key);
-  if (hit) return hit;
+  if (!bypassCache) {
+    const hit = cached(key);
+    if (hit) return hit;
+  }
   const res = await fetch(`https://kick.com/api/v2/channels/${encodeURIComponent(slug)}`, {
     headers: { 'User-Agent': 'ace-discord-bot/1.0' },
+    signal: AbortSignal.timeout(10_000),
   });
   if (!res.ok) throw new Error(`Kick API failed: ${res.status}`);
   const json = await res.json();
@@ -218,12 +268,25 @@ async function checkAllStreams(client) {
   await retryPendingRenames(client).catch(() => {});
   const rows = await db.query('SELECT * FROM streamers');
   if (!rows?.length) return;
+  // M-38: batch the Twitch check — one Helix request for every watched
+  // Twitch login instead of one request per streamer.
+  const twitchLogins = rows.filter((r) => r.platform === 'twitch').map((r) => r.channel_id_or_name);
+  let twitchResults = new Map();
+  if (twitchLogins.length) {
+    try { twitchResults = await checkTwitchBatch(twitchLogins); } catch (err) {
+      await errorLogger.log({ level: 'warn', guildId: null, commandName: 'stream-check', message: `Twitch batch check failed: ${err.message}`, stack: err.stack });
+    }
+  }
   for (const row of rows) {
     if (!(await isFeatureEnabled('streams', row.guild_id))) continue;
     const checker = CHECKERS[row.platform];
     if (!checker) continue; // facebook / tiktok: manual-only, no API check
     let status;
-    try { status = await checker(row.channel_id_or_name); } catch (err) {
+    try {
+      status = row.platform === 'twitch'
+        ? (twitchResults.get(row.channel_id_or_name) ?? await checker(row.channel_id_or_name))
+        : await checker(row.channel_id_or_name);
+    } catch (err) {
       await errorLogger.log({ level: 'warn', guildId: row.guild_id, commandName: 'stream-check', message: `${row.platform} check failed for ${row.channel_id_or_name}: ${err.message}`, stack: err.stack });
       continue;
     }
@@ -232,6 +295,16 @@ async function checkAllStreams(client) {
     const nowLive = status.live;
     const newLiveId = nowLive ? status.id : row.last_live_id;
     if (nowLive && (!wasLive || row.last_live_id !== status.id)) {
+      // M-38: claim the transition atomically BEFORE announcing — only
+      // the poller whose UPDATE flips is_live 0 -> 1 (or moves
+      // last_live_id to the new stream) announces. A concurrent poller
+      // tick or /stream-check that read the same stale row loses the
+      // claim and skips the announcement instead of double-posting.
+      const claim = await db.query(
+        'UPDATE streamers SET is_live = 1, last_live_id = ? WHERE id = ? AND (is_live = 0 OR last_live_id <=> ?)',
+        [status.id, row.id, row.last_live_id],
+      );
+      if ((claim?.affectedRows ?? 0) !== 1) continue;
       await applyLiveChannelRename(client, row, { live: true, title: status.title, game: status.game }).catch(() => {});
       // Offline -> live transition: announce once.
       const guild = client.guilds.cache.get(row.guild_id);
@@ -269,12 +342,29 @@ function startStreamChecker(client) {
   if (!yt.apiKey || yt.apiKey.includes('YOUR_')) console.warn('[streams] YouTube not configured (streams.youtube.apiKey) — YouTube checks skipped.');
   console.log('[streams] Kick checks need no key. Facebook/TikTok are manual-only (/stream-announce).');
   const intervalMs = (config.streams?.checkIntervalMinutes || 5) * 60_000;
-  setInterval(() => checkAllStreams(client).catch((e) => console.warn('[streams] check failed:', e.message)), intervalMs);
+  // M-38: in-flight guard — a slow poll (hung API, many streamers) must
+  // never overlap the next tick, or two concurrent polls double-announce.
+  let checking = false;
+  const runCheck = () => {
+    if (checking) return;
+    checking = true;
+    checkAllStreams(client)
+      .catch((e) => console.warn('[streams] check failed:', e.message))
+      .finally(() => { checking = false; });
+  };
+  setInterval(runCheck, intervalMs);
   // First check shortly after startup.
-  setTimeout(() => checkAllStreams(client).catch(() => {}), 30_000);
+  setTimeout(runCheck, 30_000);
 }
 
 // Re-check one streamer right now (dashboard "Refresh" button).
+// L-33: on-demand checks bypass the 4-minute result cache — a cached
+// { live: false } must never report "Offline" up to 4 minutes after a
+// go-live. M-38: the offline -> live transition is claimed atomically
+// (UPDATE ... WHERE is_live = 0) and the result reports whether THIS
+// call won the claim (claimedTransition), so /stream-check only
+// announces when it won — a poller tick that read the same stale row
+// cannot double-announce.
 async function checkOneStreamer(client, streamerId) {
   if (!db.isEnabled()) return null;
   const rows = await db.query('SELECT * FROM streamers WHERE id = ?', [streamerId]);
@@ -283,16 +373,25 @@ async function checkOneStreamer(client, streamerId) {
   const checker = CHECKERS[row.platform];
   if (!checker) return { live: Boolean(row.is_live), manual: true };
   let status;
-  try { status = await checker(row.channel_id_or_name); } catch { return { live: Boolean(row.is_live), error: true }; }
+  try { status = await checker(row.channel_id_or_name, { bypassCache: true }); } catch { return { live: Boolean(row.is_live), error: true }; }
   if (!status) return { live: Boolean(row.is_live), error: true };
+  let claimedTransition = false;
   if (status.live && !row.is_live) {
-    await applyLiveChannelRename(client, row, { live: true, title: status.title, game: status.game }).catch(() => {});
+    const claim = await db.query(
+      'UPDATE streamers SET is_live = 1, last_live_id = ? WHERE id = ? AND is_live = 0',
+      [status.id, row.id],
+    );
+    claimedTransition = (claim?.affectedRows ?? 0) === 1;
+    if (claimedTransition) {
+      await applyLiveChannelRename(client, row, { live: true, title: status.title, game: status.game }).catch(() => {});
+    }
   } else if (!status.live && row.is_live) {
     await applyLiveChannelRename(client, row, { live: false }).catch(() => {});
+    await db.query('UPDATE streamers SET is_live = 0 WHERE id = ?', [row.id]);
+  } else if (status.live && status.id !== row.last_live_id) {
+    await db.query('UPDATE streamers SET last_live_id = ? WHERE id = ?', [status.id, row.id]);
   }
-  await db.query('UPDATE streamers SET is_live = ?, last_live_id = ? WHERE id = ?',
-    [status.live ? 1 : 0, status.live ? status.id : row.last_live_id, row.id]);
-  return { live: status.live, title: status.title || null, game: status.game || null, viewers: status.viewers ?? null, url: status.url || null };
+  return { live: status.live, title: status.title || null, game: status.game || null, viewers: status.viewers ?? null, url: status.url || null, claimedTransition };
 }
 
-module.exports = { checkAllStreams, startStreamChecker, liveEmbed, addClipField, CHECKERS, checkOneStreamer, applyLiveChannelRename, fetchLatestClip };
+module.exports = { checkAllStreams, startStreamChecker, liveEmbed, addClipField, CHECKERS, checkOneStreamer, applyLiveChannelRename, fetchLatestClip, checkTwitchBatch };

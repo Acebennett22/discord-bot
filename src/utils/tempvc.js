@@ -90,9 +90,16 @@ async function handleVoiceState(oldState, newState) {
   if (leftId && leftId !== newState.channelId) {
     const temp = await isTempChannel(guild.id, leftId);
     if (temp) {
-      const channel = guild.channels.cache.get(leftId);
+      // M-31 (a): the channel may not be cached — fetch it instead of
+      // silently leaving an empty temp channel behind forever.
+      const channel = guild.channels.cache.get(leftId)
+        || await guild.channels.fetch(leftId).catch(() => null);
       if (channel && channel.members.size === 0) {
         await channel.delete('Temp VC empty').catch(() => {});
+        await db.query('DELETE FROM temp_channels WHERE guild_id = ? AND channel_id = ?', [guild.id, leftId]);
+      } else if (!channel) {
+        // Channel is gone (deleted by a mod) — drop the stale row so the
+        // sweep does not keep trying it.
         await db.query('DELETE FROM temp_channels WHERE guild_id = ? AND channel_id = ?', [guild.id, leftId]);
       }
     }
@@ -121,24 +128,43 @@ async function handleVoiceState(oldState, newState) {
   }
   const member = newState.member;
   if (!member) return;
+  let channel = null;
   try {
-    const channel = await guild.channels.create({
+    channel = await guild.channels.create({
       name: tempChannelName(member),
       type: ChannelType.GuildVoice,
       parent: parentId,
       permissionOverwrites: [
-        { id: member.id, allow: [PermissionsBitField.Flags.ManageChannels, PermissionsBitField.Flags.MoveMembers] },
+        // L-25: the owner gets Connect too — otherwise /tempvc lock
+        // (Connect: false for @everyone) locks the owner out of their
+        // own channel when they leave it.
+        { id: member.id, allow: [PermissionsBitField.Flags.Connect, PermissionsBitField.Flags.ManageChannels, PermissionsBitField.Flags.MoveMembers] },
       ],
     });
-    if (db.isEnabled()) {
-      await db.query(
-        'INSERT INTO temp_channels (guild_id, channel_id, owner_id) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE owner_id = VALUES(owner_id)',
-        [guild.id, channel.id, member.id],
-      );
-    }
-    await member.voice.setChannel(channel).catch(() => {});
   } catch {
     // Creation failed (missing perms/category) — leave the member in place.
+    return;
+  }
+  // M-31 (b): if the row insert fails or the move fails, the channel is
+  // created, tracked (or not), empty — and no leave event will ever fire
+  // for it, so it would orphan forever. Delete it instead.
+  let tracked = true;
+  if (db.isEnabled()) {
+    const res = await db.query(
+      'INSERT INTO temp_channels (guild_id, channel_id, owner_id) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE owner_id = VALUES(owner_id)',
+      [guild.id, channel.id, member.id],
+    );
+    tracked = res !== null;
+  }
+  let moved = true;
+  try {
+    await member.voice.setChannel(channel);
+  } catch {
+    moved = false;
+  }
+  if (!tracked || !moved) {
+    await channel.delete('Temp VC setup failed').catch(() => {});
+    if (tracked) await db.query('DELETE FROM temp_channels WHERE guild_id = ? AND channel_id = ?', [guild.id, channel.id]).catch(() => {});
   }
 }
 
@@ -152,4 +178,41 @@ async function requireTempOwner(interaction) {
   return { ok: true, channel: voiceChannel, temp };
 }
 
-module.exports = { tempChannelName, isTempChannel, handleVoiceState, requireTempOwner, MAX_HUBS, listHubs, getHub, migrateLegacyHub, registerHub, unregisterHub, clearLegacySettingsIfMatches };
+// Periodic sweep (M-31 backstop): delete empty tracked temp channels and
+// drop rows whose channel is gone. Covers orphans the leave path missed
+// (e.g. created before this fix, or the bot was down when the channel
+// emptied). Only deletes channels with zero members — never an occupied one.
+async function sweepTempChannels(client) {
+  if (!db.isEnabled()) return { deleted: 0, dropped: 0 };
+  const rows = await db.query('SELECT guild_id, channel_id FROM temp_channels') || [];
+  let deleted = 0;
+  let dropped = 0;
+  for (const row of rows) {
+    try {
+      const guild = client.guilds.cache.get(row.guild_id) || await client.guilds.fetch(row.guild_id).catch(() => null);
+      if (!guild) continue; // bot left the guild; row stays until it rejoins
+      const channel = guild.channels.cache.get(row.channel_id)
+        || await guild.channels.fetch(row.channel_id).catch(() => null);
+      if (!channel) {
+        await db.query('DELETE FROM temp_channels WHERE guild_id = ? AND channel_id = ?', [row.guild_id, row.channel_id]);
+        dropped += 1;
+        continue;
+      }
+      if ((channel.members?.size ?? 0) === 0) {
+        await channel.delete('Temp VC sweep: empty').catch(() => {});
+        await db.query('DELETE FROM temp_channels WHERE guild_id = ? AND channel_id = ?', [row.guild_id, row.channel_id]);
+        deleted += 1;
+      }
+    } catch {}
+  }
+  return { deleted, dropped };
+}
+
+let sweepStarted = false;
+function startTempVcSweep(client) {
+  if (sweepStarted) return;
+  sweepStarted = true;
+  setInterval(() => sweepTempChannels(client).catch(() => {}), 10 * 60_000);
+}
+
+module.exports = { tempChannelName, isTempChannel, handleVoiceState, requireTempOwner, MAX_HUBS, listHubs, getHub, migrateLegacyHub, registerHub, unregisterHub, clearLegacySettingsIfMatches, sweepTempChannels, startTempVcSweep };

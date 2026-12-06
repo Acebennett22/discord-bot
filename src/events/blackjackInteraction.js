@@ -21,7 +21,7 @@ function gameEmbed(game, revealDealer, title) {
 async function settle(interaction, game, title) {
   game.over = true;
   endGame(game.id);
-  await interaction.update({ embeds: [gameEmbed(game, true, title)], components: [] });
+  await interaction.update({ embeds: [gameEmbed(game, true, title)], components: [] }).catch(() => {});
 }
 
 // L-07: claim the hand exactly once — set over + drop it from the map
@@ -44,10 +44,10 @@ module.exports = {
     const [, action, gameId] = interaction.customId.split(':');
     const game = getGame(gameId);
     if (!game || game.over) {
-      return interaction.reply({ embeds: [errorEmbed('Game over', 'This blackjack hand has already finished.')] });
+      return interaction.reply({ embeds: [errorEmbed('Game over', 'This blackjack hand has already finished.')] }).catch(() => {});
     }
     if (interaction.user.id !== game.userId) {
-      return interaction.reply({ embeds: [errorEmbed('Not your game', 'Only the player who started this hand can hit or stand.')] });
+      return interaction.reply({ embeds: [errorEmbed('Not your game', 'Only the player who started this hand can hit or stand.')] }).catch(() => {});
     }
 
     if (action === 'hit') {
@@ -72,7 +72,7 @@ module.exports = {
         new ButtonBuilder().setCustomId(`blackjack:hit:${game.id}`).setLabel('Hit').setStyle(ButtonStyle.Primary),
         new ButtonBuilder().setCustomId(`blackjack:stand:${game.id}`).setLabel('Stand').setStyle(ButtonStyle.Success),
       );
-      return interaction.update({ embeds: [gameEmbed(game, false, '🃏 Blackjack')], components: [row] });
+      return interaction.update({ embeds: [gameEmbed(game, false, '🃏 Blackjack')], components: [row] }).catch(() => {});
     }
 
     if (action === 'stand') {

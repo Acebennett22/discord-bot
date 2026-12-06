@@ -7,6 +7,7 @@ module.exports = {
   data: new SlashCommandBuilder()
     .setName('giveaway')
     .setDescription('Create, end, reroll, or list giveaways.')
+    .setDMPermission(false)
     .addSubcommand((s) => s.setName('start').setDescription('Start a giveaway.')
       .addStringOption((o) => o.setName('prize').setDescription('What is being given away').setRequired(true))
       .addStringOption((o) => o.setName('duration').setDescription('How long (e.g. 10m, 1h, 1d)').setRequired(true))

@@ -7,7 +7,14 @@ const config = require('./config');
 
 let pool = null;
 let enabled = false;
-let warned = false;
+// DB failure telemetry (M-02): query() used to warn exactly once, then fail
+// silently forever. Count every failure and re-warn at most once an hour
+// so a degraded database stays visible without spamming the log.
+let queryErrors = 0;
+let lastWarnAt = 0;
+let lastErrorMessage = null;
+let lastErrorAt = null;
+const WARN_THROTTLE_MS = 60 * 60 * 1000;
 
 function dbConfigured() {
   const db = config.database || {};
@@ -67,6 +74,23 @@ const MISSING_COLUMNS = [
   ['guild_settings', 'ticket_ping_role_ids', 'JSON NULL'],
   ['ticket_panels', 'ping_role_ids', 'JSON NULL'],
   ['guild_settings', 'prefix', 'VARCHAR(32) NULL'],
+  // 2.0.0 (H-02): scheduler retry/dead-letter + atomic claim columns.
+  ['scheduled_messages', 'attempts', 'INT UNSIGNED NOT NULL DEFAULT 0'],
+  ['scheduled_messages', 'last_error', 'VARCHAR(500) NULL'],
+  ['scheduled_messages', 'dead', 'TINYINT(1) NOT NULL DEFAULT 0'],
+  ['scheduled_messages', 'claimed_at', 'TIMESTAMP NULL'],
+  ['reminders', 'attempts', 'INT UNSIGNED NOT NULL DEFAULT 0'],
+  ['reminders', 'last_error', 'VARCHAR(500) NULL'],
+  ['reminders', 'dead', 'TINYINT(1) NOT NULL DEFAULT 0'],
+  ['reminders', 'claimed_at', 'TIMESTAMP NULL'],
+];
+
+// Indexes added after the CREATE TABLE shipped — same self-heal as columns.
+// [table, index name, ADD definition]
+const MISSING_INDEXES = [
+  // 2.0.0 (L-34): one pending level reminder per (guild, user, level) —
+  // stops double-clicks creating duplicate rows and duplicate DMs.
+  ['level_reminders', 'uq_level_reminder', 'UNIQUE KEY `uq_level_reminder` (guild_id, user_id, target_level)'],
 ];
 
 // The autoresponders table failed to create on installs whose wizard ran
@@ -227,6 +251,23 @@ async function runMigrations(dbName) {
     console.warn('[db] Migration: could not ensure giveaway_winners table:', err.message);
   }
   await ensureHeistsRefundedStatus(dbName);
+  for (const [table, indexName, definition] of MISSING_INDEXES) {
+    try {
+      const [rows] = await pool.execute(
+        'SELECT COUNT(*) AS n FROM INFORMATION_SCHEMA.STATISTICS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ? AND INDEX_NAME = ?',
+        [dbName, table, indexName],
+      );
+      if (rows[0]?.n === 0) {
+        await pool.execute(`ALTER TABLE \`${table}\` ADD ${definition}`);
+        console.log(`[db] Migration: added missing index ${table}.${indexName}.`);
+      }
+    } catch (err) {
+      // A duplicate-key failure here means rows already violate the new
+      // unique key (e.g. pre-existing duplicate level reminders) — warn
+      // and continue; the code path handles it with ON DUPLICATE KEY.
+      console.warn(`[db] Migration: could not add ${table}.${indexName}:`, err.message);
+    }
+  }
   await ensureReactionRolesEmojiCollation(dbName);
   await ensureMessageLogsBulkAction(dbName);
   await ensureTempBansActiveKey(dbName);
@@ -355,9 +396,25 @@ async function query(sql, params = []) {
     const [rows] = await pool.execute(sql, sanitizeParams(params));
     return rows;
   } catch (err) {
-    if (!warned) { console.warn('[db] Query failed (logging skipped from here on):', err.message); warned = true; }
+    // M-02: throttle the warning (at most once an hour) instead of a
+    // permanent latch — a degraded DB stays visible, but a failing query
+    // every second does not spam the log. The running count + last error
+    // are exposed via getHealth() for the health endpoint.
+    queryErrors += 1;
+    lastErrorMessage = err.message || String(err);
+    lastErrorAt = new Date().toISOString();
+    if (Date.now() - lastWarnAt >= WARN_THROTTLE_MS) {
+      lastWarnAt = Date.now();
+      console.warn(`[db] Query failed (${queryErrors} total failures, most recent: ${lastErrorMessage})`);
+    }
     return null;
   }
+}
+
+// DB health for the health endpoint (M-02): whether the pool is up, how
+// many queries have failed since startup, and the most recent failure.
+function getHealth() {
+  return { enabled, queryErrors, lastErrorAt, lastErrorMessage };
 }
 
 // Same as query(), but the caller gets the real error instead of null:
@@ -512,5 +569,5 @@ module.exports = {
   initDatabase, isEnabled, query, queryDetailed, runMigrations, logCommand, withTransaction,
   incrementSongsPlayed, incrementMembersJoined, incrementWarns,
   getGlobalStats, getGuildStats, getUserStats, getTopCommands, getTopUsers,
-  closePool,
+  closePool, getHealth,
 };

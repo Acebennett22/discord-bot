@@ -58,13 +58,16 @@ async function setSettings(guildId, patch) {
 // Post one log line. `event` is a key of DEFAULTS minus logChannelId
 // ('joins', 'leaves', 'bans', 'kicks', 'timeouts', 'roleChanges') — the
 // per-event toggle is checked here, so callers don't repeat the check.
+// Returns the sent message (or null when nothing was posted) so callers
+// can edit it later — the actor lookup posts with 'unknown' first and
+// edits in the resolved name (H-13), instead of blocking the post on it.
 async function logEvent(guild, event, title, description) {
   const key = `log${event[0].toUpperCase()}${event.slice(1)}`;
   const settings = await getSettings(guild.id);
-  if (settings[key] === false) return;
+  if (settings[key] === false) return null;
   const channel = await fetchLogChannel(guild, 'member');
-  if (!channel) return;
-  await channel.send({ embeds: [infoEmbed(title, description)] }).catch(() => {});
+  if (!channel) return null;
+  return channel.send({ embeds: [infoEmbed(title, description)] }).catch(() => null);
 }
 
 module.exports = { DEFAULTS, getSettings, setSettings, logEvent };

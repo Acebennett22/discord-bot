@@ -219,6 +219,11 @@ function buildConsolidated() {
       name: parentName,
       description: PARENT_DESCRIPTIONS[parentName],
       type: 1,
+      // M-01: consolidated parents are guild-only — without this they
+      // default to DM-usable and every perm-gated child is offered in
+      // DMs, where the permission gate is skipped (memberPermissions is
+      // null) and the child then crashes on the missing guild.
+      dm_permission: false,
       options: parent.options,
     };
     // Uniform permissions live on the parent (Discord hides it from members
@@ -250,6 +255,13 @@ function buildConsolidated() {
         // permission check too, so the router's own "Missing permissions"
         // reply for /ticket is ephemeral as well.
         if (shouldForceEphemeral(parentName, child, interaction)) armReplyEphemeral(interaction);
+        // M-01: defence in depth alongside dm_permission: false — a DM
+        // interaction that somehow reaches the router gets a clear
+        // "server only" reply instead of a skipped permission check and
+        // a generic crash further down.
+        if (!interaction.guild) {
+          return interaction.reply({ embeds: [errorEmbed('Server only', 'This command only works in a server, not in DMs.')] });
+        }
         if (child.perms && interaction.memberPermissions && !interaction.memberPermissions.has(child.perms)) {
           const label = PERM_NAMES[child.perms] || 'the required permission';
           return interaction.reply({ embeds: [errorEmbed('Missing permissions', `You need the **${label}** permission to use this command.`)] });

@@ -31,6 +31,11 @@ module.exports = {
       }
       if (sub === 'lock') {
         await channel.permissionOverwrites.edit(interaction.guild.roles.everyone, { Connect: false });
+        // L-25: the owner's overwrite must keep Connect — otherwise the
+        // owner is locked out of their own channel when they leave it.
+        // (Channels created after 2.0.0 already grant it at creation;
+        // this covers older channels too.)
+        await channel.permissionOverwrites.edit(check.temp.owner_id, { Connect: true, ManageChannels: true, MoveMembers: true }).catch(() => {});
         return interaction.reply({ embeds: [successEmbed('Channel locked', '🔒 Only members already inside (and you) can join now.')] });
       }
       if (sub === 'unlock') {
@@ -73,6 +78,10 @@ async function claim(interaction) {
   if (db.isEnabled()) {
     await db.query('UPDATE temp_channels SET owner_id = ? WHERE guild_id = ? AND channel_id = ?', [interaction.user.id, interaction.guildId, voiceChannel.id]);
   }
-  await voiceChannel.permissionOverwrites.edit(interaction.user.id, { ManageChannels: true, MoveMembers: true }).catch(() => {});
+  // L-25: the previous owner keeps no rights over a channel they no
+  // longer own — remove their explicit overwrite before granting the
+  // new owner's.
+  await voiceChannel.permissionOverwrites.delete(temp.owner_id).catch(() => {});
+  await voiceChannel.permissionOverwrites.edit(interaction.user.id, { Connect: true, ManageChannels: true, MoveMembers: true }).catch(() => {});
   return interaction.reply({ embeds: [successEmbed('Channel claimed', `👑 You now own **${voiceChannel.name}**.`)] });
 }

@@ -7,6 +7,7 @@ module.exports = {
   data: new SlashCommandBuilder()
     .setName('serverbackup')
     .setDescription('Admin only: back up and restore this server\'s roles, channels, and bot settings.')
+    .setDMPermission(false)
     .addSubcommand((s) => s.setName('create').setDescription('Snapshot roles, channels, and bot settings to a backup file.')
       .addStringOption((o) => o.setName('name').setDescription('Backup name').setRequired(false).setMaxLength(64)))
     .addSubcommand((s) => s.setName('list').setDescription('List server backups.'))

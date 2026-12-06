@@ -2,6 +2,7 @@ const { SlashCommandBuilder, PermissionFlagsBits } = require('discord.js');
 const { successEmbed, errorEmbed, infoEmbed } = require('../../utils/embeds');
 const db = require('../../utils/database');
 const { getQueue, addTrack } = require('../../utils/musicQueue');
+const { requireDJ } = require('../../utils/djCheck');
 const playlists = require('../../utils/musicPlaylists');
 
 function currentTracks(guildId) {
@@ -51,6 +52,10 @@ module.exports = {
     }
 
     if (sub === 'load') {
+      // M-36: /playlist load queues up to 50 tracks (and starts
+      // playback) — it must go through the DJ gate like every other
+      // music command. Save/list/delete/rename stay open (harmless).
+      if (!(await requireDJ(interaction, 'playlist'))) return;
       const voiceChannel = interaction.member?.voice?.channel;
       if (!voiceChannel) return interaction.reply({ embeds: [errorEmbed('Not in voice', 'Join a voice channel first, then use /playlist load.')] });
       const name = interaction.options.getString('name');

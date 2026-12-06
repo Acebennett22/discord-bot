@@ -2,6 +2,7 @@ const { Events, AuditLogEvent } = require('discord.js');
 const { scheduleUpdate } = require('../utils/serverStats');
 const { sendGoodbye } = require('../utils/welcome');
 const { logEvent } = require('../utils/memberLog');
+const { fetchAuditLogsCached } = require('../utils/resolveActor');
 
 module.exports = {
   name: Events.GuildMemberRemove,
@@ -15,7 +16,9 @@ module.exports = {
     try {
       let kick = null;
       if (member.guild.members.me?.permissions?.has('ViewAuditLog')) {
-        const logs = await member.guild.fetchAuditLogs({ type: AuditLogEvent.MemberKick, limit: 3 });
+        // H-13: shared cached fetch — the antinuke listener handling the
+        // same GuildMemberRemove reads the same entry from one fetch.
+        const logs = await fetchAuditLogsCached(member.guild, AuditLogEvent.MemberKick, 3);
         kick = logs.entries.find((e) => e.target?.id === member.id && Date.now() - e.createdAt.getTime() < 10_000);
       }
       if (kick) {

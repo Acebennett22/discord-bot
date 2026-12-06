@@ -6,6 +6,7 @@ module.exports = {
   data: new SlashCommandBuilder()
     .setName('mediathreads')
     .setDescription('Admin only: manage auto-thread media channels.')
+    .setDMPermission(false)
     .addSubcommand((s) => s.setName('add').setDescription('Add a channel where media posts get auto-threads.')
       .addChannelOption((o) => o.setName('channel').setDescription('Media channel').setRequired(true)))
     .addSubcommand((s) => s.setName('remove').setDescription('Remove a channel from auto-threads.')

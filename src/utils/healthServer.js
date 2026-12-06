@@ -52,6 +52,7 @@ function startHealthServer({ port = DEFAULT_PORT, getStatus }) {
       shards,
     };
     if (typeof status.guilds === 'number') payload.guilds = status.guilds;
+    if (status.dbHealth && typeof status.dbHealth === 'object') payload.dbHealth = status.dbHealth;
     const body = JSON.stringify(payload);
     res.writeHead(200, { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body) });
     res.end(body);

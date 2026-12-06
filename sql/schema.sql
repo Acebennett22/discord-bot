@@ -775,7 +775,8 @@ CREATE TABLE IF NOT EXISTS level_reminders (
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   reminded_at TIMESTAMP NULL,
   PRIMARY KEY (id),
-  INDEX idx_level_reminders_user (guild_id, user_id)
+  INDEX idx_level_reminders_user (guild_id, user_id),
+  UNIQUE KEY uq_level_reminder (guild_id, user_id, target_level)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- v1.3.6 (2026-11-13): welcome images.

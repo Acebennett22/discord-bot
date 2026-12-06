@@ -6,7 +6,10 @@ const bookmarks = require('../../utils/bookmarks');
 module.exports = {
   data: new ContextMenuCommandBuilder()
     .setName('Bookmark message')
-    .setType(ApplicationCommandType.Message),
+    .setType(ApplicationCommandType.Message)
+    // L-27: bookmarks are per-guild (/bookmark list is a guild command),
+    // so the context-menu entry is guild-only too.
+    .setDMPermission(false),
   async execute(interaction) {
     if (!db.isEnabled()) return interaction.reply({ embeds: [errorEmbed('Database unavailable', 'Bookmarks need MySQL.')] });
     const message = interaction.targetMessage;

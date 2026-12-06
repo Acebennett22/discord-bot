@@ -4,22 +4,44 @@ const fs = require('fs');
 const path = require('path');
 const errorLogger = require('../utils/errorLogger');
 
-// 2.0.0 (M-05): a listener that throws/rejects used to surface only as an
-// unhandled rejection (and, with the old log-only global handlers, left the
-// process half-dead). Log it here instead of letting it escape the
-// dispatcher. (H-23 owns the deeper per-listener acknowledgement fixes.)
+// 2.0.0 (M-05 + H-23): a listener that throws/rejects used to surface
+// only as an unhandled rejection (and, with the old log-only global
+// handlers, left the process half-dead). Log it here — with the event
+// name and file — instead of letting it escape the dispatcher. For
+// interactions, also best-effort reply so the user sees a clean failure
+// instead of Discord's "interaction failed": the stale-interaction case
+// (code 10062, error-log rows #222/#262) is why listeners used to throw
+// after slow DB round-trips. The reply is guarded by replied/deferred
+// and .catch(() => {}) so a stale interaction never throws a second
+// error out of the handler itself.
+async function handleListenerError(err, event, file, firstArg) {
+  await errorLogger.log({
+    level: 'error',
+    message: `Event ${event.name} (${file}) failed: ${err?.message || err}`,
+    stack: err?.stack,
+    context: { type: 'eventHandler', event: firstArg?.constructor?.name || typeof firstArg },
+  }).catch(() => {});
+  const interaction = firstArg;
+  try {
+    if (!interaction || typeof interaction.isRepliable !== 'function' || !interaction.isRepliable()) return;
+    if (interaction.replied || interaction.deferred) {
+      await interaction.followUp({ content: 'Something went wrong while handling that — please try again.', ephemeral: true }).catch(() => {});
+    } else {
+      await interaction.reply({ content: 'Something went wrong while handling that — please try again.', ephemeral: true }).catch(() => {});
+    }
+  } catch {}
+}
+
 function invoke(event, file, args, client) {
   let result;
   try {
     result = event.execute(...args, client);
   } catch (err) {
-    errorLogger.log({ level: 'error', message: `Event ${event.name} (${file}) threw: ${err?.message || err}`, stack: err?.stack, context: { type: 'eventHandler' } }).catch(() => {});
+    handleListenerError(err, event, file, args[0]);
     return;
   }
   if (result && typeof result.catch === 'function') {
-    result.catch((err) => {
-      errorLogger.log({ level: 'error', message: `Event ${event.name} (${file}) rejected: ${err?.message || err}`, stack: err?.stack, context: { type: 'eventHandler' } }).catch(() => {});
-    });
+    result.catch((err) => handleListenerError(err, event, file, args[0]));
   }
 }
 

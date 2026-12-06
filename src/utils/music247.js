@@ -4,6 +4,14 @@
 // musicQueue checks guildSettings.music247Enabled before its 60s idle
 // destroy. Pure state lives here; the periodic checker is started from
 // premiumReady.
+//
+// 2.0.0 (M-28): ensure247 used to call createQueue without await inside
+// a try/catch that could only catch synchronous throws, so it returned
+// true even when the join failed. It now awaits the shared in-flight
+// join guard (ensureJoined in musicQueue.js — the same promise M-27
+// uses), so a join stuck in Connecting/Signalling is never re-entered
+// by the checker or by handleBotVoiceLeave, and the return value reports
+// the real outcome.
 const { getVoiceConnection } = require('@discordjs/voice');
 const db = require('./database');
 const { getGuildSettings } = require('./guildSettings');
@@ -20,8 +28,12 @@ async function ensure247(client, guildId) {
   const channel = await client.channels.fetch(settings.music247ChannelId).catch(() => null);
   if (!channel?.isVoiceBased?.()) return false;
   try {
-    const { createQueue } = require('./musicQueue');
-    createQueue(guildId, channel, null);
+    const { ensureJoined } = require('./musicQueue');
+    const created = await ensureJoined(guildId, channel, null);
+    if (!created.ok) {
+      errorLogger.log({ level: 'error', guildId, commandName: '247', message: `24/7 rejoin failed: ${created.reason || 'join failed'}` });
+      return false;
+    }
     errorLogger.log({ level: 'info', guildId, commandName: '247', message: `24/7: (re)joined voice channel ${channel.id}.` });
     return true;
   } catch (err) {
@@ -48,14 +60,22 @@ async function handleBotVoiceLeave(client, oldState) {
 }
 
 function start247Checker(client) {
+  // M-28: in-flight guard — a slow ensure247 (10s join timeout) must
+  // never overlap the next 60s tick, or two ticks re-enter the same join.
+  let checking = false;
   setInterval(async () => {
-    if (!db.isEnabled()) return;
-    let rows = [];
+    if (checking || !db.isEnabled()) return;
+    checking = true;
     try {
-      rows = await db.query('SELECT guild_id FROM guild_settings WHERE music247_enabled = 1 AND music247_channel_id IS NOT NULL') || [];
-    } catch { return; }
-    for (const r of rows) {
-      await ensure247(client, r.guild_id).catch(() => {});
+      let rows = [];
+      try {
+        rows = await db.query('SELECT guild_id FROM guild_settings WHERE music247_enabled = 1 AND music247_channel_id IS NOT NULL') || [];
+      } catch { return; }
+      for (const r of rows) {
+        await ensure247(client, r.guild_id).catch(() => {});
+      }
+    } finally {
+      checking = false;
     }
   }, 60_000);
 }

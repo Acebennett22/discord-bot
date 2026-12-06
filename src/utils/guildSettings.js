@@ -355,8 +355,16 @@ async function setGuildSettings(guildId, patch) {
   }
   // 1.16.20: keep the new log_channels table in sync — only for the log
   // channels that actually changed, so a save that only touches an
-  // unrelated setting (welcome, levels, …) never touches them. The general
-  // log channel is the master log channel's legacy source.
+  // unrelated setting (welcome, levels, …) never touches them.
+  // 2.0.0 (M-20) semantics, decided: the General tab's log channel IS the
+  // master log channel's legacy source (matching the seed in
+  // logChannels.js, which seeds BOTH master and moderation from it, and
+  // the comment above that always said so). Changing it therefore moves
+  // the master channel (and moderation, which was already mirrored) —
+  // every log type that has no per-type override follows it. A master
+  // chosen explicitly on the Log Channels page is overwritten by a later
+  // General-tab change; use the Log Channels page for per-type control.
+  await mirrorLogChannel(guildId, 'master', current.logChannelId, next.logChannelId);
   await mirrorLogChannel(guildId, 'moderation', current.logChannelId, next.logChannelId);
   await mirrorLogChannel(guildId, 'ticket', current.ticketLogChannelId, next.ticketLogChannelId);
   await mirrorLogChannel(guildId, 'invite', current.inviteLogChannelId, next.inviteLogChannelId);

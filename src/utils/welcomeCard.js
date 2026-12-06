@@ -54,7 +54,13 @@ async function generateWelcomeCard({ username, avatarUrl, serverName, memberCoun
   let drewAvatar = false;
   if (avatarUrl) {
     try {
-      const img = await loadImage(avatarUrl);
+      // L-32: race the avatar fetch against a 5s timeout — a hung CDN
+      // fetch used to stall the whole welcome message indefinitely.
+      // On timeout (or any failure) fall through to initials, as before.
+      const img = await Promise.race([
+        loadImage(avatarUrl),
+        new Promise((_, reject) => setTimeout(() => reject(new Error('avatar fetch timed out')), 5000)),
+      ]);
       ctx.drawImage(img, avatarX, avatarY, avatarSize, avatarSize);
       drewAvatar = true;
     } catch { /* fall through to initials */ }
