@@ -6,6 +6,14 @@ in `package.json` is the source of truth for the current release — every
 version below must match a `package.json` version, and the dashboard
 `/version` page renders from this file.
 
+## [2.0.6] - 2026-12-07
+
+### Fixed
+- Dashboard Polls timestamps actually render now (2.0.6). 2.0.5 shipped the converter but only the settings page's init called it — a stale cached `settings.js` (or an init that bailed early) left the raw `<t:...>` text in place with no error. `timestamp-md.js` now renders on its own when it loads, so the conversion no longer depends on the settings init path; the call in `settings.js` stays as harmless duplication (rendering is idempotent — a second run finds no `<t:...>` left to convert).
+
+### Deploy notes
+- Server needs `git pull` + restart BOTH the bot and the dashboard. No `npm run deploy` (no new commands) and no `npm install` (no dependency changed). After deploying, reload the Polls tab in the browser — a tab opened before the deploy can keep showing the old page.
+
 ## [2.0.5] - 2026-12-07
 
 ### Added

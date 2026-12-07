@@ -69,4 +69,17 @@
   window.AceBot = window.AceBot || {};
   window.AceBot.formatDiscordTimestamp = formatDiscordTimestamp;
   window.AceBot.renderTimestampMarkdown = renderTimestampMarkdown;
+
+  // Self-run (2.0.6): render on DOMContentLoaded so the conversion does
+  // not depend on the settings page's init path reaching the call — a
+  // stale cached settings.js (or an init that bails early) used to leave
+  // the raw `<t:...>` text in place with no error. Deferred scripts run
+  // after parsing, so the DOM is ready when this executes; the
+  // readyState check covers a late (non-deferred) load. Idempotent — a
+  // second run finds no `<t:...>` left to convert — so the call in
+  // settings.js is harmless duplication; either call alone is enough.
+  if (typeof document !== 'undefined') {
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => renderTimestampMarkdown(document));
+    else renderTimestampMarkdown(document);
+  }
 })();
