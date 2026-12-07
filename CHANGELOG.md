@@ -6,6 +6,14 @@ in `package.json` is the source of truth for the current release — every
 version below must match a `package.json` version, and the dashboard
 `/version` page renders from this file.
 
+## [2.0.8] - 2026-12-07
+
+### Fixed
+- Dashboard Polls timestamps render on a plain reload now (2.0.8). 2.0.6's self-running converter was correct, but the browser kept executing the cached 2.0.5 scripts: Cloudflare and browsers cache `/js/*` for 4 hours, and a new tab reuses cached scripts, so the new code never ran even though the server was on 2.0.7 and the page HTML was fresh. The settings page's scripts now carry the package version as a query string (`/js/timestamp-md.js?v=2.0.8`, same for `settings.js` and `embed-creator.js`), so every release gets fresh script URLs and the browser must fetch the current files. A normal reload is enough after this deploy — no hard refresh or cache clear needed.
+
+### Deploy notes
+- Server needs `git pull` + restart BOTH the bot and the dashboard. No `npm run deploy` (no new commands) and no `npm install` (no dependency changed). After the restart, a normal reload of the Polls tab should show real times instead of `<t:...>`.
+
 ## [2.0.7] - 2026-12-07
 
 ### Fixed

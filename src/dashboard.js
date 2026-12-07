@@ -1058,6 +1058,12 @@ app.get('/guilds/:id/:module', requireAuth, requireGuildAccess, async (req, res)
   logChannelTypes = logChannelsUtils.LOG_TYPES;
   res.render('settings', {
     user: req.session.user, guild: req.guildMeta, module, settings,
+    // 2.0.8: package version as a cache-buster (?v=) on the page's JS —
+    // Cloudflare + browsers cache /js/* for 4h, so after a deploy the tab
+    // kept running the previous release's scripts and the new feature
+    // silently did not appear. A new version means new script URLs, so
+    // the browser must fetch fresh.
+    version: require('../package.json').version,
     channels, roles, streamers, tickets, gameServers, applicationForms, pendingApplications, inviteLeaderboard, inviteStats, automodSettings, automodActions, suggestions, premiumSettings, shopItems, customCommands, faqs, scheduledMessages, countingSettings, birthdays, reactionRoleMappings, analyticsData, giveaways, aiUsage, aiConfigured, mcWidgets, voiceStats, voiceRate, colorRoles, modmailThreads, modmailBlocks, playlists, triviaSettings, triviaLeaderboard, roleMenus, milestoneSettings, milestoneNext, translateSettings, ticketPanels, inviteRoleRules, prestigeLeaderboard, countdowns, emojis, workJobs, recentRobs, tempBans, lotteryStatus, lotteryDraws, serverRules, identity, inviteUrl: inviteUrl(),
     saved: req.query.saved === '1', isStaff: await staffFlag(req),
     commandCatalog: COMMAND_CATALOG,
