@@ -1416,10 +1416,10 @@
     <% if (!pastPolls.length) { %><p class="muted">No polls yet.</p><% } else { %>
       <% pastPolls.forEach(p => { const counts = p.finalCounts || (() => { const c = new Array((p.options || []).length).fill(0); Object.values(p.votes || {}).forEach((v) => { if (typeof v === 'number' && c[v] !== undefined) c[v]++; }); return c; })(); const total = counts.reduce((a, b) => a + b, 0); const max = Math.max(...counts, 1); %>
       <div class="card card-block" style="margin-bottom:12px">
-        <strong><%= p.question %></strong> · <%= p.ended ? 'ended' : 'live' %> · <%= p.created_at %>
+        <strong data-tsmd><%= p.question %></strong> · <%= p.ended ? 'ended' : 'live' %> · <%= p.created_at %>
         <% (p.options || []).forEach((opt, i) => { const pct = total ? Math.round((counts[i] || 0) / total * 100) : 0; %>
           <div class="bar-row">
-            <span class="bar-opt"><%= opt %></span>
+            <span class="bar-opt" data-tsmd><%= opt %></span>
             <div class="bar-fill"><div style="width:<%= Math.round((counts[i] || 0) / max * 100) %>%;background:#5865f2"></div></div>
             <span class="bar-pct"><%= counts[i] || 0 %> (<%= pct %>%)</span>
           </div>
@@ -1431,9 +1431,9 @@
           <% } else { %>
             <% (p.options || []).forEach((opt, i) => { const pct = total ? Math.round((counts[i] || 0) / total * 100) : 0; const voters = (p.votersByOption || [])[i] || []; %>
               <div style="margin-top:10px">
-                <strong><%= opt %></strong> — <%= counts[i] || 0 %> vote<%= (counts[i] || 0) === 1 ? '' : 's' %> (<%= pct %>%)
+                <strong data-tsmd><%= opt %></strong> — <%= counts[i] || 0 %> vote<%= (counts[i] || 0) === 1 ? '' : 's' %> (<%= pct %>%)
                 <div class="bar-row">
-                  <span class="bar-opt"><%= opt %></span>
+                  <span class="bar-opt" data-tsmd><%= opt %></span>
                   <div class="bar-fill"><div style="width:<%= Math.round((counts[i] || 0) / max * 100) %>%;background:#5865f2"></div></div>
                   <span class="bar-pct"><%= counts[i] || 0 %> (<%= pct %>%)</span>
                 </div>
@@ -1470,6 +1470,7 @@
 
 <script nonce="<%= cspNonce %>">window.ACEBOT_PAGE = { page: 'settings', guildId: '<%= guild.id %>' };</script>
 <script src="/js/embed-creator.js" defer></script>
+<script src="/js/timestamp-md.js" defer></script>
 <script src="/js/settings.js" defer></script>
 
 <%- include('partials/footer') %>

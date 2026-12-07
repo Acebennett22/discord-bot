@@ -6,6 +6,14 @@ in `package.json` is the source of truth for the current release — every
 version below must match a `package.json` version, and the dashboard
 `/version` page renders from this file.
 
+## [2.0.5] - 2026-12-07
+
+### Added
+- Dashboard Polls tab renders Discord timestamp markdown as real times (2.0.5). Timestamp polls (options pasted from tools like sesh.fyi/timestamp) store options as raw `<t:1765413600:F>` markdown — Discord renders that natively in the embed, but the dashboard showed the literal `<t:...>` text. Poll questions and options on the dashboard Polls tab now convert every `<t:unix[:format]>` to the matching readable time, using the same format codes Discord uses (t short time, T long time, d short date, D long date, f short date/time, F long date/time, R relative like "in 2 hours"; no suffix defaults to f). Rendering happens in the browser, so each viewer sees their own local timezone — the per-viewer timezone problem that blocked doing this on Discord button labels (plain text, one label for everyone) does not apply here. Conversion runs on text content only, so no markup can be injected through an option, and text without timestamps is untouched.
+
+### Deploy notes
+- Server needs `git pull` + restart BOTH the bot and the dashboard. No `npm run deploy` (no new commands) and no `npm install` (no dependency changed).
+
 ## [2.0.4] - 2026-12-06
 
 ### Fixed

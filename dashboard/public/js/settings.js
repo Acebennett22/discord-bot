@@ -788,6 +788,11 @@
   initCommandsTab();
   bindRankcardPreview();
 
+  // --- Poll timestamps (2.0.5): render Discord `<t:...>` markdown in poll
+  // questions/options as the viewer's local time (same formats Discord
+  // uses), instead of the raw `<t:1234567890:F>` text.
+  if (window.AceBot && window.AceBot.renderTimestampMarkdown) window.AceBot.renderTimestampMarkdown(document);
+
   // --- Embed Creator (1.15.31): shared composer, per-server page. ---
   // Same form + live preview as the staff page; the guild is fixed
   // (this page) and the channel select is server-rendered.
