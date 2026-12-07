@@ -6,6 +6,14 @@ in `package.json` is the source of truth for the current release — every
 version below must match a `package.json` version, and the dashboard
 `/version` page renders from this file.
 
+## [2.0.7] - 2026-12-07
+
+### Fixed
+- Per-server bot avatar survives restarts now (2.0.7). The startup reapply called `me.setAvatar(...)`, but `GuildMember` has no `setAvatar` in discord.js 14 — that method exists only on `ClientUser` (the global avatar) — so every restart logged `[botidentity] <guild>: avatar reapply failed: me.setAvatar is not a function` and the server's custom avatar silently fell back to the global one. The reapply (and the avatar reset) now set the picture with the same `PATCH /guilds/{id}/members/@me` REST call the dashboard upload already uses, via a shared `setGuildAvatar` helper in `botIdentity.js` (PNG/JPG/GIF data URI, `null` to clear). The dashboard upload path was already correct and is unchanged.
+
+### Deploy notes
+- Server needs `git pull` + restart BOTH the bot and the dashboard. No `npm run deploy` (no new commands) and no `npm install` (no dependency changed). After the restart, the startup log should no longer show the `me.setAvatar is not a function` line, and Vikings Hall should keep its custom avatar.
+
 ## [2.0.6] - 2026-12-07
 
 ### Fixed

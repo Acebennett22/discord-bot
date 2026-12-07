@@ -145,8 +145,9 @@ async function setIdentity(guildId, patch, { rest } = {}) {
 }
 
 // Upload a new per-server avatar picture: validate, apply live (PATCH
-// members/@me with a data URI, same as GuildMember.setAvatar), then save
-// the file + DB row so a restart reapplies it. Returns { avatarUrl, warning }.
+// members/@me with a data URI — GuildMember has no setAvatar in
+// discord.js 14), then save the file + DB row so a restart reapplies it.
+// Returns { avatarUrl, warning }.
 async function uploadAvatar(guildId, buffer, { rest } = {}) {
   const ext = validateAvatarBuffer(buffer);
   requireRest(rest);

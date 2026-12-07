@@ -1,14 +1,19 @@
 // Per-server bot identity (1.16.8): each guild can give the bot its own
 // nickname and avatar picture, different per server. The bot's global
 // username/avatar are untouched — this is per-guild only, via the bot's
-// own GuildMember (setNickname / setAvatar). The nickname is set with
-// /botidentity (Discord) or on the dashboard; the avatar picture is
-// dashboard-only (src/utils/dashboardIdentity.js) — there is no avatar
-// subcommand. Stored in the guild_bot_identity table; avatar files live
-// under src/data/guild-avatars (gitignored) and are reapplied on startup.
+// own GuildMember (setNickname) for the nickname and PATCH
+// /guilds/{id}/members/@me for the avatar picture (2.0.7: GuildMember has
+// no setAvatar in discord.js 14 — that method exists only on ClientUser,
+// the global avatar — so the old me.setAvatar calls threw "not a
+// function" and every startup reapply dropped the picture). The nickname
+// is set with /botidentity (Discord) or on the dashboard; the avatar
+// picture is dashboard-only (src/utils/dashboardIdentity.js) — there is
+// no avatar subcommand. Stored in the guild_bot_identity table; avatar
+// files live under src/data/guild-avatars (gitignored) and are reapplied
+// on startup.
 const fs = require('fs');
 const path = require('path');
-const { PermissionFlagsBits } = require('discord.js');
+const { PermissionFlagsBits, Routes } = require('discord.js');
 const db = require('./database');
 
 const AVATAR_DIR = path.join(__dirname, '..', 'data', 'guild-avatars');
@@ -142,6 +147,23 @@ async function fetchOwnMember(guild) {
   return guild.members.me ?? await guild.members.fetchMe().catch(() => null);
 }
 
+// Set the bot's per-server avatar picture via REST (2.0.7). `buffer` is a
+// validated PNG/JPG/GIF buffer, or null to clear back to the global
+// avatar. Same PATCH members/@me call the dashboard uses
+// (dashboardIdentity.uploadAvatar / resetAvatar) — GuildMember has no
+// setAvatar in discord.js 14, so the old me.setAvatar(buffer) threw
+// "me.setAvatar is not a function" on every startup reapply.
+async function setGuildAvatar(guild, buffer) {
+  let avatar = null;
+  if (buffer != null) {
+    const ext = detectImageType(buffer);
+    if (!ext) throw new Error('That file is not a PNG, JPG, or GIF image.');
+    const mime = ext === 'jpg' ? 'image/jpeg' : `image/${ext}`;
+    avatar = `data:${mime};base64,${buffer.toString('base64')}`;
+  }
+  await guild.client.rest.patch(Routes.guildMember(guild.id, '@me'), { body: { avatar } });
+}
+
 // Apply one guild's stored identity to its live member. Never throws —
 // a failure (missing permission, missing file, rate limit) is logged and
 // reported in the return value so startup never dies on one guild.
@@ -171,7 +193,7 @@ async function applyIdentity(guild) {
       const file = resolveAvatarPath(row.avatar_path);
       try {
         const buffer = fs.readFileSync(file);
-        await me.setAvatar(buffer);
+        await setGuildAvatar(guild, buffer);
       } catch (err) {
         const reason = err?.code === 'ENOENT' ? 'saved avatar file is missing' : describeDiscordError(err);
         console.warn(`[botidentity] ${guild.id}: avatar reapply failed:`, reason);
@@ -219,7 +241,7 @@ async function resetAvatar(guild) {
   const errors = [];
   if (!me) return { hadStored: false, errors: ['I could not find my own member in this server.'] };
   try {
-    await me.setAvatar(null);
+    await setGuildAvatar(guild, null);
   } catch (err) {
     errors.push(`avatar: ${describeDiscordError(err)}`);
   }
@@ -247,6 +269,7 @@ module.exports = {
   clearNicknameRow,
   clearAvatarPathRow,
   fetchOwnMember,
+  setGuildAvatar,
   applyIdentity,
   reapplyAllIdentities,
   resetNickname,
