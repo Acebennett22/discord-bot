@@ -6,6 +6,18 @@ in `package.json` is the source of truth for the current release — every
 version below must match a `package.json` version, and the dashboard
 `/version` page renders from this file.
 
+## [2.1.1] - 2026-12-08
+
+### Fixed
+- Stylesheets are cache-busted now (2.1.1). After the 2.1.0 deploy the dashboard kept showing the old blurple/glass theme and the old transcripts table widths, even after a hard refresh — the browser held the old `style.css` because it is served with `Cache-Control: public, max-age=14400` (4 hours). The server was already serving the new stylesheet; the browser just never re-fetched it. `/style.css` and `/support.css` now load with the package version as a query string (`/style.css?v=2.1.1`, same pattern as the dashboard scripts since 2.0.8), so every release gets fresh stylesheet URLs. A normal reload is enough after this deploy.
+- The transcripts Download button clipping reported after 2.1.0 was the same stale-stylesheet issue, not a width miscalculation: the 2.1.0 widths were correct but never loaded in the browser. With the versioned stylesheet URL they load on a plain reload.
+
+### Changed
+- Header cleanup (2.1.1). The "Add to Server" button is gone from the header (the server-list tile is still the way to add the bot). Logout moved into a hover menu on the user profile — hover (or tap/focus) your avatar and name and Logout drops down underneath — and the Staff link moved in there with it, so staff see Staff + Logout in the same menu. The header brand is now the bot's actual profile picture next to "Oracle Raven" (the 🤖 emoji is gone, and so is the word "Dashboard" from the header). The Staff Area sidebar picture is the bot's profile picture too, instead of the generic icon.
+
+### Deploy notes
+- Server needs `git pull` + restart BOTH the bot and the dashboard. No `npm install` (no dependency changed) and no `npm run deploy` (no new commands). After the restart, a normal reload should show the purple store theme, the full Download button with no sideways scrolling, and the new header (bot avatar, no Add to Server button, Logout/Staff under the profile menu).
+
 ## [2.1.0] - 2026-12-08
 
 ### Added
