@@ -6,6 +6,15 @@ in `package.json` is the source of truth for the current release — every
 version below must match a `package.json` version, and the dashboard
 `/version` page renders from this file.
 
+## [2.1.6] - 2026-12-08
+
+### Added
+- Per-hub temp VC name templates (2.1.6). Each temp VC hub can now have its own name template, set by staff with `/tempvc-setup template`. Templates use `{name}` for the member's display name and `{username}` for their username — at least one of the two is required, so a template can never name every channel the same thing. A hub with no template keeps the current default, `{name}'s Channel`. To set one: `/tempvc-setup template` with the hub channel and the template; run it with no template to see the hub's current one (with a preview rendered with your own name), or with `reset` to clear it back to the default. Existing channels keep their names when a template changes; only new channels use it. The column is added automatically on startup for live servers.
+- Edit button for temp voice channels (2.1.6). When a temp channel is created, the bot posts a control message in that channel's chat with an Edit button. Only the channel owner can use it — tapping it opens a popup prefilled with the channel's current name and user limit; submitting renames the channel and sets the limit (0 = unlimited). The wiki's temp VC guide documents both the templates and the Edit button.
+
+### Deploy notes
+- Server needs `git pull` + restart BOTH the bot and the dashboard, then `npm run deploy` once so the new `/tempvc-setup template` subcommand registers with Discord. No `npm install` (no dependency changed).
+
 ## [2.1.5] - 2026-12-08
 
 ### Changed
