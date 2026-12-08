@@ -704,6 +704,7 @@ CREATE TABLE IF NOT EXISTS tempvc_hubs (
   create_channel_id VARCHAR(32) NOT NULL,
   category_id VARCHAR(32) NULL,
   created_by_bot TINYINT(1) NOT NULL DEFAULT 1,
+  name_template VARCHAR(100) NULL,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (guild_id, create_channel_id),
   INDEX idx_tempvc_hubs_guild (guild_id)

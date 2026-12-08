@@ -65,7 +65,7 @@
    "q": "How do bump reminders work?"
   },
   {
-   "a": "Set a 'create' voice channel and a category on the dashboard Temp VC tab. Joining the create channel makes a personal voice channel named after you; it is deleted when empty. Owners manage theirs with /tempvc tempvc (limit, lock, unlock, rename, kick, claim).",
+   "a": "Admins add hubs on the dashboard Temp VC tab or with /tempvc setup add — each hub is a 'join to create' voice channel in one category. Joining a hub makes a personal voice channel using that hub's name template (or \"{name}'s Channel\" by default); it is deleted when empty. Owners can edit theirs with the Edit button on the control message in the channel, or with /tempvc tempvc (limit, lock, unlock, rename, kick, claim).",
    "q": "How do temporary voice channels work?"
   },
   {
@@ -319,9 +319,10 @@
   {
    "id": "tempvc",
    "steps": [
-    "Set the 'create' voice channel and a category on the dashboard Temp VC tab \u2014 or run /tempvc setup with a create channel and an optional category.",
-    "Joining the create channel spins up a personal voice channel named after you and moves you in. It is deleted when it becomes empty.",
-    "Owners manage theirs with /tempvc tempvc limit, /tempvc tempvc lock, /tempvc tempvc unlock, /tempvc tempvc rename, and /tempvc tempvc kick.",
+    "Admins add hubs with /tempvc setup add (or on the dashboard Temp VC tab) — each hub is a 'join to create' voice channel in one category, and a server can have up to 10 hubs.",
+    "Each hub can have its own name template, set with /tempvc setup template — use {name} for the member's display name or {username} for their username, e.g. 🎮 {name}'s Lounge. Without a template, new channels are named {name}'s Channel.",
+    "Joining a hub spins up a personal voice channel using that hub's template and moves you in. It is deleted when it becomes empty.",
+    "The bot posts a control message in your new channel with an Edit button — tap it to rename the channel or change the user limit (owner only). Owners can also use /tempvc tempvc limit, /tempvc tempvc lock, /tempvc tempvc unlock, /tempvc tempvc rename, and /tempvc tempvc kick.",
     "If the owner leaves, someone else in the channel can take over with /tempvc tempvc claim."
    ],
    "title": "Temporary voice channels"

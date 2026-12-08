@@ -1,9 +1,12 @@
-// Temp VC hubs (1.16.17): /tempvc setup add|remove|list.
+// Temp VC hubs (1.16.17): /tempvc setup add|remove|list|template.
 // Each hub is a "join to create" voice channel in one category — joining
 // it spins up a personal temp channel in that category, deleted when
 // empty. `add` creates the hub channel in Discord itself: the admin picks
 // the category and gives the channel a name, and the bot makes it.
 // A server can have up to MAX_HUBS hubs (see src/utils/tempvc.js).
+// (2.1.6) `template` sets a per-hub name template ({name} = display name,
+// {username} = username) used for new temp channels from that hub; a hub
+// with no template keeps the default "{name}'s Channel".
 // The old single-hub form (create_channel + category + enabled options)
 // is gone; a server that still has the legacy guild settings keeps
 // working, and its hub is migrated into the hubs table the first time any
@@ -14,6 +17,7 @@ const db = require('../../utils/database');
 const { getGuildSettings } = require('../../utils/guildSettings');
 const {
   listHubs, getHub, migrateLegacyHub, registerHub, unregisterHub, MAX_HUBS, clearLegacySettingsIfMatches,
+  tempChannelName, validateNameTemplate, setHubTemplate,
 } = require('../../utils/tempvc');
 
 module.exports = {
@@ -26,6 +30,10 @@ module.exports = {
     .addSubcommand((s) => s.setName('remove').setDescription('Remove a temp VC hub (deletes the channel if the bot made it).')
       .addChannelOption((o) => o.setName('create_channel').setDescription('The hub channel to remove').addChannelTypes(ChannelType.GuildVoice).setRequired(true)))
     .addSubcommand((s) => s.setName('list').setDescription('List this server\'s temp VC hubs.'))
+    .addSubcommand((s) => s.setName('template').setDescription('Set, view, or clear a hub\'s temp channel name template.')
+      .addChannelOption((o) => o.setName('hub').setDescription('The hub channel').addChannelTypes(ChannelType.GuildVoice).setRequired(true))
+      .addStringOption((o) => o.setName('template').setDescription('Name template — must include {name} or {username}').setRequired(false).setMaxLength(100))
+      .addBooleanOption((o) => o.setName('reset').setDescription('Clear the hub\'s template back to the default').setRequired(false)))
     .setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
   async execute(interaction) {
     if (!db.isEnabled()) return interaction.reply({ embeds: [errorEmbed('Database unavailable', 'Temp VC setup needs MySQL.')] });
@@ -33,6 +41,7 @@ module.exports = {
     if (sub === 'add') return addHub(interaction);
     if (sub === 'remove') return removeHub(interaction);
     if (sub === 'list') return listHubsCommand(interaction);
+    if (sub === 'template') return setTemplate(interaction);
     return interaction.reply({ embeds: [errorEmbed('Unknown action', 'Unknown temp VC setup action.')] });
   },
 };
@@ -101,6 +110,49 @@ async function removeHub(interaction) {
     ? `Removed the **${channel.name}** hub${deleted ? ' and deleted the channel.' : ' — the channel could not be deleted, but the hub is unregistered.'}`
     : `Unregistered the **${channel.name}** hub. The channel itself was left alone — the bot did not create it.`;
   return interaction.reply({ embeds: [successEmbed('Temp VC hub removed', line)] });
+}
+
+async function setTemplate(interaction) {
+  const channel = interaction.options.getChannel('hub');
+  const template = interaction.options.getString('template');
+  const reset = interaction.options.getBoolean('reset') || false;
+  const hub = await getHub(interaction.guildId, channel.id);
+  if (!hub) {
+    return interaction.reply({ embeds: [errorEmbed('Not a hub', `<#${channel.id}> is not a registered temp VC hub. See the hubs with \`/tempvc setup list\`.`)] });
+  }
+  // Reset wins if both are given — clearing is the explicit ask.
+  if (reset) {
+    const { error } = await setHubTemplate(interaction.guildId, channel.id, null);
+    if (error) return interaction.reply({ embeds: [errorEmbed('Could not clear template', `The template could not be cleared: ${error.sqlMessage || error.message}`)] });
+    return interaction.reply({ embeds: [successEmbed('Template cleared', `New temp channels from <#${channel.id}> will use the default name again: **${tempChannelName(interaction.member)}**.`)] });
+  }
+  if (!template) {
+    // No template given and no reset: show what this hub uses now.
+    const current = hub.name_template;
+    if (current) {
+      return interaction.reply({ embeds: [successEmbed('Temp VC name template', [
+        `Hub: <#${channel.id}>`,
+        `Template: **${current}**`,
+        `Preview: **${tempChannelName(interaction.member, current)}**`,
+        'Change it with `/tempvc setup template` and a new template, or clear it with `reset: True`.',
+      ].join('\n'))] });
+    }
+    return interaction.reply({ embeds: [successEmbed('Temp VC name template', [
+      `Hub: <#${channel.id}>`,
+      `No template set — new temp channels use the default: **${tempChannelName(interaction.member)}**.`,
+      'Set one with `/tempvc setup template` and a template containing `{name}` or `{username}`.',
+    ].join('\n'))] });
+  }
+  const check = validateNameTemplate(template);
+  if (!check.ok) return interaction.reply({ embeds: [errorEmbed('Bad template', check.error)] });
+  const { error } = await setHubTemplate(interaction.guildId, channel.id, check.value);
+  if (error) return interaction.reply({ embeds: [errorEmbed('Could not save template', `The template could not be saved: ${error.sqlMessage || error.message}`)] });
+  return interaction.reply({ embeds: [successEmbed('Template saved', [
+    `Hub: <#${channel.id}>`,
+    `Template: **${check.value}**`,
+    `Preview: **${tempChannelName(interaction.member, check.value)}**`,
+    'New temp channels from this hub will use it. Channels already created keep their names.',
+  ].join('\n'))] });
 }
 
 async function listHubsCommand(interaction) {

@@ -74,6 +74,8 @@ const MISSING_COLUMNS = [
   ['guild_settings', 'ticket_ping_role_ids', 'JSON NULL'],
   ['ticket_panels', 'ping_role_ids', 'JSON NULL'],
   ['guild_settings', 'prefix', 'VARCHAR(32) NULL'],
+  // 2.1.6: per-hub temp VC name template.
+  ['tempvc_hubs', 'name_template', 'VARCHAR(100) NULL'],
   // 2.0.0: changelog announcements — channel the admin picks on the
   // Log Channels tab, and the last version posted there.
   ['guild_settings', 'changelog_channel_id', 'VARCHAR(32) NULL'],
@@ -167,6 +169,7 @@ const TEMPVC_HUBS_CREATE = `CREATE TABLE IF NOT EXISTS tempvc_hubs (
   create_channel_id VARCHAR(32) NOT NULL,
   category_id VARCHAR(32) NULL,
   created_by_bot TINYINT(1) NOT NULL DEFAULT 1,
+  name_template VARCHAR(100) NULL,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (guild_id, create_channel_id),
   INDEX idx_tempvc_hubs_guild (guild_id)

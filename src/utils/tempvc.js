@@ -4,7 +4,12 @@
 // tempvc_hubs, each with its own category. The old single-hub guild
 // settings (tempvcCreateChannelId / tempvcCategoryId) are a legacy
 // fallback: a server with no hub rows keeps working exactly as before.
-const { ChannelType, PermissionsBitField } = require('discord.js');
+// (2.1.6) Each hub can have its own name template (name_template) —
+// {name} for the member's display name, {username} for their username.
+// A hub with no template uses the old default, "{name}'s Channel".
+// New temp channels also get a control message with an Edit button
+// (see tempvcInteraction.js) for the owner to rename / set the limit.
+const { ChannelType, PermissionsBitField, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
 const db = require('./database');
 const { getGuildSettings, setGuildSettings } = require('./guildSettings');
 
@@ -12,9 +17,49 @@ const { getGuildSettings, setGuildSettings } = require('./guildSettings');
 // 10 hubs is far more than any server needs.
 const MAX_HUBS = 10;
 
-function tempChannelName(member) {
-  const name = member.displayName || member.user.username;
-  return `${name}'s Channel`;
+// 2.1.6: a name template must contain {name} or {username} — otherwise
+// every temp channel from that hub would get the same name. Returns
+// { ok: true } or { ok: false, error } for the caller's reply.
+function validateNameTemplate(template) {
+  const value = String(template || '').trim();
+  if (!value) return { ok: false, error: 'Give a template, or use `reset: True` to go back to the default.' };
+  if (value.length > 100) return { ok: false, error: 'The template is too long — keep it to 100 characters.' };
+  if (!value.includes('{name}') && !value.includes('{username}')) {
+    return { ok: false, error: 'The template must include `{name}` or `{username}` — otherwise every temp channel from this hub would get the same name.' };
+  }
+  return { ok: true, value };
+}
+
+// 2.1.6: render a hub's template for a member. {name} is the display name
+// (fallback username, as the old default did), {username} is the username.
+// No template (null/empty) keeps the old default, "{name}'s Channel".
+// The result is capped at 100 chars, Discord's channel-name limit, and
+// falls back to the default if the template somehow renders empty.
+function tempChannelName(member, template) {
+  const displayName = member.displayName || member.user.username;
+  if (!template) return `${displayName}'s Channel`;
+  const rendered = String(template)
+    .replaceAll('{name}', displayName)
+    .replaceAll('{username}', member.user.username)
+    .slice(0, 100);
+  return rendered.trim() ? rendered : `${displayName}'s Channel`;
+}
+
+// 2.1.6: save (or clear, with null) a hub's name template. Returns the
+// queryDetailed result ({ rows, error }) like registerHub.
+async function setHubTemplate(guildId, createChannelId, template) {
+  return db.queryDetailed(
+    'UPDATE tempvc_hubs SET name_template = ? WHERE guild_id = ? AND create_channel_id = ?',
+    [template || null, guildId, createChannelId],
+  );
+}
+
+// 2.1.6: the control-message button row for a new temp channel — Edit
+// only (opens the rename + user-limit modal, see tempvcInteraction.js).
+function tempvcEditRow(channelId) {
+  return new ActionRowBuilder().addComponents(
+    new ButtonBuilder().setCustomId(`tempvc_edit:${channelId}`).setLabel('Edit').setEmoji('✏️').setStyle(ButtonStyle.Primary),
+  );
 }
 
 async function isTempChannel(guildId, channelId) {
@@ -109,11 +154,13 @@ async function handleVoiceState(oldState, newState) {
   const joinedId = newState.channelId;
   if (!joinedId) return;
   let parentId = null;
+  let hubRow = null; // 2.1.6: the hub row, for its name template (null = default).
   if (db.isEnabled()) {
     const hubs = await listHubs(guild.id);
     const hub = hubs.find((h) => h.create_channel_id === joinedId);
     if (hub) {
       parentId = hub.category_id || newState.channel.parentId || null;
+      hubRow = hub;
     } else if (hubs.length === 0) {
       // Legacy fallback: no hub rows — the old single create channel.
       if (!settings.tempvcCreateChannelId || joinedId !== settings.tempvcCreateChannelId) return;
@@ -131,7 +178,7 @@ async function handleVoiceState(oldState, newState) {
   let channel = null;
   try {
     channel = await guild.channels.create({
-      name: tempChannelName(member),
+      name: tempChannelName(member, hubRow?.name_template || null),
       type: ChannelType.GuildVoice,
       parent: parentId,
       permissionOverwrites: [
@@ -165,7 +212,14 @@ async function handleVoiceState(oldState, newState) {
   if (!tracked || !moved) {
     await channel.delete('Temp VC setup failed').catch(() => {});
     if (tracked) await db.query('DELETE FROM temp_channels WHERE guild_id = ? AND channel_id = ?', [guild.id, channel.id]).catch(() => {});
+    return;
   }
+  // 2.1.6: control message with an Edit button in the new channel's chat.
+  // Best-effort — if the send fails the channel still works fine.
+  await channel.send({
+    content: `<@${member.id}> — this is your temp channel. Use the button below to rename it or change the user limit.`,
+    components: [tempvcEditRow(channel.id)],
+  }).catch(() => {});
 }
 
 // Owner-only management helpers used by /tempvc.
@@ -215,4 +269,4 @@ function startTempVcSweep(client) {
   setInterval(() => sweepTempChannels(client).catch(() => {}), 10 * 60_000);
 }
 
-module.exports = { tempChannelName, isTempChannel, handleVoiceState, requireTempOwner, MAX_HUBS, listHubs, getHub, migrateLegacyHub, registerHub, unregisterHub, clearLegacySettingsIfMatches, sweepTempChannels, startTempVcSweep };
+module.exports = { tempChannelName, validateNameTemplate, setHubTemplate, tempvcEditRow, isTempChannel, handleVoiceState, requireTempOwner, MAX_HUBS, listHubs, getHub, migrateLegacyHub, registerHub, unregisterHub, clearLegacySettingsIfMatches, sweepTempChannels, startTempVcSweep };
