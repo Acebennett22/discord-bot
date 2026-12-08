@@ -6,6 +6,14 @@ in `package.json` is the source of truth for the current release — every
 version below must match a `package.json` version, and the dashboard
 `/version` page renders from this file.
 
+## [2.1.2] - 2026-12-08
+
+### Fixed
+- Server grid buttons line up now (2.1.2). On "Your servers" the Manage buttons sat at different heights because server names wrap to different lengths, and the Add to Server card sat lower still because it has an extra description line. The grid cards are now flex columns with the button pinned to the bottom, so Manage and Add to Server all sit on the same line.
+
+### Deploy notes
+- Server needs `git pull` + restart BOTH the bot and the dashboard. No `npm install` (no dependency changed) and no `npm run deploy` (no new commands). After the restart, a normal reload of the server list should show every card's button on the same baseline.
+
 ## [2.1.1] - 2026-12-08
 
 ### Fixed
