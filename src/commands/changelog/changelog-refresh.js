@@ -29,9 +29,10 @@ module.exports = {
     const result = await refreshChangelogForGuild(interaction.guild, version ? { version } : {});
     if (result.status === 'posted') {
       const where = result.channelName ? `#${result.channelName}` : 'the changelog channel';
-      const text = version
+      let text = version
         ? `v${result.version} was posted to ${where}.`
         : `v${result.version} was posted to ${where} again with the current changelog text.`;
+      if (result.deletedCount > 0) text += ` The previous post for v${result.version} was deleted.`;
       return interaction.reply({ embeds: [successEmbed('Changelog re-posted', text)], flags: MessageFlags.Ephemeral });
     }
     if (result.reason === 'no-channel') {

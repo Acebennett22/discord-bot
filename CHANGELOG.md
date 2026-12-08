@@ -6,6 +6,14 @@ in `package.json` is the source of truth for the current release — every
 version below must match a `package.json` version, and the dashboard
 `/version` page renders from this file.
 
+## [2.1.5] - 2026-12-08
+
+### Changed
+- Refreshing a changelog now replaces the old post instead of leaving two (2.1.5). `/changelog-refresh` and the dashboard re-post button both delete the bot's previous announcement(s) for that version from the changelog channel before posting the new one — matched by the bot's own message carrying that version's announcement title, so other versions and other people's messages are untouched. If the delete fails for any reason, the new post still goes out, and the command's reply says when an old post was removed.
+
+### Deploy notes
+- Server needs `git pull` + restart BOTH the bot and the dashboard. No `npm install` (no dependency changed) and no `npm run deploy` (no new commands). After the restart, run `/changelog-refresh` in Vikings Hall to delete the old 2.1.4 post and publish the updated one.
+
 ## [2.1.4] - 2026-12-08
 
 ### Changed

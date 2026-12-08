@@ -2776,6 +2776,8 @@ app.post('/api/guilds/:id/log-channels', requireAuth, requireGuildAccess, async 
 // sent via the Discord REST API like the embed-creator route (the
 // dashboard has no bot client). The content is parsed fresh from
 // CHANGELOG.md at call time, so an edited entry posts its new text.
+// 2.1.5: the bot's previous post(s) for this version are deleted first,
+// so the re-post replaces the old announcement instead of leaving two.
 // Staff-gated like the log-channels routes (requireAuth +
 // requireGuildAccess = guild member with Manage Server).
 app.post('/api/guilds/:id/changelog/repost', requireAuth, requireGuildAccess, async (req, res) => {
@@ -2796,6 +2798,23 @@ app.post('/api/guilds/:id/changelog/repost', requireAuth, requireGuildAccess, as
   const { channels } = await guildChannelsRoles(guildId).catch(() => ({ channels: [], roles: [] }));
   const channel = channels.find((c) => c.id === channelId && c.type === 0);
   if (!channel) return res.status(400).json({ error: 'The saved changelog channel no longer exists in this server (or is not a text channel) — pick another one first.' });
+  let deletedCount = 0;
+  try {
+    const list = await discordApi.get(`/channels/${channelId}/messages?limit=100`, { headers: botHeaders() });
+    const title = `📣 What's new in v${version}`;
+    for (const m of list.data || []) {
+      if (m.author?.id !== config.clientId) continue;
+      if (!(m.embeds || []).some((e) => e.title === title)) continue;
+      try {
+        await discordApi.delete(`/channels/${channelId}/messages/${m.id}`, { headers: botHeaders() });
+        deletedCount++;
+      } catch (e) {
+        console.warn('[dashboard] changelog repost: could not delete old post', m.id, e.message);
+      }
+    }
+  } catch (e) {
+    console.warn('[dashboard] changelog repost: could not list messages to delete the old post:', e.message);
+  }
   try {
     const msg = await discordApi.post(`/channels/${channelId}/messages`, buildChangelogMessage(entry), { headers: botHeaders() });
     try {
@@ -2803,8 +2822,8 @@ app.post('/api/guilds/:id/changelog/repost', requireAuth, requireGuildAccess, as
     } catch (e) {
       console.warn('[dashboard] changelog repost: posted but the version could not be recorded:', e.message);
     }
-    await staffUtils.audit(req.session.user.id, 'changelog.repost', guildId, `v${version} to #${channel.name} msg=${msg.data.id}`).catch(() => {});
-    res.json({ ok: true, version, channelId, channelName: channel.name, messageId: msg.data.id });
+    await staffUtils.audit(req.session.user.id, 'changelog.repost', guildId, `v${version} to #${channel.name} msg=${msg.data.id} deleted=${deletedCount}`).catch(() => {});
+    res.json({ ok: true, version, channelId, channelName: channel.name, messageId: msg.data.id, deletedCount });
   } catch (e) {
     const detail = e.response?.data?.message || e.message;
     const status = e.response?.status === 403 ? 403 : 400;

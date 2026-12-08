@@ -298,6 +298,58 @@ async function postChangelogForGuild(guild, entry, deps = {}) {
   return postChangelogNow(guild, entry, deps);
 }
 
+// 2.1.5: delete the bot's previous announcement(s) for this version
+// from the changelog channel, so a refresh replaces the old post instead
+// of leaving two. Matches the bot's own messages whose embed title is
+// the changelog title for this version (the channel only carries the
+// bot's announcements, and the title is version-specific, so nothing
+// else can match). Best-effort: any failure is logged and the refresh
+// still posts. Returns how many were deleted. The bot can always delete
+// its own messages, so no extra permission is needed.
+async function deletePreviousVersionPosts(guild, version, deps = {}) {
+  const getSettings = deps.getSettings || guildSettings.getGuildSettings;
+  let settings;
+  try {
+    settings = await getSettings(guild.id);
+  } catch (err) {
+    console.warn(`[changelog] ${guild.id}: could not read settings for delete-previous, skipping:`, err?.message || err);
+    return 0;
+  }
+  const channelId = settings?.changelogChannelId || '';
+  if (!channelId) return 0;
+  let channel;
+  try {
+    channel = await guild.channels.fetch(channelId);
+  } catch (err) {
+    console.warn(`[changelog] ${guild.id}: changelog channel ${channelId} could not be fetched for delete-previous:`, err?.message || err);
+    return 0;
+  }
+  if (!channel || typeof channel.isTextBased !== 'function' || !channel.isTextBased()) return 0;
+  let messages;
+  try {
+    messages = await channel.messages.fetch({ limit: 100 });
+  } catch (err) {
+    console.warn(`[changelog] ${guild.id}: could not fetch messages for delete-previous:`, err?.message || err);
+    return 0;
+  }
+  const botId = guild.client?.user?.id || null;
+  const title = `📣 What's new in v${version}`;
+  let deleted = 0;
+  for (const msg of messages.values()) {
+    if (botId && msg.author?.id !== botId) continue;
+    if (!botId && !msg.author?.bot) continue;
+    if (!(msg.embeds || []).some((e) => e.title === title)) continue;
+    try {
+      await msg.delete();
+      deleted++;
+    } catch (err) {
+      console.warn(`[changelog] ${guild.id}: could not delete old v${version} post ${msg.id}:`, err?.message || err);
+    }
+  }
+  if (deleted) console.log(`[changelog] Deleted ${deleted} old v${version} changelog post(s) in ${guild.name || guild.id}.`);
+  return deleted;
+}
+
 // 2.0.3 refresh entry point (slash command /changelog-refresh): re-post
 // the RUNNING version's changelog to this guild's configured channel,
 // even if it was already posted — that is the point, the changelog text
@@ -310,6 +362,8 @@ async function postChangelogForGuild(guild, entry, deps = {}) {
 // watermark is only ever moved FORWARDS: re-posting an old version leaves
 // lastChangelogVersion alone, so the next startup does not re-post the
 // newer version.
+// 2.1.5: the refresh first deletes the bot's previous post(s) for that
+// version, so the new post replaces the old one instead of leaving two.
 async function refreshChangelogForGuild(guild, opts = {}) {
   const version = opts.version || require('../../package.json').version;
   const entries = opts.entries || loadChangelog();
@@ -323,8 +377,9 @@ async function refreshChangelogForGuild(guild, opts = {}) {
     stored = null;
   }
   const recordVersion = !stored || compareVersions(version, stored) > 0;
+  const deletedCount = await deletePreviousVersionPosts(guild, version, opts);
   const result = await postChangelogNow(guild, entry, opts, { recordVersion });
-  return { ...result, version };
+  return { ...result, version, deletedCount };
 }
 
 // Startup entry point (called from premiumReady via safeStart). opts is
@@ -371,6 +426,7 @@ module.exports = {
   postChangelogBackfillForGuild,
   postChangelogForGuild,
   postChangelogNow,
+  deletePreviousVersionPosts,
   refreshChangelogForGuild,
   postChangelogsOnStartup,
   isValidChangelogChannelId,
