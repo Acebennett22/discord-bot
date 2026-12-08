@@ -190,6 +190,30 @@ function inviteUrl() {
   return `https://discord.com/oauth2/authorize?client_id=${config.clientId}&permissions=${perms}&scope=bot%20applications.commands`;
 }
 
+// Bot avatar for the "Add to Server" tiles/buttons (2.1.0): the live avatar
+// from Discord (GET /users/@me with the bot token), cached for an hour so
+// every home/version render doesn't cost an API call. Falls back to the
+// local Oracle Raven logo (dashboard/public/img/oracle-raven-logo.png) when
+// Discord can't be reached — never throws, never blocks the page.
+let botAvatarCache = { url: null, fetchedAt: 0 };
+async function getBotAvatarUrl() {
+  const fallback = '/img/oracle-raven-logo.png';
+  if (botAvatarCache.url && Date.now() - botAvatarCache.fetchedAt < 3600_000) return botAvatarCache.url;
+  try {
+    const r = await discordApi.get('/users/@me', { headers: botHeaders() });
+    const hash = r?.data?.avatar;
+    if (hash) {
+      const ext = hash.startsWith('a_') ? 'gif' : 'png';
+      botAvatarCache = { url: `https://cdn.discordapp.com/avatars/${config.clientId}/${hash}.${ext}?size=128`, fetchedAt: Date.now() };
+      return botAvatarCache.url;
+    }
+  } catch (err) {
+    console.warn('[dashboard] bot avatar lookup failed, using local logo:', err.message);
+  }
+  botAvatarCache = { url: fallback, fetchedAt: Date.now() };
+  return fallback;
+}
+
 // Human uptime for the staff overview ("2h 14m", "3d 5h 2m"). Garbage in,
 // '—' out — never throws on a weird health payload.
 function formatUptime(seconds) {
@@ -534,14 +558,15 @@ app.post('/setup/api/test-db', setupLimiter, requireSetupAccess, async (req, res
 // Public version/changelog page: header version from package.json, entries
 // parsed from CHANGELOG.md (see src/utils/changelog.js). Never shows a
 // version that isn't in CHANGELOG.md — entries come only from that file.
-app.get('/version', (req, res) => {
+app.get('/version', async (req, res) => {
   const { loadChangelog } = require('./utils/changelog');
   const { version } = require('../package.json');
   // Process start time (1.15.38): the version above comes from package.json
   // on disk, so it cannot prove the running process is fresh — the start
   // time can. If it predates the last restart, the process is stale.
+  // Staff-only since 2.1.0: regular users just see what's new.
   const startedAt = new Date(Date.now() - process.uptime() * 1000).toISOString();
-  res.render('version', { user: req.session.user || null, guilds: [], inviteUrl: inviteUrl(), isStaff: false, version, entries: loadChangelog(), startedAt });
+  res.render('version', { user: req.session.user || null, guilds: [], inviteUrl: inviteUrl(), isStaff: await staffFlag(req), version, entries: loadChangelog(), startedAt, botAvatarUrl: await getBotAvatarUrl() });
 });
 
 // Public wiki/docs page: static content from docs/content.json + the command
@@ -551,8 +576,46 @@ app.get('/docs', (req, res) => {
   res.render('docs', { user: req.session.user || null, inviteUrl: inviteUrl(), isStaff: false, content: getContent(), groups: groupedCommands() });
 });
 
-app.get('/', (req, res) => {
-  if (!req.session.user) return res.render('home', { user: null, guilds: [], inviteUrl: inviteUrl(), isStaff: false });
+// --- Public bug reports (/support, 2.1.0) -------------------------------------
+// Any dashboard user can report a bug — logged in (Discord identity is
+// prefilled from the session) or logged out (optional name/contact fields).
+// Reports save to support_reports; the webhook + staff DMs are best-effort
+// (src/utils/supportNotify.js) and never fail the submission.
+app.get('/support', (req, res) => {
+  ensureCsrfToken(req); // anonymous visitors need a token too — the form POSTs
+  res.render('support', { user: req.session.user || null, guilds: [], inviteUrl: inviteUrl(), isStaff: false, submitted: req.query.submitted === '1' });
+});
+
+app.post('/support', async (req, res) => {
+  const renderForm = (status, error) => res.status(status).render('support', { user: req.session.user || null, guilds: [], inviteUrl: inviteUrl(), isStaff: false, submitted: false, error });
+  const title = String(req.body?.title || '').trim().slice(0, 200);
+  const body = String(req.body?.body || '').trim().slice(0, 4000);
+  const steps = String(req.body?.steps || '').trim().slice(0, 4000);
+  const page = String(req.body?.page || '').trim().slice(0, 255);
+  const name = String(req.body?.name || '').trim().slice(0, 128);
+  const contact = String(req.body?.contact || '').trim().slice(0, 128);
+  if (!title || !body) {
+    return renderForm(400, 'Tell us briefly what went wrong, and a few more details — both fields are required.');
+  }
+  if (!db.isEnabled()) {
+    return renderForm(503, 'The database is unavailable right now — please try again in a few minutes.');
+  }
+  const reporterId = req.session.user?.id || null;
+  const reporterName = req.session.user?.username || name || null;
+  const result = await db.query(
+    'INSERT INTO support_reports (reporter_id, reporter_name, reporter_contact, page, title, body, steps) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    [reporterId, reporterName, contact || null, page || null, title, body, steps || null],
+  );
+  if (!result) return renderForm(503, 'Could not save the report — please try again in a few minutes.');
+  const report = { id: result.insertId || null, reporter_id: reporterId, reporter_name: reporterName, reporter_contact: contact || null, page: page || null, title, body, steps: steps || null };
+  // Fire-and-forget: webhook + staff DMs run in the background so the user
+  // gets an instant confirmation; notifySupportReport never throws.
+  require('./utils/supportNotify').notifySupportReport(report).catch(() => {});
+  res.redirect('/support?submitted=1');
+});
+
+app.get('/', async (req, res) => {
+  if (!req.session.user) return res.render('home', { user: null, guilds: [], inviteUrl: inviteUrl(), isStaff: false, botAvatarUrl: await getBotAvatarUrl() });
   res.redirect('/servers');
 });
 
@@ -658,13 +721,13 @@ app.get('/servers', requireAuth, async (req, res) => {
     for (const g of guilds) {
       withBot.push({ ...g, botPresent: await botInGuild(g.id) });
     }
-    res.render('home', { user: req.session.user, guilds: withBot.filter((g) => g.botPresent), inviteUrl: inviteUrl(), isStaff: await staffFlag(req) });
+    res.render('home', { user: req.session.user, guilds: withBot.filter((g) => g.botPresent), inviteUrl: inviteUrl(), isStaff: await staffFlag(req), botAvatarUrl: await getBotAvatarUrl() });
   } catch (err) {
     console.error('[dashboard] /servers failed:', err.message);
     if (err.authExpired) {
       // Discord connection is dead but the login isn't: show the picker with
       // a "log in again" notice instead of forcing a fresh login.
-      return res.render('home', { user: req.session.user, guilds: [], inviteUrl: inviteUrl(), isStaff: await staffFlag(req), authExpired: true });
+      return res.render('home', { user: req.session.user, guilds: [], inviteUrl: inviteUrl(), isStaff: await staffFlag(req), authExpired: true, botAvatarUrl: await getBotAvatarUrl() });
     }
     res.redirect('/login');
   }
@@ -3301,6 +3364,40 @@ app.get('/staff/transcripts/:id/download', requireStaff, async (req, res) => {
   res.download(row.file_path, `${safe}-${ticketPart}.html`);
 });
 
+// --- Bug reports (staff, 2.1.0) ------------------------------------------------
+// Public reports from /support, triaged here. Status changes are plain form
+// POSTs (progressive enhancement, like the anti-nuke settings form).
+app.get('/staff/support', requireStaff, async (req, res) => {
+  const status = ['open', 'in_progress', 'resolved'].includes(req.query.status) ? req.query.status : '';
+  let rows = [];
+  if (db.isEnabled()) {
+    rows = await db.query(
+      `SELECT * FROM support_reports ${status ? 'WHERE status = ?' : ''} ORDER BY created_at DESC, id DESC LIMIT 100`,
+      status ? [status] : []) || [];
+  }
+  res.render('staff', { user: req.session.user, section: 'support', data: { reports: rows, status }, isStaff: true, inviteUrl: inviteUrl(), saved: req.query.saved === '1' });
+});
+
+app.get('/staff/support/:id', requireStaff, async (req, res) => {
+  let row = null;
+  if (db.isEnabled()) {
+    const rows = await db.query('SELECT * FROM support_reports WHERE id = ?', [req.params.id]);
+    row = rows?.[0] || null;
+  }
+  if (!row) return res.status(404).send('Bug report not found.');
+  res.render('staff', { user: req.session.user, section: 'support-detail', data: { report: row }, isStaff: true, inviteUrl: inviteUrl(), saved: req.query.saved === '1' });
+});
+
+app.post('/staff/support/:id/status', requireStaffWrite, async (req, res) => {
+  if (!db.isEnabled()) return res.status(503).send('Database unavailable.');
+  const status = req.body?.status;
+  if (!['open', 'in_progress', 'resolved'].includes(status)) return res.status(400).send('Unknown status.');
+  await db.query('UPDATE support_reports SET status = ?, resolved_by = ? WHERE id = ?',
+    [status, status === 'resolved' ? actorId(req) : null, req.params.id]);
+  await staffUtils.audit(actorId(req), 'support.status', req.params.id, `status=${status}`);
+  res.redirect(`/staff/support/${req.params.id}?saved=1`);
+});
+
 // "Name (id)" -> "Name"; "id (unknown user)" -> null (unresolved), so the
 // caller falls back to the numeric ID. userLabels.js documents both forms.
 function transcriptLabelName(label, id) {
@@ -3662,7 +3759,7 @@ app.post('/api/staff/broadcast', requireOwner, async (req, res) => {
   if (confirm !== true && confirm !== 'true') return res.status(400).json({ error: 'Confirm the broadcast first.' });
   if (!title || !body) return res.status(400).json({ error: 'Title and message are required.' });
   if (!db.isEnabled()) return res.status(503).json({ error: 'Database unavailable.' });
-  const embed = { title: title.slice(0, 256), description: body.slice(0, 4000), color: 0x5865f2, timestamp: new Date().toISOString(), footer: { text: 'Vikings Hall announcement' } };
+  const embed = { title: title.slice(0, 256), description: body.slice(0, 4000), color: 0x5865f2, timestamp: new Date().toISOString(), footer: { text: 'Oracle Raven announcement' } };
   const targets = [];
   try {
     if (guildId) {

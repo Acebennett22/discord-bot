@@ -1,0 +1,20 @@
+/* Dashboard bug reports (/support) + Add-to-Server tiles (2.1.0). Loaded on
+   every page via partials/header.ejs; kept separate from style.css so the
+   mobile-support pass can evolve the main stylesheet without conflicts. */
+
+/* Round bot avatar inside the "Add to Server" buttons (home + version hero). */
+.btn-avatar{width:20px;height:20px;border-radius:50%;vertical-align:-4px;margin-right:6px;object-fit:cover}
+
+/* The "Add Oracle Raven" tile at the end of the server grid: same .card
+   look as the guild tiles, dashed border so it reads as an action, not a
+   server you already manage. */
+.add-server-card{border-style:dashed}
+
+/* Bug-report form: keep the long text fields readable on wide screens. */
+.support-form{max-width:640px}
+.support-form textarea{resize:vertical}
+
+/* Report status badges — same .badge language as the error-level badges. */
+.badge.status-open{color:#ff8589;background:rgba(237,66,69,.15);border-color:rgba(237,66,69,.45)}
+.badge.status-in_progress{color:#f5b94a;background:rgba(250,168,26,.14);border-color:rgba(250,168,26,.45)}
+.badge.status-resolved{color:#7ee2a8;background:rgba(87,242,135,.13);border-color:rgba(87,242,135,.4)}

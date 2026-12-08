@@ -53,7 +53,9 @@
     "_getItHere": "https://discord.com/developers/applications — same Discord application: OAuth2 tab for the Client Secret; the redirect URI must match dashboard.redirectUri.",
     "allowRemoteSetup": false,
     "setupViaDomain": true,
-    "publicUrl": "https://bot.example.com"
+    "publicUrl": "https://bot.example.com",
+    "supportWebhookUrl": "",
+    "_supportWebhookNote": "Optional: Discord webhook URL for dashboard bug reports (/support). Leave empty to disable. Create it in the support server: Server Settings → Integrations → Webhooks → New Webhook → Copy Webhook URL, then paste it here."
   },
   "health": {
     "port": 3011,

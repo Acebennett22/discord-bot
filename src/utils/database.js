@@ -202,6 +202,29 @@ const GIVEAWAY_WINNERS_CREATE = `CREATE TABLE IF NOT EXISTS giveaway_winners (
   INDEX idx_giveaway_winners_giveaway (giveaway_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`;
 
+// Bug reports from the public dashboard support page (/support, 2.1.0):
+// any dashboard user can report a bug; staff triage them on /staff/support.
+// reporter_id/name are captured from the Discord session when logged in,
+// or from the optional name field for logged-out reporters (both NULL then).
+// Webhook + staff-DM notifications are best-effort and never block the save.
+const SUPPORT_REPORTS_CREATE = `CREATE TABLE IF NOT EXISTS support_reports (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  reporter_id VARCHAR(32) NULL,
+  reporter_name VARCHAR(128) NULL,
+  reporter_contact VARCHAR(128) NULL,
+  page VARCHAR(255) NULL,
+  title VARCHAR(200) NOT NULL,
+  body VARCHAR(4000) NOT NULL,
+  steps VARCHAR(4000) NULL,
+  status ENUM('open','in_progress','resolved') NOT NULL DEFAULT 'open',
+  resolved_by VARCHAR(32) NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  INDEX idx_support_reports_status (status),
+  INDEX idx_support_reports_created (created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`;
+
 async function runMigrations(dbName) {
   if (!pool) return;
   for (const [table, column, definition] of MISSING_COLUMNS) {
@@ -253,6 +276,11 @@ async function runMigrations(dbName) {
     await pool.execute(GIVEAWAY_WINNERS_CREATE);
   } catch (err) {
     console.warn('[db] Migration: could not ensure giveaway_winners table:', err.message);
+  }
+  try {
+    await pool.execute(SUPPORT_REPORTS_CREATE);
+  } catch (err) {
+    console.warn('[db] Migration: could not ensure support_reports table:', err.message);
   }
   await ensureHeistsRefundedStatus(dbName);
   for (const [table, indexName, definition] of MISSING_INDEXES) {

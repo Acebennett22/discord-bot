@@ -91,6 +91,12 @@ config.dashboard = config.dashboard || {};
 config.dashboard.port = config.dashboard.port || 3010;
 config.dashboard.redirectUri = config.dashboard.redirectUri || 'http://localhost:3010/callback';
 config.dashboard.invitePermissions = config.dashboard.invitePermissions || 1099951041558;
+// 2.1.0: optional Discord webhook for dashboard bug reports (/support).
+// Empty = no webhook, reports only land in the database + /staff/support.
+// To enable: create a webhook in the support server's channel (Server
+// Settings → Integrations → Webhooks → New Webhook → Copy Webhook URL) and
+// paste the URL into config.json as dashboard.supportWebhookUrl.
+config.dashboard.supportWebhookUrl = config.dashboard.supportWebhookUrl || '';
 config.streams = config.streams || {};
 config.streams.checkIntervalMinutes = config.streams.checkIntervalMinutes || 5;
 config.streams.twitch = config.streams.twitch || {};

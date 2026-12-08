@@ -1,0 +1,32 @@
+<%- include('partials/header') %>
+<section class="hero">
+  <h1>🐛 Report a bug</h1>
+  <p>Something broken? Tell us what happened and we'll look into it. Reports go straight to the bot team — no account needed beyond this dashboard, and no passwords or private information, please.</p>
+</section>
+
+<% if (typeof submitted !== 'undefined' && submitted) { %>
+  <div class="toast">✅ Thanks — your report was sent. The team will look into it.</div>
+  <p><a class="btn ghost" href="/support">Report another bug</a> <a class="btn ghost" href="/docs">Back to the wiki</a></p>
+<% } else { %>
+  <% if (typeof error !== 'undefined' && error) { %><div class="toast error"><%= error %></div><% } %>
+  <form method="post" action="/support" class="support-form"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <% if (typeof user !== 'undefined' && user) { %>
+      <p>Reporting as <strong><%= user.username %></strong><% if (user.id) { %> <span class="muted">(<%= user.id %>)</span><% } %></p>
+    <% } else { %>
+      <label>Your name (optional)</label>
+      <input type="text" name="name" maxlength="128" placeholder="So we know who reported it">
+      <label>How can we reach you? (optional)</label>
+      <input type="text" name="contact" maxlength="128" placeholder="Discord username, or leave blank">
+    <% } %>
+    <label>Where did it happen?</label>
+    <input type="text" name="page" maxlength="255" placeholder="e.g. Tickets page, /play command, dashboard home">
+    <label>What went wrong? *</label>
+    <input type="text" name="title" required maxlength="200" placeholder="One short line, e.g. Ticket panel won't open">
+    <label>Tell us more *</label>
+    <textarea name="body" rows="5" required maxlength="4000" placeholder="What did you expect to happen, and what happened instead?"></textarea>
+    <label>Steps to reproduce (optional)</label>
+    <textarea name="steps" rows="4" maxlength="4000" placeholder="1. Go to… 2. Click… 3. …"></textarea>
+    <br><br><button class="btn" type="submit">Send bug report</button>
+  </form>
+<% } %>
+<%- include('partials/footer') %>

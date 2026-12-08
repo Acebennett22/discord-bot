@@ -1,14 +1,15 @@
 <%- include('partials/header') %>
+<% const botAvatar = (typeof botAvatarUrl !== 'undefined' && botAvatarUrl) ? botAvatarUrl : '/img/oracle-raven-logo.png'; %>
 <% if (!user) { %>
   <section class="hero">
     <h1>Run your Discord server,<br>beautifully.</h1>
-    <p>Vikings Hall brings moderation, tickets, music, leveling, giveaways, live stats and more — configured from this dashboard, no commands to memorize.</p>
+    <p>Oracle Raven brings moderation, tickets, music, leveling, giveaways, live stats and more — configured from this dashboard, no commands to memorize.</p>
     <div class="actions">
       <a class="btn" href="/login">Login with Discord</a>
-      <a class="btn ghost" href="/invite" target="_blank" rel="noopener">➕ Add to Server</a>
+      <a class="btn ghost" href="/invite" target="_blank" rel="noopener"><img class="btn-avatar" src="<%= botAvatar %>" alt=""> Add to Server</a>
     </div>
     <p class="muted" style="margin-top:16px">Only servers where you have Manage Guild permission — and where the bot is a member — are shown after login.</p>
-    <p class="muted"><a href="/docs">Read the wiki — how to set the bot up →</a> · <a href="/version">See what's new in the changelog →</a></p>
+    <p class="muted"><a href="/docs">Read the wiki — how to set the bot up →</a> · <a href="/version">See what's new in the changelog →</a> · <a href="/support">Report a bug →</a></p>
   </section>
 <% } else { %>
   <h1>Your servers</h1>
@@ -18,7 +19,6 @@
   <% } %>
   <% if (!guilds.length) { %>
     <p>No manageable servers with the bot found yet.</p>
-    <p><a class="btn" href="/invite" target="_blank" rel="noopener">➕ Add to Server</a></p>
   <% } %>
   <div class="grid">
     <% guilds.forEach(g => { %>
@@ -28,6 +28,12 @@
         <a class="btn" href="/guilds/<%= g.id %>">Manage</a>
       </div>
     <% }); %>
+    <div class="card add-server-card">
+      <img src="<%= botAvatar %>" alt="Oracle Raven">
+      <h3>Add Oracle Raven</h3>
+      <p class="muted">Add the bot to another server you manage.</p>
+      <a class="btn" href="/invite" target="_blank" rel="noopener">Add to Server</a>
+    </div>
   </div>
 <% } %>
 <%- include('partials/footer') %>

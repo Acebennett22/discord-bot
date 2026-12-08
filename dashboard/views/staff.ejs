@@ -3,7 +3,7 @@
   <aside class="sidebar">
     <div class="server-head"><img src="/favicon.svg" alt=""><strong>Staff Area</strong></div>
     <nav aria-label="Staff sections">
-      <% const STAFF_SECTIONS = [['overview','📊 Bot Overview','/staff'],['commands','⌨️ Command Management','/staff/commands'],['features','🧩 Feature Management','/staff/features'],['manage','👥 Staff Management','/staff/manage']]; if (typeof canManageAccounts !== 'undefined' && canManageAccounts) { STAFF_SECTIONS.push(['accounts','🔑 Accounts','/staff/accounts']); } STAFF_SECTIONS.push(['broadcast','📣 Broadcast','/staff/broadcast'],['embed-creator','📝 Embed Creator','/staff/embed-creator'],['errors','🐛 Errors','/staff/errors'],['backups','💾 Backups','/staff/backups'],['bottracking','🤖 Bot Tracking','/staff/bottracking'],['transcripts','📄 Transcripts','/staff/transcripts'],['antinuke','🛡️ Anti-Nuke','/staff/antinuke']); const staffSection = section === 'error-detail' ? 'errors' : section; %>
+      <% const STAFF_SECTIONS = [['overview','📊 Bot Overview','/staff'],['commands','⌨️ Command Management','/staff/commands'],['features','🧩 Feature Management','/staff/features'],['manage','👥 Staff Management','/staff/manage']]; if (typeof canManageAccounts !== 'undefined' && canManageAccounts) { STAFF_SECTIONS.push(['accounts','🔑 Accounts','/staff/accounts']); } STAFF_SECTIONS.push(['broadcast','📣 Broadcast','/staff/broadcast'],['embed-creator','📝 Embed Creator','/staff/embed-creator'],['errors','🐛 Errors','/staff/errors'],['support','🐛 Bug Reports','/staff/support'],['backups','💾 Backups','/staff/backups'],['bottracking','🤖 Bot Tracking','/staff/bottracking'],['transcripts','📄 Transcripts','/staff/transcripts'],['antinuke','🛡️ Anti-Nuke','/staff/antinuke']); const staffSection = section === 'error-detail' ? 'errors' : section === 'support-detail' ? 'support' : section; %>
       <label for="staff-picker">Staff section</label>
       <select id="staff-picker" aria-label="Staff section">
         <% STAFF_SECTIONS.forEach(([key, label, href]) => { %><option value="<%= href %>" <%= staffSection === key ? 'selected' : '' %>><%= label %></option><% }); %>
@@ -360,6 +360,46 @@
         <td class="t-actions"><a class="btn btn-sm" href="/staff/transcripts/<%= t.id %>" target="_blank" rel="noopener">View</a><a class="btn green btn-sm" href="/staff/transcripts/<%= t.id %>/download">Download</a></td>
       </tr><% }); %></table></div>
       <% } %>
+    <% } %>
+    <% if (section === 'support') { %>
+      <h1>🐛 Bug reports</h1>
+      <p class="muted">Reports from the public <a href="/support">Report a bug</a> page. New reports also post to the configured Discord webhook and DM staff (see <code>dashboard.supportWebhookUrl</code> in config.json).</p>
+      <form method="get" action="/staff/support" class="errors-filters">
+        <div><label>Status</label><select name="status"><option value="">all</option><option value="open" <%= data.status === 'open' ? 'selected' : '' %>>open</option><option value="in_progress" <%= data.status === 'in_progress' ? 'selected' : '' %>>in progress</option><option value="resolved" <%= data.status === 'resolved' ? 'selected' : '' %>>resolved</option></select></div>
+        <div><button class="btn" type="submit">Filter</button></div>
+      </form>
+      <% if (!data.reports.length) { %><p class="muted">No bug reports yet. 🎉</p><% } else { %>
+      <div class="table-scroll"><table><tr><th>ID</th><th>Reporter</th><th>Where</th><th>What went wrong</th><th>Status</th><th>When</th><th></th></tr>
+      <% data.reports.forEach(r => { %><tr>
+        <td>#<%= r.id %></td>
+        <td><%= r.reporter_name || 'Anonymous' %><% if (r.reporter_id) { %><br><span class="muted"><%= r.reporter_id %></span><% } %></td>
+        <td><%= r.page || '—' %></td>
+        <td><%= r.title %></td>
+        <td><span class="badge status-<%= r.status %>"><%= r.status.replace('_', ' ') %></span></td>
+        <td class="when"><%= (r.created_at instanceof Date ? r.created_at : new Date(r.created_at)).toISOString().slice(0, 16).replace('T', ' ') %></td>
+        <td><a class="btn ghost" href="/staff/support/<%= r.id %>">Details</a></td>
+      </tr><% }); %></table></div>
+      <% } %>
+    <% } %>
+
+    <% if (section === 'support-detail') { %>
+      <h1>Bug report #<%= data.report.id %></h1>
+      <p><strong>Status:</strong> <span class="badge status-<%= data.report.status %>"><%= data.report.status.replace('_', ' ') %></span> · <strong>Reporter:</strong> <%= data.report.reporter_name || 'Anonymous' %><% if (data.report.reporter_id) { %> (<%= data.report.reporter_id %>)<% } %><% if (data.report.reporter_contact) { %> · <strong>Contact:</strong> <%= data.report.reporter_contact %><% } %></p>
+      <p><strong>Where:</strong> <%= data.report.page || '—' %> · <strong>When:</strong> <%= data.report.created_at %></p>
+      <h2>What went wrong</h2>
+      <p><strong><%= data.report.title %></strong></p>
+      <p style="white-space:pre-wrap"><%= data.report.body %></p>
+      <% if (data.report.steps) { %><h2>Steps to reproduce</h2><p style="white-space:pre-wrap"><%= data.report.steps %></p><% } %>
+      <h2>Update status</h2>
+      <form method="post" action="/staff/support/<%= data.report.id %>/status"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <select name="status">
+          <option value="open" <%= data.report.status === 'open' ? 'selected' : '' %>>Open</option>
+          <option value="in_progress" <%= data.report.status === 'in_progress' ? 'selected' : '' %>>In progress</option>
+          <option value="resolved" <%= data.report.status === 'resolved' ? 'selected' : '' %>>Resolved</option>
+        </select>
+        <button class="btn" type="submit">Update status</button>
+      </form>
+      <p style="margin-top:14px"><a class="btn ghost" href="/staff/support">← Back to bug reports</a></p>
     <% } %>
   </section>
 </div>

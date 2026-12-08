@@ -332,6 +332,27 @@ CREATE TABLE IF NOT EXISTS dashboard_accounts (
   INDEX idx_dashboard_accounts_role (role)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Bug reports from the public dashboard support page (/support, 2.1.0).
+-- Staff triage them on /staff/support; the table is also self-healed by
+-- src/utils/database.js on startup, so this only matters for fresh installs.
+CREATE TABLE IF NOT EXISTS support_reports (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  reporter_id VARCHAR(32) NULL,
+  reporter_name VARCHAR(128) NULL,
+  reporter_contact VARCHAR(128) NULL,
+  page VARCHAR(255) NULL,
+  title VARCHAR(200) NOT NULL,
+  body VARCHAR(4000) NOT NULL,
+  steps VARCHAR(4000) NULL,
+  status ENUM('open','in_progress','resolved') NOT NULL DEFAULT 'open',
+  resolved_by VARCHAR(32) NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  INDEX idx_support_reports_status (status),
+  INDEX idx_support_reports_created (created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- guild_id '' = global toggle. Global off disables everywhere; guild off disables in that guild.
 CREATE TABLE IF NOT EXISTS command_toggles (
   command_name VARCHAR(64) NOT NULL,
