@@ -3283,10 +3283,42 @@ app.get('/staff/transcripts/:id/download', requireStaff, async (req, res) => {
   const rows = await db.query('SELECT * FROM ticket_transcripts WHERE id = ?', [req.params.id]);
   const row = rows?.[0];
   if (!row) return res.status(404).send('Transcript not found.');
-  const full = require('path').basename(row.file_path);
   if (!require('fs').existsSync(row.file_path)) return res.status(404).send('Transcript file is gone from disk.');
-  res.download(row.file_path, full);
+  // Download filename uses the opener's name (2.0.10): "Name-ticket-7.html"
+  // instead of the on-disk "guild-user-timestamp.html". The name comes
+  // from the same guild-aware resolver the list page uses; an ID the bot
+  // can't resolve falls back to the plain numeric user ID. The on-disk
+  // filename is untouched — only the download name changes.
+  let opener = String(row.user_id || '');
+  if (row.user_id) {
+    try {
+      const labels = await resolveGuildMemberLabels(String(row.guild_id), [String(row.user_id)]);
+      opener = transcriptLabelName(labels.get(String(row.user_id)), String(row.user_id)) || opener;
+    } catch { /* fall back to the numeric ID */ }
+  }
+  const safe = safeFilenamePart(opener, row.user_id);
+  const ticketPart = row.ticket_id != null ? `ticket-${row.ticket_id}` : `transcript-${row.id}`;
+  res.download(row.file_path, `${safe}-${ticketPart}.html`);
 });
+
+// "Name (id)" -> "Name"; "id (unknown user)" -> null (unresolved), so the
+// caller falls back to the numeric ID. userLabels.js documents both forms.
+function transcriptLabelName(label, id) {
+  if (!label) return null;
+  const suffix = ` (${id})`;
+  if (label.endsWith(suffix)) return label.slice(0, -suffix.length) || null;
+  return null;
+}
+
+// Strip anything illegal in a filename (Windows/macOS/Linux) plus control
+// characters, collapse whitespace, cap at 32 characters. Falls back to
+// `fallback` (the numeric user ID) when nothing safe is left.
+function safeFilenamePart(name, fallback) {
+  let s = String(name || '').replace(/[<>:"/\\|?*\x00-\x1f\x7f]/g, '').replace(/\s+/g, ' ').trim().replace(/^[.\s]+/, '').replace(/[. ]+$/, '');
+  if (!s) s = String(fallback || '');
+  if (s.length > 32) s = s.slice(0, 32).trim().replace(/[. ]+$/, '');
+  return s || 'transcript';
+}
 
 // --- Bot tracking (staff) ------------------------------------------------------
 // Settings are per-guild (guild_settings.bot_*); the page lists the guilds

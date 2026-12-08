@@ -220,25 +220,42 @@ tbody tr:hover{background:rgba(255,255,255,.03)}
 .streams-table td.s-name,.streams-table td.s-notify,.streams-table td.s-ping,.streams-table td.s-livechan{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .streams-table td.s-actions .btn{margin:2px 2px 2px 0}
 
-/* Transcripts table (staff /transcripts, 2.0.9) — the same treatment as
-   the errors and streams tables: fixed layout inside the shared
-   .table-scroll wrapper so the table can never force the page wider than
-   the viewport, names ellipsize with the full "Name (id)" in a title
-   tooltip, the Closed at column is a fixed short date that never wraps,
-   and the action buttons wrap instead of pushing the table off-screen.
-   Column widths (1240px content width): fixed 64+150+170 = 384px,
-   flexible 16+22+22 = 60% ≈ 744px. */
+/* Transcripts table (staff /transcripts, 2.0.9, widths fixed 2.0.10) — the
+   same treatment as the errors and streams tables: fixed layout inside
+   the shared .table-scroll wrapper so the table can never force the page
+   wider than the viewport, names ellipsize with the full "Name (id)" in a
+   title tooltip, the Closed at column is a fixed short date that never
+   wraps, and the action buttons sit side by side instead of pushing the
+   table off-screen.
+   2.0.9's widths (fixed 64+150+170 = 384px, flexible 60%) summed past
+   the table width at every desktop size, so the table overflowed its card
+   by ~100px and the Download button was clipped to "Downloa". The real
+   content width is smaller than 2.0.9 assumed: at a 1398px viewport the
+   main column is 1080px, less 250px sidebar + 24px gap + 48px content
+   padding = ~710px for the table, and ~690px around a 1024px viewport.
+   New widths — fixed 56+160+154 = 370px, flexible 14+16+15 = 45%:
+   at 690px the columns total 370 + 311 = 681px (9px slack), at 710px
+   370 + 320 = 690px, at 870px 370 + 392 = 762px. Headers never wrap. */
 .transcripts-table{table-layout:fixed;width:100%}
-.transcripts-table col.c-ticket{width:64px}
-.transcripts-table col.c-server{width:16%}
-.transcripts-table col.c-user{width:22%}
-.transcripts-table col.c-closedby{width:22%}
-.transcripts-table col.c-when{width:150px}
-.transcripts-table col.c-actions{width:170px}
+.transcripts-table col.c-ticket{width:56px}
+.transcripts-table col.c-server{width:14%}
+.transcripts-table col.c-user{width:16%}
+.transcripts-table col.c-closedby{width:15%}
+.transcripts-table col.c-when{width:160px}
+.transcripts-table col.c-actions{width:154px}
 .transcripts-table th,.transcripts-table td{padding:6px 8px;vertical-align:middle}
+.transcripts-table th{white-space:nowrap}
+.transcripts-table td:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .transcripts-table td.t-guild,.transcripts-table td.t-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .transcripts-table td.when{white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--muted);font-size:13px}
+.transcripts-table td.t-actions{white-space:nowrap}
 .transcripts-table td.t-actions .btn{margin:2px 2px 2px 0}
+
+/* Transcripts filters (2.0.10) — same flex row as .errors-filters, so the
+   server field stays narrow and the search field takes the slack. */
+.transcripts-filters{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+.transcripts-filters .f-server{flex:0 0 220px}
+.transcripts-filters .f-search{flex:1 1 220px}
 
 /* Analytics + polls bar rows (1.16.18): the inline flex rows get classes
    so they can wrap on narrow screens instead of overflowing the panel. */

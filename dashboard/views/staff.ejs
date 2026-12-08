@@ -2,19 +2,15 @@
 <div class="settings-layout">
   <aside class="sidebar">
     <div class="server-head"><img src="/favicon.svg" alt=""><strong>Staff Area</strong></div>
-    <nav>
-      <a href="/staff" class="<%= section === 'overview' ? 'active' : '' %>">📊 Bot Overview</a>
-      <a href="/staff/commands" class="<%= section === 'commands' ? 'active' : '' %>">⌨️ Command Management</a>
-      <a href="/staff/features" class="<%= section === 'features' ? 'active' : '' %>">🧩 Feature Management</a>
-      <a href="/staff/manage" class="<%= section === 'manage' ? 'active' : '' %>">👥 Staff Management</a>
-      <% if (typeof canManageAccounts !== 'undefined' && canManageAccounts) { %><a href="/staff/accounts" class="<%= section === 'accounts' ? 'active' : '' %>">🔑 Accounts</a><% } %>
-      <a href="/staff/broadcast" class="<%= section === 'broadcast' ? 'active' : '' %>">📣 Broadcast</a>
-      <a href="/staff/embed-creator" class="<%= section === 'embed-creator' ? 'active' : '' %>">📝 Embed Creator</a>
-      <a href="/staff/errors" class="<%= section === 'errors' || section === 'error-detail' ? 'active' : '' %>">🐛 Errors</a>
-      <a href="/staff/backups" class="<%= section === 'backups' ? 'active' : '' %>">💾 Backups</a>
-      <a href="/staff/bottracking" class="<%= section === 'bottracking' ? 'active' : '' %>">🤖 Bot Tracking</a>
-      <a href="/staff/transcripts" class="<%= section === 'transcripts' ? 'active' : '' %>">📄 Transcripts</a>
-      <a href="/staff/antinuke" class="<%= section === 'antinuke' ? 'active' : '' %>">🛡️ Anti-Nuke</a>
+    <nav aria-label="Staff sections">
+      <% const STAFF_SECTIONS = [['overview','📊 Bot Overview','/staff'],['commands','⌨️ Command Management','/staff/commands'],['features','🧩 Feature Management','/staff/features'],['manage','👥 Staff Management','/staff/manage']]; if (typeof canManageAccounts !== 'undefined' && canManageAccounts) { STAFF_SECTIONS.push(['accounts','🔑 Accounts','/staff/accounts']); } STAFF_SECTIONS.push(['broadcast','📣 Broadcast','/staff/broadcast'],['embed-creator','📝 Embed Creator','/staff/embed-creator'],['errors','🐛 Errors','/staff/errors'],['backups','💾 Backups','/staff/backups'],['bottracking','🤖 Bot Tracking','/staff/bottracking'],['transcripts','📄 Transcripts','/staff/transcripts'],['antinuke','🛡️ Anti-Nuke','/staff/antinuke']); const staffSection = section === 'error-detail' ? 'errors' : section; %>
+      <label for="staff-picker">Staff section</label>
+      <select id="staff-picker" aria-label="Staff section">
+        <% STAFF_SECTIONS.forEach(([key, label, href]) => { %><option value="<%= href %>" <%= staffSection === key ? 'selected' : '' %>><%= label %></option><% }); %>
+      </select>
+      <noscript>
+        <% STAFF_SECTIONS.forEach(([key, label, href]) => { %><a href="<%= href %>" class="<%= staffSection === key ? 'active' : '' %>"><%= label %></a><% }); %>
+      </noscript>
       <a href="/servers">← Back to servers</a>
     </nav>
   </aside>
@@ -344,12 +340,12 @@
     <% if (section === 'transcripts') { %>
       <h1>📄 Ticket transcripts</h1>
       <p class="muted">Transcripts generated when tickets close. Staff only — the files live in <code>transcripts/</code> on the host and are indexed in <code>ticket_transcripts</code> (older files are backfilled automatically when this page loads).</p>
-      <form method="get" action="/staff/transcripts" style="display:flex;gap:10px;flex-wrap:wrap;align-items:end">
-        <div><label>Server</label><select name="guild">
+      <form method="get" action="/staff/transcripts" class="transcripts-filters">
+        <div class="f-server"><label>Server</label><select name="guild">
           <option value="">— all servers —</option>
           <% data.guilds.forEach(g => { %><option value="<%= g.id %>" <%= data.guildId === g.id ? 'selected' : '' %>><%= g.name %></option><% }); %>
         </select></div>
-        <div><label>Search (ticket ID or user ID)</label><input type="text" name="q" value="<%= data.q || '' %>" placeholder="e.g. 12 or a user ID"></div>
+        <div class="f-search"><label>Search (ticket ID or user ID)</label><input type="text" name="q" value="<%= data.q || '' %>" placeholder="e.g. 12 or a user ID"></div>
         <div><button class="btn" type="submit">Search</button></div>
       </form>
       <% if (!data.transcripts.length) { %><p class="muted">No transcripts found.</p><% } else { %>
@@ -361,7 +357,7 @@
         <td class="t-name" title="<%= t.user_label %>"><%= t.user_label %></td>
         <td class="t-name" title="<%= t.closed_by_label %>"><%= t.closed_by_label %></td>
         <td class="when"<% if (t.closed_unix) { %> data-unix-ts="<%= t.closed_unix %>"<% } %>><%= t.closed_at_short %></td>
-        <td class="t-actions"><a class="btn ghost" href="/staff/transcripts/<%= t.id %>" target="_blank" rel="noopener">View</a> <a class="btn ghost" href="/staff/transcripts/<%= t.id %>/download">Download</a></td>
+        <td class="t-actions"><a class="btn btn-sm" href="/staff/transcripts/<%= t.id %>" target="_blank" rel="noopener">View</a><a class="btn green btn-sm" href="/staff/transcripts/<%= t.id %>/download">Download</a></td>
       </tr><% }); %></table></div>
       <% } %>
     <% } %>
@@ -369,7 +365,7 @@
 </div>
 <script nonce="<%= cspNonce %>">window.ACEBOT_PAGE = { page: 'staff' };</script>
 <script src="/js/embed-creator.js" defer></script>
-<script src="/js/staff.js" defer></script>
+<script src="/js/staff.js?v=<%= version %>" defer></script>
 <script src="/js/timestamp-md.js?v=<%= version %>" defer></script>
 
 <%- include('partials/footer') %>

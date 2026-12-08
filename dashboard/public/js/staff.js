@@ -20,6 +20,17 @@
     } catch (e) { AceBot.toast('Failed: ' + e.message, 'error'); cb.checked = !cb.checked; }
   }));
 
+  // --- Staff section picker (2.0.10): the sidebar is a <select> like the
+  // server settings sidebar's module picker — plain navigation to the
+  // chosen section, a full page load, same as the old sidebar links.
+  // With JS off, the <noscript> links in the sidebar do the same job.
+  const staffPicker = document.getElementById('staff-picker');
+  if (staffPicker) {
+    staffPicker.addEventListener('change', () => {
+      if (staffPicker.value) window.location.href = staffPicker.value;
+    });
+  }
+
   // --- Overview auto-refresh (30s) ---
   const overviewEls = document.querySelectorAll('[data-overview]');
   if (overviewEls.length) {
