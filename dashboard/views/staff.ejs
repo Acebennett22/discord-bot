@@ -1,7 +1,7 @@
 <%- include('partials/header') %>
 <div class="settings-layout">
   <aside class="sidebar">
-    <div class="server-head"><img src="/favicon.svg" alt=""><strong>Staff Area</strong></div>
+    <div class="server-head"><img src="/img/oracle-raven-logo.png" alt=""><strong>Staff Area</strong></div>
     <nav aria-label="Staff sections">
       <% const STAFF_SECTIONS = [['overview','📊 Bot Overview','/staff'],['commands','⌨️ Command Management','/staff/commands'],['features','🧩 Feature Management','/staff/features'],['manage','👥 Staff Management','/staff/manage']]; if (typeof canManageAccounts !== 'undefined' && canManageAccounts) { STAFF_SECTIONS.push(['accounts','🔑 Accounts','/staff/accounts']); } STAFF_SECTIONS.push(['broadcast','📣 Broadcast','/staff/broadcast'],['embed-creator','📝 Embed Creator','/staff/embed-creator'],['errors','🐛 Errors','/staff/errors'],['support','🐛 Bug Reports','/staff/support'],['backups','💾 Backups','/staff/backups'],['bottracking','🤖 Bot Tracking','/staff/bottracking'],['transcripts','📄 Transcripts','/staff/transcripts'],['antinuke','🛡️ Anti-Nuke','/staff/antinuke']); const staffSection = section === 'error-detail' ? 'errors' : section === 'support-detail' ? 'support' : section; %>
       <label for="staff-picker">Staff section</label>

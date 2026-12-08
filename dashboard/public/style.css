@@ -405,5 +405,9 @@ tbody tr:hover{background:rgba(255,255,255,.03)}
 .user-menu{display:none;position:absolute;right:0;top:calc(100% + 8px);min-width:140px;background:var(--panel-solid);border:1px solid var(--border);border-radius:var(--radius-sm);padding:4px;box-shadow:var(--shadow);z-index:20}
 .user-menu-wrap:hover .user-menu,.user-menu-wrap:focus-within .user-menu{display:block}
 .user-menu form{margin:0}
-.user-menu .linklike{display:block;width:100%;text-align:left;padding:8px 12px;border-radius:6px}
-.user-menu .linklike:hover{background:rgba(255,255,255,.06)}
+.user-menu a.linklike,.user-menu button.linklike{display:block;width:100%;text-align:left;padding:8px 12px;border-radius:6px;text-decoration:none;color:var(--text)}
+.user-menu a.linklike:hover,.user-menu button.linklike:hover{background:rgba(255,255,255,.06)}
+
+/* Header brand avatar — the bot's profile picture next to the name. */
+header .brand{display:inline-flex;align-items:center;gap:8px}
+.brand-avatar{width:28px;height:28px;border-radius:50%;object-fit:cover;flex:none}
