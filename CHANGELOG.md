@@ -6,6 +6,19 @@ in `package.json` is the source of truth for the current release — every
 version below must match a `package.json` version, and the dashboard
 `/version` page renders from this file.
 
+## [2.1.3] - 2026-12-08
+
+### Added
+- Privacy Policy and Terms pages (2.1.3). Public `/privacy` and `/terms` pages, linked from the footer on every page. The privacy page names what the bot actually stores and shares, grounded in the code and schema: the Discord intents it requests, the database tables (per-server settings, command logs, levels, warns, tickets and transcripts, suggestions, applications, birthdays, verification and error logs, support reports, dashboard accounts), that snipe data and AI chat history are in-memory only, and the third parties involved (Discord, Twitch, YouTube Data API, Steam Web API, Open-Meteo, OpenAI-compatible API only where a server owner enabled AI chat). No data is sold, there are no ads, and the only cookie is the login session. No fixed retention period is published because none exists in code; privacy requests go to the dashboard Report a bug page since there is no support email or server yet. Terms are governed by Pennsylvania law; the operator is Blairsville Network Solutions, Blairsville, PA.
+- Bot status on the landing page (2.1.3). The logged-out home hero now shows a green-dot "Online · vX" line when the bot's health endpoint confirms it is up, using the same server-side health helper the staff overview already uses (1s timeout, never throws). When the bot is unreachable or reports not-online, nothing renders — no wrong status. No gateway ping is shown (the dashboard has no bot client) and no new public endpoint was added.
+- A top.gg listing draft (2.1.3). `docs/topgg-listing.md` holds the tagline, short and long descriptions, 10 feature highlights, and links, grounded in the wiki and command catalog. Draft only — nothing was submitted or published. The support-server link is marked TODO until that server exists.
+
+### Fixed
+- The dead Inter font link is out of the header (2.1.3). The theme switched to Exo in 2.1.0, but the header still loaded Inter from Google Fonts on every page. The preconnect stays because Exo still loads from there via the CSS import.
+
+### Deploy notes
+- Server needs `git pull` + restart BOTH the bot and the dashboard. No `npm install` (no dependency changed) and no `npm run deploy` (no new commands). After the restart, the footer should link Privacy and Terms, and the logged-out home page should show the Online indicator when the bot is up.
+
 ## [2.1.2] - 2026-12-08
 
 ### Fixed
