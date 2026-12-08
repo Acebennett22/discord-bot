@@ -7,14 +7,16 @@
     <div class="actions">
       <a class="btn" href="/login">Login with Discord</a>
       <a class="btn ghost" href="/invite" target="_blank" rel="noopener"><img class="btn-avatar" src="<%= botAvatar %>" alt=""> Add to Server</a>
+      <a class="btn ghost" href="/support">🐛 Report a bug</a>
     </div>
     <% if (typeof botStatus !== 'undefined' && botStatus && botStatus.online) { %><p class="status-line"><span class="status-dot"></span>Online<% if (botStatus.version) { %> · v<%= botStatus.version %><% } %></p><% } %>
     <p class="muted" style="margin-top:16px">Only servers where you have Manage Guild permission — and where the bot is a member — are shown after login.</p>
-    <p class="muted"><a href="/docs">Read the wiki — how to set the bot up →</a> · <a href="/version">See what's new in the changelog →</a> · <a href="/support">Report a bug →</a></p>
+    <p class="muted"><a href="/docs">Read the wiki — how to set the bot up →</a> · <a href="/version">See what's new in the changelog →</a></p>
   </section>
 <% } else { %>
   <h1>Your servers</h1>
   <p class="muted">Pick a server to manage its settings.</p>
+  <p><a class="btn ghost" href="/support">🐛 Report a bug</a></p>
   <% if (typeof authExpired !== 'undefined' && authExpired) { %>
     <p>Your Discord connection expired — <a href="/login">log in again</a> to refresh your server list. You're still logged in.</p>
   <% } %>
