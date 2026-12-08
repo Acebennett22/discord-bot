@@ -353,3 +353,38 @@ tbody tr:hover{background:rgba(255,255,255,.03)}
 .embed-creator-wrap{display:flex;gap:20px;align-items:flex-start;flex-wrap:wrap}
 .embed-creator-wrap form{flex:1 1 420px;min-width:0}
 .embed-creator-wrap .discord-preview{flex:1 1 360px;max-width:516px;margin:0}
+
+/* Mobile support (2.1.0) — additive only. The 1.16.18 breakpoints above
+   already cover the header, sidebar and most tables at phone widths, so
+   these rules only close the gaps they left. Nothing here changes the
+   desktop design, theme colors, or fonts.
+   Verified gaps (Dec 2026 audit):
+   - Bare tables inside .settings-content only got their scroll-inside-
+     the-panel treatment at <=640px, but wide tables (applications,
+     ticket panels, accounts with its nowrap 3-button cell) also overflow
+     the ~580-740px content column at tablet widths (641-1024px).
+   - Tables outside .settings-content (wiki command tables in docs.ejs,
+     setup tables) had no scroll protection at any width.
+   - Long unbroken strings (IDs, URLs) could overflow the settings card
+     at tablet widths — overflow-wrap only kicked in at <=640px.
+   - background-attachment:fixed renders badly on iOS Safari.
+   - The header brand + Add to Server button can overflow at ~320px
+     because .brand-wrap never wraps.
+   - Hero action buttons stayed side-by-side and cramped on phones. */
+@media (max-width:1024px){
+  .settings-content :not(.table-scroll) > table{display:block;overflow-x:auto;max-width:100%}
+}
+@media (max-width:820px){
+  .settings-content{overflow-wrap:anywhere}
+  body{background-attachment:scroll}
+}
+@media (max-width:640px){
+  /* Same scroll-inside-the-panel treatment for tables outside the
+     settings panel (wiki/docs, setup) — they live in <main>, not
+     .settings-content, so the rule above never reached them. */
+  main :not(.table-scroll) > table{display:block;overflow-x:auto;max-width:100%}
+}
+@media (max-width:480px){
+  .brand-wrap{flex-wrap:wrap}
+  .hero .actions .btn{flex:1 1 100%;text-align:center}
+}
