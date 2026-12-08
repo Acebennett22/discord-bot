@@ -340,9 +340,10 @@
   {
    "id": "birthdays",
    "steps": [
-    "Members set their birthday with /birthday birthday set (month, day, and an optional year for ages).",
-    "An admin runs /birthday setup with the announcement channel and the hour (default 9 AM).",
-    "On the day, the bot posts a birthday embed once per user per year. See what's coming with /birthday birthday list, or remove yours with /birthday birthday remove."
+    "Members set their birthday with /birthday set (month, day, and an optional year for ages).",
+    "An admin runs /birthday-setup with the announcement channel and the hour (default 9 AM).",
+    "On the day, the bot posts a birthday embed once per user per year. See what's coming with /birthday list, or remove yours with /birthday remove.",
+    "Admins can set or remove a birthday for another member with /birthday add and /birthday remove (with the user option), or from the dashboard Birthdays tab."
    ],
    "title": "Birthdays"
   },

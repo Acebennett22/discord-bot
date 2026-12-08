@@ -220,6 +220,15 @@
         await AceBot.refreshSection('#tempvc-hubs-list');
         form.reset();
       },
+      // Birthdays (2.1.9): admins add a birthday for any member.
+      'add-birthday-form': async () => {
+        const fd = new FormData(form);
+        const year = fd.get('year') ? parseInt(fd.get('year'), 10) : null;
+        await AceBot.postJSON(api('/birthdays'), { userId: fd.get('userId'), month: parseInt(fd.get('month'), 10), day: parseInt(fd.get('day'), 10), year });
+        AceBot.toast('Birthday added');
+        await AceBot.refreshSection('#birthdays-list');
+        form.reset();
+      },
       'add-countdown-form': async () => {
         const fd = new FormData(form);
         await AceBot.postJSON(api('/countdowns'), Object.fromEntries(fd));
@@ -467,6 +476,17 @@
         await AceBot.del(api(`/tempvc-hubs/${tempvcRemove.dataset.removeTempvcHub}`));
         AceBot.toast('Temp VC hub removed');
         await AceBot.refreshSection('#tempvc-hubs-list');
+      } catch (err) { AceBot.toast('Failed: ' + err.message, 'error'); }
+      return;
+    }
+    // Birthdays (2.1.9): admins remove a member's birthday.
+    const birthdayRemove = e.target.closest('[data-remove-birthday]');
+    if (birthdayRemove) {
+      if (!AceBot.confirmAction('Remove this birthday?')) return;
+      try {
+        await AceBot.del(api(`/birthdays/${birthdayRemove.dataset.removeBirthday}`));
+        AceBot.toast('Birthday removed');
+        await AceBot.refreshSection('#birthdays-list');
       } catch (err) { AceBot.toast('Failed: ' + err.message, 'error'); }
       return;
     }

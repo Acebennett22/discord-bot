@@ -6,6 +6,14 @@ in `package.json` is the source of truth for the current release — every
 version below must match a `package.json` version, and the dashboard
 `/version` page renders from this file.
 
+## [2.1.9] - 2026-12-08
+
+### Added
+- Admins can add and remove birthdays for other members (2.1.9). In Discord, `/birthday add` (admin only) sets a birthday for any member, and `/birthday remove` with a user given removes that member's birthday; without a user it still removes your own. On the dashboard Birthdays tab, the saved-birthdays list has a Remove button per member and an "Add a birthday" form (Discord user ID, month, day, optional year). Re-added birthdays announce again on the day, and the dashboard checks the user is actually a member of the server before saving. The wiki Birthdays guide was updated, including fixing its command names (they wrongly read `/birthday birthday set` and `/birthday setup`).
+
+### Deploy notes
+- Server needs `git pull` + restart BOTH the bot and the dashboard, then `npm run deploy` once (the new `/birthday add` subcommand and the changed `/birthday remove` options need re-registering). No `npm install` (no dependency changed).
+
 ## [2.1.8] - 2026-12-08
 
 ### Added

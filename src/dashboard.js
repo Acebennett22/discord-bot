@@ -1963,6 +1963,51 @@ app.patch('/api/guilds/:id/tempvc-hubs/:channelId', requireAuth, requireGuildAcc
   res.json({ ok: true, channelId: newChannelId, template, categoryId, createChannelId: newChannelId });
 });
 
+// POST /api/guilds/:id/birthdays { userId, month, day, year }: add (or
+// update) a birthday for any member of the server (2.1.9). DELETE removes
+// one. Same gating as the rest of the settings page (requireAuth +
+// requireGuildAccess = guild member with Manage Server). The user must be
+// a member of this server, checked via Discord REST. Same upsert as
+// /birthday set, including announced_last_year = NULL so a re-added
+// birthday announces again.
+app.post('/api/guilds/:id/birthdays', requireAuth, requireGuildAccess, async (req, res) => {
+  if (!db.isEnabled()) return res.status(503).json({ error: 'Database unavailable.' });
+  const guildId = req.params.id;
+  const body = req.body || {};
+  const userId = String(body.userId || '').trim();
+  const month = Number(body.month);
+  const day = Number(body.day);
+  const year = body.year == null || body.year === '' ? null : Number(body.year);
+  if (!/^\d{17,20}$/.test(userId)) return res.status(400).json({ error: 'Give a Discord user ID (17–20 digits).' });
+  const { isValidBirthday } = require('./utils/birthdays');
+  if (!isValidBirthday(month, day, year)) return res.status(400).json({ error: 'That is not a valid date.' });
+  try {
+    await discordApi.get(`/guilds/${guildId}/members/${userId}`, { headers: botHeaders() });
+  } catch (e) {
+    if (e.response?.status === 404) return res.status(400).json({ error: 'That user is not a member of this server.' });
+    return res.status(400).json({ error: `Could not check membership: ${e.response?.data?.message || e.message}` });
+  }
+  const { error } = await db.queryDetailed(
+    'INSERT INTO birthdays (guild_id, user_id, month, day, year, announced_last_year) VALUES (?, ?, ?, ?, ?, NULL) ON DUPLICATE KEY UPDATE month = VALUES(month), day = VALUES(day), year = VALUES(year), announced_last_year = NULL',
+    [guildId, userId, month, day, year],
+  );
+  if (error) return res.status(500).json({ error: `Could not save the birthday: ${error.sqlMessage || error.message}` });
+  await staffUtils.audit(req.session.user.id, 'birthday.add', userId, `guild=${guildId} month=${month} day=${day} year=${year ?? ''}`).catch(() => {});
+  res.json({ ok: true, userId, month, day, year });
+});
+
+app.delete('/api/guilds/:id/birthdays/:userId', requireAuth, requireGuildAccess, async (req, res) => {
+  if (!db.isEnabled()) return res.status(503).json({ error: 'Database unavailable.' });
+  const guildId = req.params.id;
+  const userId = req.params.userId;
+  if (!/^\d{17,20}$/.test(String(userId))) return res.status(400).json({ error: 'Unknown member.' });
+  const result = await db.queryDetailed('DELETE FROM birthdays WHERE guild_id = ? AND user_id = ?', [guildId, userId]);
+  if (result.error) return res.status(500).json({ error: `Could not remove the birthday: ${result.error.sqlMessage || result.error.message}` });
+  if (!result.rows?.affectedRows) return res.status(404).json({ error: 'That member has no birthday saved in this server.' });
+  await staffUtils.audit(req.session.user.id, 'birthday.remove', userId, `guild=${guildId}`).catch(() => {});
+  res.json({ ok: true, userId });
+});
+
 // --- Color roles API (1.4.4) ---------------------------------------------------
 app.post('/api/guilds/:id/colorroles', requireAuth, requireGuildAccess, async (req, res) => {
   if (!db.isEnabled()) return res.status(503).json({ error: 'Database unavailable.' });

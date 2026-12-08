@@ -1,4 +1,4 @@
-const { MessageFlags, SlashCommandBuilder } = require('discord.js');
+const { MessageFlags, SlashCommandBuilder, PermissionFlagsBits } = require('discord.js');
 const { successEmbed, errorEmbed, infoEmbed } = require('../../utils/embeds');
 const { isValidBirthday, isBirthdayToday, ageOn } = require('../../utils/birthdays');
 const db = require('../../utils/database');
@@ -14,7 +14,13 @@ module.exports = {
       .addIntegerOption((o) => o.setName('month').setDescription('Month (1-12)').setMinValue(1).setMaxValue(12).setRequired(true))
       .addIntegerOption((o) => o.setName('day').setDescription('Day of the month').setMinValue(1).setMaxValue(31).setRequired(true))
       .addIntegerOption((o) => o.setName('year').setDescription('Birth year (optional — only used to show your age)').setMinValue(1900).setMaxValue(new Date().getFullYear())))
-    .addSubcommand((s) => s.setName('remove').setDescription('Remove your birthday from this server.'))
+    .addSubcommand((s) => s.setName('remove').setDescription('Remove your birthday from this server.')
+      .addUserOption((o) => o.setName('user').setDescription('Admin only: remove another member\'s birthday instead of your own.')))
+    .addSubcommand((s) => s.setName('add').setDescription('Admin only: set a birthday for another member.')
+      .addUserOption((o) => o.setName('user').setDescription('The member to set a birthday for').setRequired(true))
+      .addIntegerOption((o) => o.setName('month').setDescription('Month (1-12)').setMinValue(1).setMaxValue(12).setRequired(true))
+      .addIntegerOption((o) => o.setName('day').setDescription('Day of the month').setMinValue(1).setMaxValue(31).setRequired(true))
+      .addIntegerOption((o) => o.setName('year').setDescription('Birth year (optional — only used to show their age)').setMinValue(1900).setMaxValue(new Date().getFullYear())))
     .addSubcommand((s) => s.setName('list').setDescription('See upcoming birthdays in this server.'))
     .addSubcommand((s) => s.setName('today').setDescription("See whose birthday it is today in this server."))
     .addSubcommand((s) => s.setName('next').setDescription('See the next upcoming birthday in this server.')),
@@ -35,7 +41,32 @@ module.exports = {
       );
       return interaction.reply({ embeds: [successEmbed('Birthday saved', `🎂 Your birthday is set to **${MONTH_NAMES[month]} ${day}**${year ? `, ${year}` : ''} in this server. The bot will celebrate it on the day!`)], ephemeral });
     }
+    if (sub === 'add') {
+      if (!interaction.memberPermissions?.has(PermissionFlagsBits.Administrator)) {
+        return interaction.reply({ephemeral, embeds: [errorEmbed('Admin only', 'Only server admins can add birthdays for other members.')] });
+      }
+      const user = interaction.options.getUser('user');
+      const month = interaction.options.getInteger('month');
+      const day = interaction.options.getInteger('day');
+      const year = interaction.options.getInteger('year');
+      if (!isValidBirthday(month, day, year ?? null)) {
+        return interaction.reply({ embeds: [errorEmbed('Not a real date', `${MONTH_NAMES[month]} ${day}${year ? `, ${year}` : ''} is not a valid date.`)], ephemeral });
+      }
+      await db.query(
+        'INSERT INTO birthdays (guild_id, user_id, month, day, year, announced_last_year) VALUES (?, ?, ?, ?, ?, NULL) ON DUPLICATE KEY UPDATE month = VALUES(month), day = VALUES(day), year = VALUES(year), announced_last_year = NULL',
+        [interaction.guildId, user.id, month, day, year ?? null],
+      );
+      return interaction.reply({ embeds: [successEmbed('Birthday saved', `🎂 ${user}'s birthday is set to **${MONTH_NAMES[month]} ${day}**${year ? `, ${year}` : ''} in this server. The bot will celebrate it on the day!`)], ephemeral });
+    }
     if (sub === 'remove') {
+      const target = interaction.options.getUser('user');
+      if (target) {
+        if (!interaction.memberPermissions?.has(PermissionFlagsBits.Administrator)) {
+          return interaction.reply({ephemeral, embeds: [errorEmbed('Admin only', 'Only server admins can remove birthdays for other members.')] });
+        }
+        await db.query('DELETE FROM birthdays WHERE guild_id = ? AND user_id = ?', [interaction.guildId, target.id]);
+        return interaction.reply({ephemeral, embeds: [successEmbed('Birthday removed', `${target}'s birthday was removed from this server.`)] });
+      }
       await db.query('DELETE FROM birthdays WHERE guild_id = ? AND user_id = ?', [interaction.guildId, interaction.user.id]);
       return interaction.reply({ephemeral, embeds: [successEmbed('Birthday removed', 'Your birthday was removed from this server.')] });
     }

@@ -785,10 +785,25 @@
       <br><br><button class="btn" type="submit">Save birthday settings</button>
     </form>
     <h2>Upcoming birthdays</h2>
+    <div id="birthdays-list">
     <% if (!birthdays.length) { %><p class="muted">No birthdays saved yet.</p><% } %>
     <% birthdays.forEach(b => { %>
-      <div class="card card-block" style="margin-bottom:8px"><%= b.user_label || b.user_id %> — <%= b.month %>/<%= b.day %><%= b.year ? `, ${b.year}` : '' %></div>
+      <div class="card card-block" style="margin-bottom:8px"><%= b.user_label || b.user_id %> — <%= b.month %>/<%= b.day %><%= b.year ? `, ${b.year}` : '' %> <button class="btn btn-sm" type="button" data-remove-birthday="<%= b.user_id %>">Remove</button></div>
     <% }); %>
+    </div>
+    <h2>Add a birthday</h2>
+    <p class="muted">Admins can add a birthday for any member of this server. Use the member's Discord user ID — right-click their name in Discord and copy it. Same as /birthday add in Discord.</p>
+    <form id="add-birthday-form"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <label>Discord user ID</label>
+      <input type="text" name="userId" placeholder="e.g. 123456789012345678" required maxlength="20" pattern="\d{17,20}" title="A Discord user ID is 17–20 digits">
+      <label>Month (1–12)</label>
+      <input type="number" name="month" min="1" max="12" required>
+      <label>Day</label>
+      <input type="number" name="day" min="1" max="31" required>
+      <label>Birth year (optional — only used to show their age)</label>
+      <input type="number" name="year" min="1900" max="<%= new Date().getFullYear() %>">
+      <br><button class="btn" type="submit">Add birthday</button>
+    </form>
     <% } %>
 
     <% if (module === 'commands') { %>
