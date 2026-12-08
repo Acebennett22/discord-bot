@@ -827,6 +827,18 @@
    ]
   },
   {
+   "id": "dnd",
+   "steps": [
+    "Roll dice with /dnd roll — try 2d6+3, d20, or 4d8-1. Add advantage or disadvantage on a d20 roll and the bot rolls twice, keeping the higher or lower die. Rolls are posted for the whole table to see.",
+    "Make an ability or skill check with /dnd check (e.g. Athletics, Perception, or just str). If you have a character sheet, the bot uses your ability modifier and adds your proficiency bonus for skills you're proficient in; without a sheet, it rolls a plain d20 plus any bonus you give.",
+    "Build a character sheet with /dnd character create — name, class, level, race, max HP, AC, the six ability scores, and your proficient skills (comma-separated, e.g. Athletics, Perception). View it with /dnd character view, change it with /dnd character edit, or delete it with /dnd character delete. One sheet per member per server.",
+    "Track hit points with /dnd hp damage, /dnd hp heal, and /dnd hp set — they work on your own sheet, and admins can pass a member to adjust someone else's HP.",
+    "Run combat with /dnd initiative add (rolls d20 + your Dexterity modifier, or enter a known value) — the order is per channel, so each fight gets its own tracker. See the order with /dnd initiative list, leave it with /dnd initiative remove, and admins clear the whole table with /dnd initiative clear.",
+    "Look up a spell with /dnd spell (e.g. Fireball) — the bot fetches it from the D&D 5e SRD and shows its level, school, casting time, range, components, duration, classes, and description."
+   ],
+   "title": "Dungeons & Dragons"
+  },
+  {
    "id": "self-hosting",
    "title": "Hosting Oracle Raven yourself (optional)",
    "steps": [

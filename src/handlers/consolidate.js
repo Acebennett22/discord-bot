@@ -31,6 +31,7 @@ const PARENT_MAP = {
   birthdays: 'birthday',
   casino: 'casino',
   changelog: null, // changelog-refresh (standalone top-level — /tools is at Discord's 25-subcommand cap)
+  dnd: null, // dnd (standalone, has subcommands + groups)
   counting: 'counting',
   customcommands: 'custom',
   economy: 'economy',

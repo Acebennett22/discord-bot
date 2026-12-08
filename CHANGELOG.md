@@ -6,6 +6,21 @@ in `package.json` is the source of truth for the current release — every
 version below must match a `package.json` version, and the dashboard
 `/version` page renders from this file.
 
+## [2.2.0] - 2026-12-08
+
+### Added
+- Dungeons & Dragons commands (2.2.0). New `/dnd` parent command for the table:
+  - `/dnd roll` — dice expressions like `2d6+3`, `d20`, `4d8-1`, with advantage/disadvantage on d20 rolls (rolls twice, keeps the higher/lower die).
+  - `/dnd check` — ability or skill checks (all six abilities and all 18 skills). With a character sheet it uses your ability modifier and adds your proficiency bonus for skills you're proficient in, and calls out natural 20s and 1s.
+  - `/dnd character create/view/edit/delete` — one character sheet per member per server: name, class, level, race, max HP, AC, the six ability scores, and proficient skills.
+  - `/dnd hp damage/heal/set` — hit points on your own sheet, clamped to 0..max (damage to 0 gets a "Down!" callout). Admins can pass a member to adjust someone else's HP.
+  - `/dnd initiative add/list/remove/clear` — combat tracker per channel; add rolls d20 + your Dexterity modifier or takes a known value, list shows the order highest first, clear is admin-only.
+  - `/dnd spell` — live spell lookup from the D&D 5e SRD (level, school, casting time, range, components, duration, classes, description).
+  - Rolls, checks, the initiative list, and spell lookups post publicly for the whole table to see; character and HP replies follow the server's ephemeral setting. New `dnd_characters` and `dnd_initiative` tables are created automatically on startup. Wiki D&D guide added.
+
+### Deploy notes
+- Server needs `git pull` + restart BOTH the bot and the dashboard, then `npm run deploy` once (new top-level `/dnd` command needs registering). No `npm install` (no dependency changed).
+
 ## [2.1.9] - 2026-12-08
 
 ### Added

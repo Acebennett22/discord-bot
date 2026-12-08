@@ -231,6 +231,47 @@ const SUPPORT_REPORTS_CREATE = `CREATE TABLE IF NOT EXISTS support_reports (
   INDEX idx_support_reports_created (created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`;
 
+// D&D character sheets (2.2.0) — one per member per server. Ability scores
+// 3-30 (default 10); proficient_skills is a comma-separated list of skill
+// names from src/utils/dnd.js SKILLS. hp_current starts at hp_max.
+const DND_CHARACTERS_CREATE = `CREATE TABLE IF NOT EXISTS dnd_characters (
+  guild_id VARCHAR(32) NOT NULL,
+  user_id VARCHAR(32) NOT NULL,
+  name VARCHAR(100) NOT NULL,
+  class VARCHAR(50) NOT NULL,
+  level TINYINT UNSIGNED NOT NULL DEFAULT 1,
+  race VARCHAR(50) NULL,
+  hp_current INT NOT NULL,
+  hp_max INT NOT NULL,
+  ac INT NOT NULL,
+  str TINYINT NOT NULL DEFAULT 10,
+  dex TINYINT NOT NULL DEFAULT 10,
+  con TINYINT NOT NULL DEFAULT 10,
+  int TINYINT NOT NULL DEFAULT 10,
+  wis TINYINT NOT NULL DEFAULT 10,
+  cha TINYINT NOT NULL DEFAULT 10,
+  proficient_skills VARCHAR(500) NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (guild_id, user_id),
+  INDEX idx_dnd_characters_guild (guild_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`;
+
+// D&D initiative order (2.2.0) — one combat tracker per channel. name is
+// the character name (or display name) snapshotted when the entry is added,
+// so the order still reads if the member's sheet changes mid-fight.
+const DND_INITIATIVE_CREATE = `CREATE TABLE IF NOT EXISTS dnd_initiative (
+  guild_id VARCHAR(32) NOT NULL,
+  channel_id VARCHAR(32) NOT NULL,
+  user_id VARCHAR(32) NOT NULL,
+  name VARCHAR(100) NOT NULL,
+  initiative INT NOT NULL,
+  modifier INT NOT NULL DEFAULT 0,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (guild_id, channel_id, user_id),
+  INDEX idx_dnd_initiative_channel (guild_id, channel_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`;
+
 async function runMigrations(dbName) {
   if (!pool) return;
   for (const [table, column, definition] of MISSING_COLUMNS) {
@@ -287,6 +328,16 @@ async function runMigrations(dbName) {
     await pool.execute(SUPPORT_REPORTS_CREATE);
   } catch (err) {
     console.warn('[db] Migration: could not ensure support_reports table:', err.message);
+  }
+  try {
+    await pool.execute(DND_CHARACTERS_CREATE);
+  } catch (err) {
+    console.warn('[db] Migration: could not ensure dnd_characters table:', err.message);
+  }
+  try {
+    await pool.execute(DND_INITIATIVE_CREATE);
+  } catch (err) {
+    console.warn('[db] Migration: could not ensure dnd_initiative table:', err.message);
   }
   await ensureHeistsRefundedStatus(dbName);
   for (const [table, indexName, definition] of MISSING_INDEXES) {

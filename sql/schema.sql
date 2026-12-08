@@ -742,6 +742,43 @@ CREATE TABLE IF NOT EXISTS birthdays (
   INDEX idx_birthdays_date (guild_id, month, day)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- 2.2.0 (2026-12-08): D&D character sheets (one per member per server)
+-- and per-channel initiative order.
+CREATE TABLE IF NOT EXISTS dnd_characters (
+  guild_id VARCHAR(32) NOT NULL,
+  user_id VARCHAR(32) NOT NULL,
+  name VARCHAR(100) NOT NULL,
+  class VARCHAR(50) NOT NULL,
+  level TINYINT UNSIGNED NOT NULL DEFAULT 1,
+  race VARCHAR(50) NULL,
+  hp_current INT NOT NULL,
+  hp_max INT NOT NULL,
+  ac INT NOT NULL,
+  str TINYINT NOT NULL DEFAULT 10,
+  dex TINYINT NOT NULL DEFAULT 10,
+  con TINYINT NOT NULL DEFAULT 10,
+  int TINYINT NOT NULL DEFAULT 10,
+  wis TINYINT NOT NULL DEFAULT 10,
+  cha TINYINT NOT NULL DEFAULT 10,
+  proficient_skills VARCHAR(500) NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (guild_id, user_id),
+  INDEX idx_dnd_characters_guild (guild_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS dnd_initiative (
+  guild_id VARCHAR(32) NOT NULL,
+  channel_id VARCHAR(32) NOT NULL,
+  user_id VARCHAR(32) NOT NULL,
+  name VARCHAR(100) NOT NULL,
+  initiative INT NOT NULL,
+  modifier INT NOT NULL DEFAULT 0,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (guild_id, channel_id, user_id),
+  INDEX idx_dnd_initiative_channel (guild_id, channel_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- v1.2.7 (2026-11-13): weather defaults (Open-Meteo, no key).
 --   ALTER TABLE guild_settings
 --     ADD COLUMN default_weather_location VARCHAR(128) NULL,
