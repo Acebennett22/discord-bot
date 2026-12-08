@@ -397,3 +397,13 @@ tbody tr:hover{background:rgba(255,255,255,.03)}
   .brand-wrap{flex-wrap:wrap}
   .hero .actions .btn{flex:1 1 100%;text-align:center}
 }
+
+/* User profile hover menu (header) — Logout lives under the avatar/name,
+   shown on hover or keyboard/touch focus instead of a standalone button. */
+.user-menu-wrap{position:relative;display:inline-flex;outline:none}
+.user-menu-wrap .user-chip{cursor:pointer}
+.user-menu{display:none;position:absolute;right:0;top:calc(100% + 8px);min-width:140px;background:var(--panel-solid);border:1px solid var(--border);border-radius:var(--radius-sm);padding:4px;box-shadow:var(--shadow);z-index:20}
+.user-menu-wrap:hover .user-menu,.user-menu-wrap:focus-within .user-menu{display:block}
+.user-menu form{margin:0}
+.user-menu .linklike{display:block;width:100%;text-align:left;padding:8px 12px;border-radius:6px}
+.user-menu .linklike:hover{background:rgba(255,255,255,.06)}
