@@ -6,6 +6,15 @@ in `package.json` is the source of truth for the current release — every
 version below must match a `package.json` version, and the dashboard
 `/version` page renders from this file.
 
+## [2.1.4] - 2026-12-08
+
+### Changed
+- Report a bug is now as easy to find as Add to Server (2.1.4). On the logged-out home page it was a small muted text link buried under the hero buttons; it is now a proper ghost button in the actions row right next to Add to Server, and the duplicate text link is gone. Logged-in users get the same button under "Your servers" on their home page. The Version page button already matched and is unchanged.
+- Privacy and Terms are linked in the header (2.1.4). The header nav now reads Wiki, Version, Privacy, Terms on every page, next to the user menu; the footer links stay as they were.
+
+### Deploy notes
+- Server needs `git pull` + restart BOTH the bot and the dashboard. No `npm install` (no dependency changed) and no `npm run deploy` (no new commands).
+
 ## [2.1.3] - 2026-12-08
 
 ### Added
