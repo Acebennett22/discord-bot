@@ -1,6 +1,6 @@
 {
   "name": "ace-discord-bot",
-  "version": "2.0.9",
+  "version": "2.1.0",
   "description": "Multi-file Discord bot for Ace — moderation, music, server status/monitoring, and fun/games. Built with discord.js v14 (CommonJS).",
   "main": "index.js",
   "scripts": {
