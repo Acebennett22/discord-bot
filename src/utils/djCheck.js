@@ -8,6 +8,7 @@
 const { PermissionsBitField } = require('discord.js');
 const { getGuildSettings } = require('./guildSettings');
 const { errorEmbed } = require('./embeds');
+const { ephemeralReplies } = require('./ephemeral');
 
 const DJ_ONLY_COMMANDS = ['skip', 'stop', 'pause', 'resume', 'filter', 'queue-clear'];
 
@@ -27,8 +28,9 @@ async function canUseMusic(member, guildId, commandName) {
 async function requireDJ(interaction, commandName) {
   // L-27: guild-only commands cannot run in DMs at all — say so plainly
   // instead of the misleading DJ-only error.
+  const ephemeral = await ephemeralReplies(interaction.guildId);
   if (!interaction.guild || !interaction.member) {
-    await interaction.reply({
+    await interaction.reply({ephemeral,
       embeds: [errorEmbed('Server only', 'Music commands only work in a server, not in DMs.')],
     }).catch(() => {});
     return false;
@@ -36,7 +38,7 @@ async function requireDJ(interaction, commandName) {
   if (await canUseMusic(interaction.member, interaction.guildId, commandName)) return true;
   const settings = await getGuildSettings(interaction.guildId);
   const role = interaction.guild?.roles.cache.get(settings.djRoleId);
-  await interaction.reply({
+  await interaction.reply({ephemeral,
     embeds: [errorEmbed('DJ only', `🎧 DJ mode is on — only members with the ${role ? `<@&${role.id}>` : 'DJ'} role (or admins) can use \`/${commandName}\` in this server.`)],
   }).catch(() => {});
   return false;

@@ -6,6 +6,7 @@ const { getPremiumSettings } = require('../../utils/premiumSettings');
 const { getGuildSettings } = require('../../utils/guildSettings');
 const { recordDailyClaim, streakBonus, milestoneFor } = require('../../utils/streaks');
 const inv = require('../../utils/inventory');
+const { ephemeralReplies } = require('../../utils/ephemeral');
 
 // Daily loot table (on top of the coin reward — see README "Daily items"):
 //   50.0%  +50–150 bonus coins
@@ -45,15 +46,16 @@ module.exports = {
     .setName('daily')
     .setDescription('Claim your daily coins (once every 24 hours).'),
   async execute(interaction) {
-    if (!interaction.guild) return interaction.reply({ embeds: [errorEmbed('Server only', 'Economy only works in a server.')] });
-    if (!db.isEnabled()) return interaction.reply({ embeds: [errorEmbed('Economy offline', 'The database is not connected, so daily rewards are unavailable right now.')] });
+    const ephemeral = await ephemeralReplies(interaction.guildId);
+    if (!interaction.guild) return interaction.reply({ephemeral, embeds: [errorEmbed('Server only', 'Economy only works in a server.')] });
+    if (!db.isEnabled()) return interaction.reply({ephemeral, embeds: [errorEmbed('Economy offline', 'The database is not connected, so daily rewards are unavailable right now.')] });
     const settings = await getPremiumSettings(interaction.guildId);
     const emoji = settings.economyCurrencyEmoji || '🪙';
     const name = settings.economyCurrencyName || 'coins';
     const bal = await getBalance(interaction.guildId, interaction.user.id);
     const remaining = cooldownRemaining(bal.last_daily, 24 * 60 * 60_000);
     if (remaining > 0) {
-      return interaction.reply({ embeds: [errorEmbed('Daily already claimed', `Come back in **${formatRemaining(remaining)}** for your next daily reward.`)] });
+      return interaction.reply({ephemeral, embeds: [errorEmbed('Daily already claimed', `Come back in **${formatRemaining(remaining)}** for your next daily reward.`)] });
     }
     const amount = randInt(settings.economyDailyMin, settings.economyDailyMax);
     // Atomic claim: only the invocation whose UPDATE flips last_daily
@@ -66,14 +68,14 @@ module.exports = {
     if (!claimed || claimed.affectedRows !== 1) {
       const fresh = await getBalance(interaction.guildId, interaction.user.id);
       const left = cooldownRemaining(fresh?.last_daily, 24 * 60 * 60_000);
-      return interaction.reply({ embeds: [errorEmbed('Daily already claimed', left > 0 ? `Come back in **${formatRemaining(left)}** for your next daily reward.` : 'Your daily reward was already claimed — try again.')] });
+      return interaction.reply({ephemeral, embeds: [errorEmbed('Daily already claimed', left > 0 ? `Come back in **${formatRemaining(left)}** for your next daily reward.` : 'Your daily reward was already claimed — try again.')] });
     }
     const paid = await addCoins(interaction.guildId, interaction.user.id, amount, 'daily', 'Daily reward');
     if (!paid) {
       // The claim stamped but the pay failed — roll the claim back so
       // the user can retry instead of losing the day.
       await db.query('UPDATE economy_users SET last_daily = ? WHERE guild_id = ? AND user_id = ?', [bal.last_daily || null, interaction.guildId, interaction.user.id]);
-      return interaction.reply({ embeds: [errorEmbed('Daily failed', 'Could not pay your daily reward — the database hiccuped. Try again.')] });
+      return interaction.reply({ephemeral, embeds: [errorEmbed('Daily failed', 'Could not pay your daily reward — the database hiccuped. Try again.')] });
     }
     // Daily streak (1.6.3): consecutive days scale the reward.
     const gSettings = await getGuildSettings(interaction.guildId).catch(() => null);
@@ -90,6 +92,6 @@ module.exports = {
       }
     }
     const loot = await grantDailyLoot(interaction, emoji, name);
-    return interaction.reply({ embeds: [successEmbed('Daily reward', `${emoji} You claimed **${amount} ${name}**!${bonus > 0 ? `\n🔥 **${streak}-day streak** (+${bonus} ${name} bonus, best: ${best})` : ''}${milestoneText}\n${loot}\nCome back tomorrow for more.`)]  });
+    return interaction.reply({ephemeral, embeds: [successEmbed('Daily reward', `${emoji} You claimed **${amount} ${name}**!${bonus > 0 ? `\n🔥 **${streak}-day streak** (+${bonus} ${name} bonus, best: ${best})` : ''}${milestoneText}\n${loot}\nCome back tomorrow for more.`)]  });
   },
 };

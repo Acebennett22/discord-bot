@@ -1,6 +1,7 @@
 const { SlashCommandBuilder, PermissionFlagsBits } = require('discord.js');
 const { getGuildSettings, setGuildSettings } = require('../../utils/guildSettings');
 const { successEmbed, errorEmbed } = require('../../utils/embeds');
+const { ephemeralReplies } = require('../../utils/ephemeral');
 
 module.exports = {
   data: new SlashCommandBuilder()
@@ -11,6 +12,7 @@ module.exports = {
     .addBooleanOption((o) => o.setName('only_skip').setDescription('On: only skip/stop/pause/resume/filter/queue-clear are DJ-gated'))
     .setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
   async execute(interaction) {
+    const ephemeral = await ephemeralReplies(interaction.guildId);
     const role = interaction.options.getRole('role');
     const enabled = interaction.options.getBoolean('enabled');
     const onlySkip = interaction.options.getBoolean('only_skip');
@@ -22,11 +24,11 @@ module.exports = {
     const djRoleId = patch.djRoleId ?? current.djRoleId;
     const djEnabled = patch.djEnabled ?? current.djEnabled;
     if (djEnabled && !djRoleId) {
-      return interaction.reply({ embeds: [errorEmbed('No DJ role set', 'Set a DJ role first — DJ mode cannot be enabled without one. Run `/dj-setup` with a role, then enable it.')] });
+      return interaction.reply({ephemeral, embeds: [errorEmbed('No DJ role set', 'Set a DJ role first — DJ mode cannot be enabled without one. Run `/dj-setup` with a role, then enable it.')] });
     }
     const { settings } = await setGuildSettings(interaction.guildId, patch);
     const djRole = settings.djRoleId ? `<@&${settings.djRoleId}>` : 'none';
-    return interaction.reply({
+    return interaction.reply({ephemeral,
       
       embeds: [successEmbed('DJ settings saved', [
         `**DJ mode:** ${settings.djEnabled ? '✅ on' : '❌ off'}`,

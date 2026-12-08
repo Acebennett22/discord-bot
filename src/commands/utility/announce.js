@@ -2,6 +2,7 @@ const { SlashCommandBuilder, PermissionFlagsBits, ChannelType } = require('disco
 const { successEmbed, errorEmbed, infoEmbed } = require('../../utils/embeds');
 const config = require('../../utils/config');
 const { logWarn } = require('../../utils/errorLogger');
+const { ephemeralReplies } = require('../../utils/ephemeral');
 
 // Admin-only announcement command (Manage Guild, same gate as the
 // moderation commands use via setDefaultMemberPermissions + runtime check).
@@ -31,11 +32,12 @@ module.exports = {
     .addBooleanOption((o) => o.setName('plain').setDescription('Send as plain text instead of an embed'))
     .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild),
   async execute(interaction) {
+    const ephemeral = await ephemeralReplies(interaction.guildId);
     if (!interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild)) {
-      return interaction.reply({ embeds: [errorEmbed('Admin only', 'You need the Manage Server permission to post announcements.')] });
+      return interaction.reply({ephemeral, embeds: [errorEmbed('Admin only', 'You need the Manage Server permission to post announcements.')] });
     }
     if (!interaction.guild) {
-      return interaction.reply({ embeds: [errorEmbed('Server only', 'Announcements can only be posted in a server.')] });
+      return interaction.reply({ephemeral, embeds: [errorEmbed('Server only', 'Announcements can only be posted in a server.')] });
     }
 
     const channel = interaction.options.getChannel('channel');
@@ -57,23 +59,23 @@ module.exports = {
 
     // Validate image URL.
     if (imageRaw && !IMAGE_URL.test(imageRaw.trim())) {
-      return interaction.reply({ embeds: [errorEmbed('Invalid image URL', 'The image must be an http(s) URL ending in .png, .jpg, .jpeg, .gif or .webp.')] });
+      return interaction.reply({ephemeral, embeds: [errorEmbed('Invalid image URL', 'The image must be an http(s) URL ending in .png, .jpg, .jpeg, .gif or .webp.')] });
     }
     const image = imageRaw ? imageRaw.trim() : null;
 
     // The ping role must be mentionable by the bot.
     const me = interaction.guild.members.me;
     if (pingRole && !pingRole.mentionable && !me?.permissions.has(PermissionFlagsBits.MentionEveryone)) {
-      return interaction.reply({ embeds: [errorEmbed('Role cannot be pinged', `I can't mention **${pingRole.name}** — that role is not mentionable and I don't have the Mention Everyone permission. Make the role mentionable or give me that permission and try again.`)] });
+      return interaction.reply({ephemeral, embeds: [errorEmbed('Role cannot be pinged', `I can't mention **${pingRole.name}** — that role is not mentionable and I don't have the Mention Everyone permission. Make the role mentionable or give me that permission and try again.`)] });
     }
 
     // The bot must be able to send (and embed, for embed mode) in the channel.
     const perms = channel.permissionsFor(me);
     if (!perms?.has(PermissionFlagsBits.ViewChannel) || !perms?.has(PermissionFlagsBits.SendMessages)) {
-      return interaction.reply({ embeds: [errorEmbed('Cannot post there', `I don't have permission to send messages in ${channel}.`)] });
+      return interaction.reply({ephemeral, embeds: [errorEmbed('Cannot post there', `I don't have permission to send messages in ${channel}.`)] });
     }
     if (!plain && !perms?.has(PermissionFlagsBits.EmbedLinks)) {
-      return interaction.reply({ embeds: [errorEmbed('Cannot post there', `I need the Embed Links permission in ${channel} to post an embed — or use the plain option instead.`)] });
+      return interaction.reply({ephemeral, embeds: [errorEmbed('Cannot post there', `I need the Embed Links permission in ${channel} to post an embed — or use the plain option instead.`)] });
     }
 
     const pingText = pingRole ? `${pingRole}` : '';
@@ -89,12 +91,12 @@ module.exports = {
         sent = await channel.send({ content: pingText || undefined, embeds: [embed] });
       }
       const link = `https://discord.com/channels/${interaction.guildId}/${channel.id}/${sent.id}`;
-      return interaction.reply({
+      return interaction.reply({ephemeral,
         embeds: [successEmbed('Announcement posted', `Posted in ${channel} — [jump to message](${link}).${colorNote}`)],
       });
     } catch (err) {
       await logWarn('announce: failed to send announcement', { commandName: 'announce', error: err.message });
-      return interaction.reply({ embeds: [errorEmbed('Announcement failed', `I couldn't post in ${channel} — check my permissions there and try again. (${err.message})`)] });
+      return interaction.reply({ephemeral, embeds: [errorEmbed('Announcement failed', `I couldn't post in ${channel} — check my permissions there and try again. (${err.message})`)] });
     }
   },
 };

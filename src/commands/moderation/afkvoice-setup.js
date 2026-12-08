@@ -2,6 +2,7 @@ const { SlashCommandBuilder, PermissionFlagsBits } = require('discord.js');
 const { successEmbed, errorEmbed } = require('../../utils/embeds');
 const db = require('../../utils/database');
 const { getGuildSettings, setGuildSettings } = require('../../utils/guildSettings');
+const { ephemeralReplies } = require('../../utils/ephemeral');
 
 module.exports = {
   data: new SlashCommandBuilder()
@@ -13,20 +14,21 @@ module.exports = {
     .addChannelOption((o) => o.setName('afk_channel').setDescription('Voice channel to move idle members to (blank = disconnect them)'))
     .addRoleOption((o) => o.setName('exempt_role').setDescription('Role that is never moved (e.g. staff)')),
   async execute(interaction) {
-    if (!db.isEnabled()) return interaction.reply({ embeds: [errorEmbed('Database unavailable', 'AFK voice needs MySQL.')] });
+    const ephemeral = await ephemeralReplies(interaction.guildId);
+    if (!db.isEnabled()) return interaction.reply({ephemeral, embeds: [errorEmbed('Database unavailable', 'AFK voice needs MySQL.')] });
     const patch = { afkVoiceEnabled: interaction.options.getBoolean('enabled') };
     const minutes = interaction.options.getInteger('minutes');
     if (minutes !== null) patch.afkVoiceMinutes = minutes;
     const channel = interaction.options.getChannel('afk_channel');
     if (channel) {
-      if (!channel.isVoiceBased()) return interaction.reply({ embeds: [errorEmbed('Not a voice channel', 'The AFK channel must be a voice channel.')] });
+      if (!channel.isVoiceBased()) return interaction.reply({ephemeral, embeds: [errorEmbed('Not a voice channel', 'The AFK channel must be a voice channel.')] });
       patch.afkVoiceChannelId = channel.id;
     }
     const role = interaction.options.getRole('exempt_role');
     if (role) patch.afkVoiceExemptRoleId = role.id;
     await setGuildSettings(interaction.guildId, patch);
     const settings = await getGuildSettings(interaction.guildId);
-    return interaction.reply({ embeds: [successEmbed('AFK voice kicks', [
+    return interaction.reply({ephemeral, embeds: [successEmbed('AFK voice kicks', [
       `Status: **${settings.afkVoiceEnabled ? 'enabled' : 'disabled'}**`,
       `Idle threshold: **${settings.afkVoiceMinutes} minutes** (muted/deafened continuously)`,
       `Move to: ${settings.afkVoiceChannelId ? `<#${settings.afkVoiceChannelId}>` : '**disconnect**'}`,

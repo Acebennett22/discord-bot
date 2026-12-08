@@ -8,6 +8,7 @@ const {
   resetNickname,
   describeDiscordError,
 } = require('../../utils/botIdentity');
+const { ephemeralReplies } = require('../../utils/ephemeral');
 
 module.exports = {
   data: new SlashCommandBuilder()
@@ -20,34 +21,35 @@ module.exports = {
     .addSubcommand((s) => s.setName('reset').setDescription('Clear the nickname back to the bot\'s global name (the picture is untouched).'))
     .setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
   async execute(interaction) {
-    if (!db.isEnabled()) return interaction.reply({ embeds: [errorEmbed('Database unavailable', 'Bot identity needs MySQL.')] });
+    const ephemeral = await ephemeralReplies(interaction.guildId);
+    if (!db.isEnabled()) return interaction.reply({ephemeral, embeds: [errorEmbed('Database unavailable', 'Bot identity needs MySQL.')] });
     const sub = interaction.options.getSubcommand();
 
     if (sub === 'set-name') {
       const name = interaction.options.getString('name');
       if (!name || name.length > 32) {
-        return interaction.reply({ embeds: [errorEmbed('Name too long', 'Nicknames can be at most 32 characters.')] });
+        return interaction.reply({ephemeral, embeds: [errorEmbed('Name too long', 'Nicknames can be at most 32 characters.')] });
       }
       const me = await fetchOwnMember(interaction.guild);
-      if (!me) return interaction.reply({ embeds: [errorEmbed('Could not find me', 'I could not find my own member in this server.')] });
+      if (!me) return interaction.reply({ephemeral, embeds: [errorEmbed('Could not find me', 'I could not find my own member in this server.')] });
       if (!me.permissions.has(PermissionFlagsBits.ChangeNickname)) {
-        return interaction.reply({ embeds: [errorEmbed('Missing permission', 'I need the **Change Nickname** permission in this server to change my nickname. Give my role that permission and try again.')] });
+        return interaction.reply({ephemeral, embeds: [errorEmbed('Missing permission', 'I need the **Change Nickname** permission in this server to change my nickname. Give my role that permission and try again.')] });
       }
       try {
         await me.setNickname(name);
       } catch (err) {
-        return interaction.reply({ embeds: [errorEmbed('Could not change my nickname', describeDiscordError(err))] });
+        return interaction.reply({ephemeral, embeds: [errorEmbed('Could not change my nickname', describeDiscordError(err))] });
       }
       const saveError = await setNicknameRow(interaction.guildId, name);
       if (saveError) {
-        return interaction.reply({ embeds: [successEmbed('Bot nickname set — for now', `In this server I'll now go by **${name}**. Other servers are unaffected.\n\n⚠️ I could not save it (${saveError.message || 'database error'}), so it may revert when I restart — try again in a bit.`)] });
+        return interaction.reply({ephemeral, embeds: [successEmbed('Bot nickname set — for now', `In this server I'll now go by **${name}**. Other servers are unaffected.\n\n⚠️ I could not save it (${saveError.message || 'database error'}), so it may revert when I restart — try again in a bit.`)] });
       }
-      return interaction.reply({ embeds: [successEmbed('Bot nickname set', `In this server I'll now go by **${name}**. Other servers are unaffected.`)] });
+      return interaction.reply({ephemeral, embeds: [successEmbed('Bot nickname set', `In this server I'll now go by **${name}**. Other servers are unaffected.`)] });
     }
 
     if (sub === 'show') {
       const me = await fetchOwnMember(interaction.guild);
-      if (!me) return interaction.reply({ embeds: [errorEmbed('Could not find me', 'I could not find my own member in this server.')] });
+      if (!me) return interaction.reply({ephemeral, embeds: [errorEmbed('Could not find me', 'I could not find my own member in this server.')] });
       const row = await getIdentity(interaction.guildId);
       const nickname = row?.nickname ?? me.nickname;
       const fields = [
@@ -58,22 +60,22 @@ module.exports = {
       const description = row
         ? 'This server has its own bot identity — other servers are unaffected.'
         : 'This server has no custom bot identity — I\'m using my global name and picture here. An admin can set a nickname with `/botidentity set-name`; the picture is set on the dashboard (Bot Identity tab).';
-      return interaction.reply({ embeds: [infoEmbed('Bot identity in this server', description, fields).setThumbnail(me.displayAvatarURL({ size: 256 }))] });
+      return interaction.reply({ephemeral, embeds: [infoEmbed('Bot identity in this server', description, fields).setThumbnail(me.displayAvatarURL({ size: 256 }))] });
     }
 
     // reset — nickname only. The avatar picture is dashboard-only, so a
     // reset here must never touch it.
     const me = await fetchOwnMember(interaction.guild);
-    if (!me) return interaction.reply({ embeds: [errorEmbed('Could not find me', 'I could not find my own member in this server.')] });
+    if (!me) return interaction.reply({ephemeral, embeds: [errorEmbed('Could not find me', 'I could not find my own member in this server.')] });
     const row = await getIdentity(interaction.guildId);
     const hasLive = me.nickname != null;
     if (!row?.nickname && !hasLive) {
-      return interaction.reply({ embeds: [infoEmbed('Nothing to reset', 'This server has no custom bot nickname — I\'m already using my global name here. (The picture is set on the dashboard, and reset does not touch it.)')] });
+      return interaction.reply({ephemeral, embeds: [infoEmbed('Nothing to reset', 'This server has no custom bot nickname — I\'m already using my global name here. (The picture is set on the dashboard, and reset does not touch it.)')] });
     }
     const { hadStored, errors } = await resetNickname(interaction.guild);
     if (errors.length) {
-      return interaction.reply({ embeds: [errorEmbed('Reset partly failed', `${errors.join('\n')}${hadStored ? '\n\nThe saved nickname was still cleared.' : ''}`)] });
+      return interaction.reply({ephemeral, embeds: [errorEmbed('Reset partly failed', `${errors.join('\n')}${hadStored ? '\n\nThe saved nickname was still cleared.' : ''}`)] });
     }
-    return interaction.reply({ embeds: [successEmbed('Bot nickname reset', 'I\'m back to my global name in this server. The picture is unchanged.')] });
+    return interaction.reply({ephemeral, embeds: [successEmbed('Bot nickname reset', 'I\'m back to my global name in this server. The picture is unchanged.')] });
   },
 };

@@ -6,6 +6,7 @@
 const { SlashCommandBuilder, PermissionFlagsBits } = require('discord.js');
 const { successEmbed, errorEmbed } = require('../../utils/embeds');
 const automod = require('../../utils/automod');
+const { ephemeralReplies } = require('../../utils/ephemeral');
 
 const ACTIONS = ['delete', 'warn', 'timeout', 'delete_warn', 'delete_timeout'];
 
@@ -30,8 +31,9 @@ module.exports = {
     ))
     .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild),
   async execute(interaction) {
+    const ephemeral = await ephemeralReplies(interaction.guildId);
     if (!interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild)) {
-      return interaction.reply({ embeds: [errorEmbed('Admin only', 'You need the Manage Server permission.')] });
+      return interaction.reply({ephemeral, embeds: [errorEmbed('Admin only', 'You need the Manage Server permission.')] });
     }
     const patch = {};
     const getBool = (name) => interaction.options.getBoolean(name);
@@ -48,7 +50,7 @@ module.exports = {
     if (action) patch.antispamAction = ACTIONS.includes(action) ? action : 'delete_warn';
     if (!Object.keys(patch).length) {
       const s = await automod.getSettings(interaction.guildId);
-      return interaction.reply({ embeds: [successEmbed('🛡️ Antispam — current settings', [
+      return interaction.reply({ephemeral, embeds: [successEmbed('🛡️ Antispam — current settings', [
         `Duplicate: ${s.dupEnabled ? `on (same message ${s.dupMax}× in 60s)` : 'off'}`,
         `Caps: ${s.capsEnabled ? `on (${s.capsPercent}%+ uppercase, ${s.capsMinLength}+ letters)` : 'off'}`,
         `Mentions: ${s.mentionEnabled ? `on (max ${s.mentionMax} per message)` : 'off'}`,
@@ -66,6 +68,6 @@ module.exports = {
       `Action on a hit: ${settings.antispamAction}`,
     ];
     if (!saved) lines.push('\n⚠️ MySQL is not connected — these settings are only kept in memory for this run.');
-    return interaction.reply({ embeds: [successEmbed('Antispam settings saved', lines.join('\n'))] });
+    return interaction.reply({ephemeral, embeds: [successEmbed('Antispam settings saved', lines.join('\n'))] });
   },
 };

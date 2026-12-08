@@ -3,15 +3,17 @@
 const { Events } = require('discord.js');
 const db = require('../utils/database');
 const { successEmbed, errorEmbed } = require('../utils/embeds');
+const { ephemeralReplies } = require('../utils/ephemeral');
 
 module.exports = {
   name: Events.InteractionCreate,
   async execute(interaction) {
+    const ephemeral = await ephemeralReplies(interaction.guildId);
     if (!interaction.isButton() || !interaction.customId.startsWith('levelremind:')) return;
     const [, levelStr, roleId] = interaction.customId.split(':');
     const targetLevel = parseInt(levelStr, 10);
     if (!db.isEnabled() || Number.isNaN(targetLevel) || !roleId) {
-      return interaction.reply({ embeds: [errorEmbed('Could not set reminder', 'Something went wrong — try again.')] });
+      return interaction.reply({ephemeral, embeds: [errorEmbed('Could not set reminder', 'Something went wrong — try again.')] });
     }
     // L-34: one INSERT with ON DUPLICATE KEY UPDATE against the new
     // UNIQUE KEY (guild_id, user_id, target_level) — the old
@@ -23,7 +25,7 @@ module.exports = {
       [interaction.guildId, interaction.user.id, targetLevel, roleId],
     );
     const role = interaction.guild.roles.cache.get(roleId);
-    return interaction.reply({
+    return interaction.reply({ephemeral,
       embeds: [successEmbed('Reminder set!', `🔔 I'll DM you when you hit **level ${targetLevel}** — that's when you earn the **${role ? role.name : 'reward'}** role.`)],
     });
   },

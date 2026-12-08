@@ -3,13 +3,15 @@ const { errorEmbed, infoEmbed } = require('../../utils/embeds');
 const db = require('../../utils/database');
 const { getUserInviteStats } = require('../../utils/inviteTracker');
 const inviteRewards = require('../../utils/inviteRewards');
+const { ephemeralReplies } = require('../../utils/ephemeral');
 
 module.exports = {
   data: new SlashCommandBuilder()
     .setName('myinviterewards')
     .setDescription('See your invite progress and the next milestone reward.'),
   async execute(interaction) {
-    if (!db.isEnabled()) return interaction.reply({ embeds: [errorEmbed('Database unavailable', 'Invite rewards need MySQL.')] });
+    const ephemeral = await ephemeralReplies(interaction.guildId);
+    if (!db.isEnabled()) return interaction.reply({ephemeral, embeds: [errorEmbed('Database unavailable', 'Invite rewards need MySQL.')] });
     const stats = await getUserInviteStats(interaction.guildId, interaction.user.id);
     const valid = stats?.valid_invites || 0;
     const rewards = await inviteRewards.getInviteRewards(interaction.guildId);
@@ -26,6 +28,6 @@ module.exports = {
     } else {
       lines.push('\nNo invite milestones are set up in this server yet.');
     }
-    return interaction.reply({ embeds: [infoEmbed('🎉 Your invite rewards', lines.join('\n'))] });
+    return interaction.reply({ephemeral, embeds: [infoEmbed('🎉 Your invite rewards', lines.join('\n'))] });
   },
 };

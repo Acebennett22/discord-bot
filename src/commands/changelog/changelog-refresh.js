@@ -12,6 +12,7 @@
 const { SlashCommandBuilder, MessageFlags, PermissionFlagsBits } = require('discord.js');
 const { errorEmbed, successEmbed } = require('../../utils/embeds');
 const { refreshChangelogForGuild } = require('../../utils/changelogPoster');
+const { ephemeralReplies } = require('../../utils/ephemeral');
 
 module.exports = {
   data: new SlashCommandBuilder()
@@ -21,9 +22,10 @@ module.exports = {
     .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
     .setDMPermission(false),
   async execute(interaction) {
-    if (!interaction.guild) return interaction.reply({ embeds: [errorEmbed('Server only', 'The changelog can only be re-posted in a server.')], flags: MessageFlags.Ephemeral });
+    const ephemeral = await ephemeralReplies(interaction.guildId);
+    if (!interaction.guild) return interaction.reply({ embeds: [errorEmbed('Server only', 'The changelog can only be re-posted in a server.')], ephemeral });
     if (!interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild)) {
-      return interaction.reply({ embeds: [errorEmbed('Not allowed', 'Only members with Manage Server can re-post the changelog.')], flags: MessageFlags.Ephemeral });
+      return interaction.reply({ embeds: [errorEmbed('Not allowed', 'Only members with Manage Server can re-post the changelog.')], ephemeral });
     }
     const version = interaction.options.getString('version')?.trim() || undefined;
     const result = await refreshChangelogForGuild(interaction.guild, version ? { version } : {});
@@ -33,20 +35,20 @@ module.exports = {
         ? `v${result.version} was posted to ${where}.`
         : `v${result.version} was posted to ${where} again with the current changelog text.`;
       if (result.deletedCount > 0) text += ` The previous post for v${result.version} was deleted.`;
-      return interaction.reply({ embeds: [successEmbed('Changelog re-posted', text)], flags: MessageFlags.Ephemeral });
+      return interaction.reply({ embeds: [successEmbed('Changelog re-posted', text)], ephemeral });
     }
     if (result.reason === 'no-channel') {
-      return interaction.reply({ embeds: [errorEmbed('No changelog channel', 'This server has no changelog channel set — pick one on the dashboard Log Channels tab first.')], flags: MessageFlags.Ephemeral });
+      return interaction.reply({ embeds: [errorEmbed('No changelog channel', 'This server has no changelog channel set — pick one on the dashboard Log Channels tab first.')], ephemeral });
     }
     if (result.reason === 'no-entry') {
-      return interaction.reply({ embeds: [errorEmbed('No changelog entry', `There is no changelog entry for v${result.version} — nothing to re-post.`)], flags: MessageFlags.Ephemeral });
+      return interaction.reply({ embeds: [errorEmbed('No changelog entry', `There is no changelog entry for v${result.version} — nothing to re-post.`)], ephemeral });
     }
     if (result.reason === 'channel-missing') {
-      return interaction.reply({ embeds: [errorEmbed('Channel missing', 'The saved changelog channel no longer exists in this server — pick another one on the dashboard first.')], flags: MessageFlags.Ephemeral });
+      return interaction.reply({ embeds: [errorEmbed('Channel missing', 'The saved changelog channel no longer exists in this server — pick another one on the dashboard first.')], ephemeral });
     }
     if (result.reason === 'channel-not-text') {
-      return interaction.reply({ embeds: [errorEmbed('Not a text channel', 'The saved changelog channel is not a text channel — pick another one on the dashboard first.')], flags: MessageFlags.Ephemeral });
+      return interaction.reply({ embeds: [errorEmbed('Not a text channel', 'The saved changelog channel is not a text channel — pick another one on the dashboard first.')], ephemeral });
     }
-    return interaction.reply({ embeds: [errorEmbed('Re-post failed', 'I could not post the changelog — check that I can see and send messages in the changelog channel and try again.')], flags: MessageFlags.Ephemeral });
+    return interaction.reply({ embeds: [errorEmbed('Re-post failed', 'I could not post the changelog — check that I can see and send messages in the changelog channel and try again.')], ephemeral });
   },
 };

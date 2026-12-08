@@ -6,6 +6,17 @@ in `package.json` is the source of truth for the current release — every
 version below must match a `package.json` version, and the dashboard
 `/version` page renders from this file.
 
+## [2.1.8] - 2026-12-08
+
+### Added
+- Ephemeral command replies, per server (2.1.8). Command replies are now only visible to the person who ran the command, which keeps channels quiet. Staff can turn it off in General settings ("Ephemeral command replies", on by default). Things the bot posts to a channel for everyone — announcements, polls, giveaways, game boards people play on — stay public. Ticket commands are the exception: every /ticket reply and ticket button flow (claim, reopen, add/remove user, close, ratings) stays visible to everyone, and the old 1.16.3 wrapper that forced ticket replies ephemeral is gone. The setting is a new `ephemeral_commands` column on `guild_settings`, added automatically on startup for live servers.
+
+### Fixed
+- Command embed footers now say Oracle Raven instead of Vikings Hall (2.1.8). The shared embed footer, the ship command, and suggestion embeds all read "Oracle Raven • /utility help" (or "Suggestion #N • Oracle Raven"), and the help embed title is now "🤖 Oracle Raven — Help". The AI chat persona still introduces itself as Vikings Hall Clerk — that is the bot's nickname in Vikings Hall, not a footer, so it was left alone.
+
+### Deploy notes
+- Server needs `git pull` + restart BOTH the bot and the dashboard. No `npm install` (no dependency changed) and no `npm run deploy` (no new commands).
+
 ## [2.1.7] - 2026-12-08
 
 ### Added

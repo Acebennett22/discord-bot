@@ -9,6 +9,7 @@ const { Events, MessageFlags, ModalBuilder, TextInputBuilder, TextInputStyle, Ac
 const { successEmbed, errorEmbed } = require('../utils/embeds');
 const { isTempChannel } = require('../utils/tempvc');
 const errorLogger = require('../utils/errorLogger');
+const { ephemeralReplies } = require('../utils/ephemeral');
 
 const BUTTON_PREFIX = 'tempvc_edit:';
 const MODAL_PREFIX = 'tempvc_edit_modal:';
@@ -33,6 +34,7 @@ module.exports = {
   name: Events.InteractionCreate,
   async execute(interaction) {
     // --- Edit button ---
+    const ephemeral = await ephemeralReplies(interaction.guildId);
     if (interaction.isButton() && interaction.customId.startsWith(BUTTON_PREFIX)) {
       if (interaction.user.bot) return;
       const channelId = interaction.customId.slice(BUTTON_PREFIX.length);
@@ -40,11 +42,11 @@ module.exports = {
       try {
         const owner = await checkOwner(interaction, channelId);
         if (!owner.ok) {
-          return interaction.reply({ flags: MessageFlags.Ephemeral, embeds: [errorEmbed('Not your channel', owner.reason === 'not-temp' ? 'That is not a temp voice channel.' : 'Only the channel owner can edit it. Use /tempvc claim if the owner left.')] });
+          return interaction.reply({ ephemeral, embeds: [errorEmbed('Not your channel', owner.reason === 'not-temp' ? 'That is not a temp voice channel.' : 'Only the channel owner can edit it. Use /tempvc claim if the owner left.')] });
         }
         const channel = await fetchTempChannel(interaction, channelId);
         if (!channel) {
-          return interaction.reply({ flags: MessageFlags.Ephemeral, embeds: [errorEmbed('Channel gone', 'That temp channel no longer exists.')] });
+          return interaction.reply({ ephemeral, embeds: [errorEmbed('Channel gone', 'That temp channel no longer exists.')] });
         }
         const modal = new ModalBuilder()
           .setCustomId(`${MODAL_PREFIX}${channelId}`)
@@ -72,7 +74,7 @@ module.exports = {
       } catch (err) {
         await errorLogger.log({ level: 'error', guildId: interaction.guildId, commandName: 'tempvc-edit-button', message: `Temp VC Edit button failed: ${err?.message || err}`, stack: err?.stack }).catch(() => {});
         if (!interaction.replied && !interaction.deferred) {
-          await interaction.reply({ flags: MessageFlags.Ephemeral, embeds: [errorEmbed('Could not do that', PERMS_ERROR)] }).catch(() => {});
+          await interaction.reply({ ephemeral, embeds: [errorEmbed('Could not do that', PERMS_ERROR)] }).catch(() => {});
         }
       }
       return;
@@ -86,35 +88,35 @@ module.exports = {
       try {
         const owner = await checkOwner(interaction, channelId);
         if (!owner.ok) {
-          return interaction.reply({ flags: MessageFlags.Ephemeral, embeds: [errorEmbed('Not your channel', owner.reason === 'not-temp' ? 'That is not a temp voice channel.' : 'Only the channel owner can edit it. Use /tempvc claim if the owner left.')] });
+          return interaction.reply({ ephemeral, embeds: [errorEmbed('Not your channel', owner.reason === 'not-temp' ? 'That is not a temp voice channel.' : 'Only the channel owner can edit it. Use /tempvc claim if the owner left.')] });
         }
         const channel = await fetchTempChannel(interaction, channelId);
         if (!channel) {
-          return interaction.reply({ flags: MessageFlags.Ephemeral, embeds: [errorEmbed('Channel gone', 'That temp channel no longer exists.')] });
+          return interaction.reply({ ephemeral, embeds: [errorEmbed('Channel gone', 'That temp channel no longer exists.')] });
         }
         const name = interaction.fields.getTextInputValue('name').trim();
         if (!name) {
-          return interaction.reply({ flags: MessageFlags.Ephemeral, embeds: [errorEmbed('Bad name', 'Give the channel a name.')] });
+          return interaction.reply({ ephemeral, embeds: [errorEmbed('Bad name', 'Give the channel a name.')] });
         }
         const limitRaw = interaction.fields.getTextInputValue('limit').trim();
         if (!/^\d+$/.test(limitRaw)) {
-          return interaction.reply({ flags: MessageFlags.Ephemeral, embeds: [errorEmbed('Bad limit', 'User limit must be a whole number from 0 to 99 (0 = unlimited).')] });
+          return interaction.reply({ ephemeral, embeds: [errorEmbed('Bad limit', 'User limit must be a whole number from 0 to 99 (0 = unlimited).')] });
         }
         const limit = Number.parseInt(limitRaw, 10);
         if (limit < 0 || limit > 99) {
-          return interaction.reply({ flags: MessageFlags.Ephemeral, embeds: [errorEmbed('Bad limit', 'User limit must be a whole number from 0 to 99 (0 = unlimited).')] });
+          return interaction.reply({ ephemeral, embeds: [errorEmbed('Bad limit', 'User limit must be a whole number from 0 to 99 (0 = unlimited).')] });
         }
         try {
           await channel.setName(name);
           await channel.setUserLimit(limit);
         } catch {
-          return interaction.reply({ flags: MessageFlags.Ephemeral, embeds: [errorEmbed('Could not do that', PERMS_ERROR)] });
+          return interaction.reply({ ephemeral, embeds: [errorEmbed('Could not do that', PERMS_ERROR)] });
         }
-        return interaction.reply({ flags: MessageFlags.Ephemeral, embeds: [successEmbed('Channel updated', `Renamed to **${name}** with a user limit of **${limit === 0 ? 'unlimited' : limit}**.`)] });
+        return interaction.reply({ ephemeral, embeds: [successEmbed('Channel updated', `Renamed to **${name}** with a user limit of **${limit === 0 ? 'unlimited' : limit}**.`)] });
       } catch (err) {
         await errorLogger.log({ level: 'error', guildId: interaction.guildId, commandName: 'tempvc-edit-modal', message: `Temp VC Edit modal failed: ${err?.message || err}`, stack: err?.stack }).catch(() => {});
         if (!interaction.replied && !interaction.deferred) {
-          await interaction.reply({ flags: MessageFlags.Ephemeral, embeds: [errorEmbed('Could not do that', PERMS_ERROR)] }).catch(() => {});
+          await interaction.reply({ ephemeral, embeds: [errorEmbed('Could not do that', PERMS_ERROR)] }).catch(() => {});
         }
       }
     }

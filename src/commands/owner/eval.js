@@ -12,17 +12,19 @@ module.exports = {
     .setDescription('Owner only: evaluate a JavaScript snippet. DANGEROUS — owner only for a reason.')
     .addStringOption((o) => o.setName('code').setDescription('JavaScript to evaluate').setRequired(true)),
   async execute(interaction) {
+    const ephemeral = await ephemeralReplies(interaction.guildId);
     if (!(await requireOwner(interaction))) return;
     const code = interaction.options.getString('code');
-    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+    await interaction.deferReply({ ephemeral });
     try {
       // eslint-disable-next-line no-eval
       let result = eval(code);
       if (result instanceof Promise) result = await result;
       const output = typeof result === 'string' ? result : require('util').inspect(result, { depth: 1 });
-      await interaction.editReply({ embeds: [infoEmbed('Eval result', `\`\`\`js\n${clean(output) || '(no output)'}\n\`\`\``)] });
+      await interaction.editReply({ephemeral, embeds: [infoEmbed('Eval result', `\`\`\`js\n${clean(output) || '(no output)'}\n\`\`\``)] });
     } catch (err) {
-      await interaction.editReply({ embeds: [errorEmbed('Eval error', `\`\`\`js\n${clean(err.message || err)}\n\`\`\``)] });
+      await interaction.editReply({ephemeral, embeds: [errorEmbed('Eval error', `\`\`\`js\n${clean(err.message || err)}\n\`\`\``)] });
     }
   },
 };
+const { ephemeralReplies } = require('../../utils/ephemeral');

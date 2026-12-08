@@ -5,6 +5,7 @@ const { fetchLogChannel } = require('../utils/logChannels');
 const { isCommandEnabled } = require('../utils/featureToggles');
 const { resolveChild } = require('../handlers/consolidate');
 const errorLogger = require('../utils/errorLogger');
+const { ephemeralReplies } = require('../utils/ephemeral');
 
 const MODERATION_COMMANDS = new Set(['kick', 'ban', 'timeout', 'warn', 'clear', 'unban']);
 
@@ -30,6 +31,7 @@ module.exports = {
     // Autocomplete: route through the same subcommand lookup to the child's
     // autocomplete handler (e.g. /economy job). Previously nothing handled
     // autocomplete interactions at all, so job autocomplete was dead.
+    const ephemeral = await ephemeralReplies(interaction.guildId);
     if (interaction.isAutocomplete()) {
       const command = client.commands.get(interaction.commandName);
       if (!command) return;
@@ -57,7 +59,7 @@ module.exports = {
       // Guarded: if the toggle lookup was slow the interaction may already
       // be expired (10062 Unknown interaction) — there is nobody left to
       // tell, so a dead reply must never throw out of the handler.
-      await interaction.reply({ embeds: [errorEmbed('Disabled', why)] }).catch(() => {});
+      await interaction.reply({ephemeral, embeds: [errorEmbed('Disabled', why)] }).catch(() => {});
       // Log the attempt like any other execution: a disabled command used
       // to return before logCommand, so the attempt was invisible in the
       // command logs and the usage counters.
@@ -80,7 +82,7 @@ module.exports = {
       success = false;
       errorMessage = err.message;
       await errorLogger.log({ level: 'error', guildId: interaction.guildId, commandName: effectiveName, userId: interaction.user.id, message: `/${effectiveName} failed: ${err.message}`, stack: err.stack, context: { channelId: interaction.channelId } });
-      const payload = { embeds: [errorEmbed('Command error', 'Something went wrong running that command.')] };
+      const payload = { ephemeral, embeds: [errorEmbed('Command error', 'Something went wrong running that command.')] };
       if (interaction.replied || interaction.deferred) await interaction.followUp(payload).catch(() => {});
       else await interaction.reply(payload).catch(() => {});
     }

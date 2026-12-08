@@ -1167,7 +1167,7 @@ app.post('/api/guilds/:id/settings', requireAuth, requireGuildAccess, async (req
   // arrive as 'on' instead of JSON true. Normalize, and redirect back to
   // the settings page with ?saved=1 instead of returning JSON.
   const isFormPost = req.is('application/x-www-form-urlencoded');
-  for (const k of ['serverStatsEnabled', 'levelUpMessages', 'welcomeEnabled', 'goodbyeEnabled', 'verificationEnabled', 'welcomeImageEnabled', 'welcomeImageOnly', 'aiEnabled', 'modmailEnabled', 'djEnabled', 'djOnlySkip', 'music247Enabled', 'robberyEnabled', 'newMemberLinkEnabled', 'welcomeDmEnabled', 'antinukeEnabled', 'afkVoiceEnabled', 'afkAutocreateEnabled', 'reengageEnabled']) if (body[k] === 'on') body[k] = 'true';
+  for (const k of ['serverStatsEnabled', 'levelUpMessages', 'welcomeEnabled', 'goodbyeEnabled', 'verificationEnabled', 'welcomeImageEnabled', 'welcomeImageOnly', 'aiEnabled', 'modmailEnabled', 'djEnabled', 'djOnlySkip', 'music247Enabled', 'robberyEnabled', 'newMemberLinkEnabled', 'welcomeDmEnabled', 'antinukeEnabled', 'afkVoiceEnabled', 'afkAutocreateEnabled', 'reengageEnabled', 'ephemeralCommands']) if (body[k] === 'on') body[k] = 'true';
   const { channels, roles } = await guildChannelsRoles(req.params.id).catch(() => ({ channels: [], roles: [] }));
   const channelIds = new Set(channels.map((c) => c.id));
   const roleIds = new Set(roles.map((r) => r.id));
@@ -1352,6 +1352,8 @@ app.post('/api/guilds/:id/settings', requireAuth, requireGuildAccess, async (req
   if ('imageStarboardChannelId' in body) setChannel('imageStarboardChannelId', body.imageStarboardChannelId);
   if ('imageStarboardThreshold' in body) setInt('imageStarboardThreshold', body.imageStarboardThreshold, 1, 25);
   if ('afkAutocreateEnabled' in body) patch.afkAutocreateEnabled = body.afkAutocreateEnabled === true || body.afkAutocreateEnabled === 'true';
+  // 2.1.8: ephemeral command replies toggle (General settings).
+  if ('ephemeralCommands' in body) patch.ephemeralCommands = body.ephemeralCommands === true || body.ephemeralCommands === 'true';
   if ('afkChannelId' in body) {
     const v = body.afkChannelId;
     if (v === '' || channels.some((c) => c.id === v && c.type === 2)) patch.afkChannelId = v || '';

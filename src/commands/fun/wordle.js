@@ -2,6 +2,7 @@ const { SlashCommandBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, Modal
 const { successEmbed, errorEmbed, infoEmbed } = require('../../utils/embeds');
 const db = require('../../utils/database');
 const wordle = require('../../utils/wordle');
+const { ephemeralReplies } = require('../../utils/ephemeral');
 
 function boardEmbed(game, guildName) {
   const done = game.won || game.attempts >= wordle.MAX_GUESSES;
@@ -30,9 +31,11 @@ module.exports = {
     .setName('wordle')
     .setDescription("Play today's Wordle — one word per server per day, 6 guesses."),
   async execute(interaction) {
-    if (!db.isEnabled()) return interaction.reply({ embeds: [errorEmbed('Database unavailable', 'Wordle needs MySQL.')] });
+    const ephemeral = await ephemeralReplies(interaction.guildId);
+    if (!db.isEnabled()) return interaction.reply({ephemeral, embeds: [errorEmbed('Database unavailable', 'Wordle needs MySQL.')] });
     const game = await wordle.getOrCreateGame(interaction.guildId, interaction.user.id);
     const done = game.won || game.attempts >= wordle.MAX_GUESSES;
+    // 2.1.8: stays public — initial wordle board.
     return interaction.reply({
       embeds: [boardEmbed(game, interaction.guild?.name || 'Wordle')],
       components: done ? [] : [guessRow()],

@@ -2,6 +2,7 @@ const { SlashCommandBuilder, PermissionFlagsBits } = require('discord.js');
 const { successEmbed, errorEmbed } = require('../../utils/embeds');
 const db = require('../../utils/database');
 const { getGuildSettings, setGuildSettings } = require('../../utils/guildSettings');
+const { ephemeralReplies } = require('../../utils/ephemeral');
 
 module.exports = {
   data: new SlashCommandBuilder()
@@ -12,18 +13,19 @@ module.exports = {
     .addChannelOption((o) => o.setName('afk_channel').setDescription('Primary AFK voice channel'))
     .addIntegerOption((o) => o.setName('max_users').setDescription('Users in the primary channel before a second opens (default 10)').setMinValue(2).setMaxValue(99)),
   async execute(interaction) {
-    if (!db.isEnabled()) return interaction.reply({ embeds: [errorEmbed('Database unavailable', 'AFK auto-create needs MySQL.')] });
+    const ephemeral = await ephemeralReplies(interaction.guildId);
+    if (!db.isEnabled()) return interaction.reply({ephemeral, embeds: [errorEmbed('Database unavailable', 'AFK auto-create needs MySQL.')] });
     const patch = { afkAutocreateEnabled: interaction.options.getBoolean('enabled') };
     const channel = interaction.options.getChannel('afk_channel');
     if (channel) {
-      if (!channel.isVoiceBased()) return interaction.reply({ embeds: [errorEmbed('Not a voice channel', 'The AFK channel must be a voice channel.')] });
+      if (!channel.isVoiceBased()) return interaction.reply({ephemeral, embeds: [errorEmbed('Not a voice channel', 'The AFK channel must be a voice channel.')] });
       patch.afkChannelId = channel.id;
     }
     const max = interaction.options.getInteger('max_users');
     if (max !== null) patch.afkMaxUsers = max;
     await setGuildSettings(interaction.guildId, patch);
     const settings = await getGuildSettings(interaction.guildId);
-    return interaction.reply({ embeds: [successEmbed('AFK channel auto-create', [
+    return interaction.reply({ephemeral, embeds: [successEmbed('AFK channel auto-create', [
       `Status: **${settings.afkAutocreateEnabled ? 'enabled' : 'disabled'}**`,
       `Primary AFK channel: ${settings.afkChannelId ? `<#${settings.afkChannelId}>` : 'not set'}`,
       `Second channel ("AFK 2") opens at **${settings.afkMaxUsers}** users and is deleted when it empties.`,

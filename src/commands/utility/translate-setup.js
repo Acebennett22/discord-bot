@@ -2,6 +2,7 @@ const { SlashCommandBuilder, PermissionFlagsBits, ChannelType } = require('disco
 const { successEmbed, errorEmbed } = require('../../utils/embeds');
 const db = require('../../utils/database');
 const translate = require('../../utils/translate');
+const { ephemeralReplies } = require('../../utils/ephemeral');
 
 module.exports = {
   data: new SlashCommandBuilder()
@@ -12,11 +13,12 @@ module.exports = {
     .addBooleanOption((o) => o.setName('enabled').setDescription('Enable or disable auto-translation'))
     .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild),
   async execute(interaction) {
-    if (!db.isEnabled()) return interaction.reply({ embeds: [errorEmbed('Database unavailable', 'Auto-translate needs MySQL.')] });
+    const ephemeral = await ephemeralReplies(interaction.guildId);
+    if (!db.isEnabled()) return interaction.reply({ephemeral, embeds: [errorEmbed('Database unavailable', 'Auto-translate needs MySQL.')] });
     const channel = interaction.options.getChannel('channel');
     const target = (interaction.options.getString('target') || 'en').toLowerCase();
     if (!translate.SUPPORTED[target]) {
-      return interaction.reply({ embeds: [errorEmbed('Unsupported language', `Supported codes: ${Object.keys(translate.SUPPORTED).join(', ')}.`)] });
+      return interaction.reply({ephemeral, embeds: [errorEmbed('Unsupported language', `Supported codes: ${Object.keys(translate.SUPPORTED).join(', ')}.`)] });
     }
     const enabled = interaction.options.getBoolean('enabled');
     const cur = await translate.getTranslateSettings(interaction.guildId);
@@ -27,6 +29,6 @@ module.exports = {
       channels: [...channels],
       targetLang: target,
     });
-    return interaction.reply({ embeds: [successEmbed('Auto-translate set up', `🌐 Messages in <#${channel.id}> will be auto-translated into **${translate.SUPPORTED[target]}**. Use /translate-setup again to add more channels.`)] });
+    return interaction.reply({ephemeral, embeds: [successEmbed('Auto-translate set up', `🌐 Messages in <#${channel.id}> will be auto-translated into **${translate.SUPPORTED[target]}**. Use /translate-setup again to add more channels.`)] });
   },
 };

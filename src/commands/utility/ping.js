@@ -1,17 +1,19 @@
 const { SlashCommandBuilder } = require('discord.js');
 const { infoEmbed } = require('../../utils/embeds');
+const { ephemeralReplies } = require('../../utils/ephemeral');
 
 module.exports = {
   data: new SlashCommandBuilder().setName('ping').setDescription('Check the bot\'s latency — shard-aware, lists every shard.'),
   async execute(interaction) {
-    const response = await interaction.reply({  embeds: [infoEmbed('Ping', 'Measuring…')], withResponse: true });
+    const ephemeral = await ephemeralReplies(interaction.guildId);
+    const response = await interaction.reply({ephemeral,  embeds: [infoEmbed('Ping', 'Measuring…')], withResponse: true });
     const sent = response.resource?.message;
     const roundTrip = sent ? sent.createdTimestamp - interaction.createdTimestamp : 0;
     const client = interaction.client;
     const shard = client.shard;
 
     if (!shard) {
-      return interaction.editReply({ embeds: [infoEmbed('Pong! 🏓', [
+      return interaction.editReply({ephemeral, embeds: [infoEmbed('Pong! 🏓', [
         '**Mode:** Unsharded (single process)',
         `**Round-trip:** ${roundTrip}ms`,
         `**API heartbeat:** ${client.ws.ping}ms`,
@@ -35,7 +37,7 @@ module.exports = {
     const avg = pings.length ? Math.round(pings.reduce((a, b) => a + b, 0) / pings.length) : null;
     const fields = [{ name: `Shards (${shard.count}) — ▶ = this shard`, value: lines.join('\n') || 'Could not fetch shard pings.' }];
     if (avg != null) fields.push({ name: 'Average ping', value: `${avg}ms`, inline: true });
-    return interaction.editReply({ embeds: [infoEmbed('Pong! 🏓', [
+    return interaction.editReply({ephemeral, embeds: [infoEmbed('Pong! 🏓', [
       `**This shard:** ${myShardId} of ${shard.count}`,
       `**Round-trip (this shard):** ${roundTrip}ms`,
       `**API heartbeat (this shard):** ${client.ws.ping}ms`,

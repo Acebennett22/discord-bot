@@ -1,6 +1,7 @@
 const { SlashCommandBuilder, PermissionFlagsBits } = require('discord.js');
 const { successEmbed } = require('../../utils/embeds');
 const { setGuildSettings } = require('../../utils/guildSettings');
+const { ephemeralReplies } = require('../../utils/ephemeral');
 
 module.exports = {
   data: new SlashCommandBuilder()
@@ -13,18 +14,19 @@ module.exports = {
     ))
     .setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
   async execute(interaction) {
+    const ephemeral = await ephemeralReplies(interaction.guildId);
     const location = interaction.options.getString('location');
     const units = interaction.options.getString('units');
     const patch = {};
     if (location !== null) patch.defaultWeatherLocation = location || '';
     if (units) patch.weatherUnits = units;
     if (!Object.keys(patch).length) {
-      return interaction.reply({ embeds: [successEmbed('Weather defaults', 'Nothing to change — give a location, units, or both.')] });
+      return interaction.reply({ephemeral, embeds: [successEmbed('Weather defaults', 'Nothing to change — give a location, units, or both.')] });
     }
     await setGuildSettings(interaction.guildId, patch);
     const bits = [];
     if (location !== null) bits.push(`Default location: **${location || 'cleared'}**`);
     if (units) bits.push(`Default units: **${units === 'metric' ? 'Metric (°C, km/h)' : 'Imperial (°F, mph)'}**`);
-    return interaction.reply({ embeds: [successEmbed('Weather defaults saved', `${bits.join('\n')}\n/weather and /forecast with no location will use the default.`)] });
+    return interaction.reply({ephemeral, embeds: [successEmbed('Weather defaults saved', `${bits.join('\n')}\n/weather and /forecast with no location will use the default.`)] });
   },
 };

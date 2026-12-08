@@ -5,14 +5,16 @@ const staff = require('../../utils/staff');
 const { getGuildSettings } = require('../../utils/guildSettings');
 const { parseWhitelist } = require('../../utils/antinuke');
 const { resolveLogChannel } = require('../../utils/logChannels');
+const { ephemeralReplies } = require('../../utils/ephemeral');
 
 module.exports = {
   data: new SlashCommandBuilder()
     .setName('antinuke-status')
     .setDescription('Staff only: show anti-nuke settings and recent anti-nuke events.'),
   async execute(interaction) {
-    if (!interaction.guild) return interaction.reply({ embeds: [errorEmbed('Server only', 'Anti-nuke status is per server.')] });
-    if (!(await staff.isStaff(interaction.user.id))) return interaction.reply({ embeds: [errorEmbed('Staff only', 'This command is for the bot owner and approved staff.')] });
+    const ephemeral = await ephemeralReplies(interaction.guildId);
+    if (!interaction.guild) return interaction.reply({ephemeral, embeds: [errorEmbed('Server only', 'Anti-nuke status is per server.')] });
+    if (!(await staff.isStaff(interaction.user.id))) return interaction.reply({ephemeral, embeds: [errorEmbed('Staff only', 'This command is for the bot owner and approved staff.')] });
     const settings = await getGuildSettings(interaction.guildId);
     const whitelist = parseWhitelist(settings.antInukeWhitelistRoles);
     const enabled = settings.antInukeEnabled ?? false;
@@ -34,7 +36,7 @@ module.exports = {
         });
       }
     }
-    return interaction.reply({ embeds: [infoEmbed('🛡️ Anti-nuke status',
+    return interaction.reply({ephemeral, embeds: [infoEmbed('🛡️ Anti-nuke status',
       `**Enabled:** ${enabled ? 'Yes' : 'No'}\n**Action:** ${action}\n**Threshold:** ${threshold} destructive actions in 60s\n**Whitelisted roles:** ${whitelist.length ? whitelist.map((id) => `<@&${id}>`).join(', ') : 'None'}\n**Log channel:** ${antinukeLogChannelId ? `<#${antinukeLogChannelId}>` : 'Not set'}`,
       [{ name: 'Recent events (last 10)', value: eventLines.join('\n').slice(0, 1000) }])] });
   },

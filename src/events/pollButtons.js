@@ -11,10 +11,12 @@ const { Events, MessageFlags } = require('discord.js');
 const { getPollByMessage, setVote, removeVote, refreshPollMessage } = require('../utils/polls');
 const { successEmbed, errorEmbed } = require('../utils/embeds');
 const errorLogger = require('../utils/errorLogger');
+const { ephemeralReplies } = require('../utils/ephemeral');
 
 module.exports = {
   name: Events.InteractionCreate,
   async execute(interaction) {
+    const ephemeral = await ephemeralReplies(interaction.guildId);
     if (!interaction.isButton()) return;
     if (!interaction.customId.startsWith('poll_vote:')) return;
     const parts = interaction.customId.split(':');
@@ -25,15 +27,15 @@ module.exports = {
     if (!Number.isInteger(idx)) return;
     // Defer first: the vote is a database write + a message edit, and a
     // slow database must not blow the 3s interaction window.
-    await interaction.deferReply({ flags: MessageFlags.Ephemeral }).catch(() => {});
+    await interaction.deferReply({ ephemeral }).catch(() => {});
     const guildId = interaction.guildId;
     try {
       const poll = await getPollByMessage(messageId);
       if (!poll || poll.guild_id !== guildId || !poll.buttons) {
-        return interaction.editReply({ embeds: [errorEmbed('Poll not found', 'That poll no longer exists.')] }).catch(() => {});
+        return interaction.editReply({ephemeral, embeds: [errorEmbed('Poll not found', 'That poll no longer exists.')] }).catch(() => {});
       }
       if (poll.ended || idx < 0 || idx >= poll.options.length) {
-        return interaction.editReply({ embeds: [errorEmbed('Poll closed', poll.ended ? 'This poll has ended — votes are closed.' : 'That option no longer exists on this poll.')] }).catch(() => {});
+        return interaction.editReply({ephemeral, embeds: [errorEmbed('Poll closed', poll.ended ? 'This poll has ended — votes are closed.' : 'That option no longer exists on this poll.')] }).catch(() => {});
       }
       const previous = poll.votes[interaction.user.id];
       if (previous === idx) {
@@ -42,17 +44,17 @@ module.exports = {
         delete poll.votes[interaction.user.id];
         const fresh = (await getPollByMessage(messageId)) || poll;
         await refreshPollMessage(interaction.client, fresh);
-        return interaction.editReply({ embeds: [successEmbed('Vote removed', `You removed your vote for **${poll.options[idx]}**.`)] }).catch(() => {});
+        return interaction.editReply({ephemeral, embeds: [successEmbed('Vote removed', `You removed your vote for **${poll.options[idx]}**.`)] }).catch(() => {});
       }
       await setVote(poll, interaction.user.id, idx);
       poll.votes[interaction.user.id] = idx;
       const fresh = (await getPollByMessage(messageId)) || poll;
       await refreshPollMessage(interaction.client, fresh);
-      return interaction.editReply({ embeds: [successEmbed('Vote counted', `You voted for **${poll.options[idx]}**.`)] }).catch(() => {});
+      return interaction.editReply({ephemeral, embeds: [successEmbed('Vote counted', `You voted for **${poll.options[idx]}**.`)] }).catch(() => {});
     } catch (err) {
       await errorLogger.log({ level: 'error', guildId, commandName: 'poll-vote-button', message: `Poll button vote failed: ${err?.message || err}`, stack: err?.stack }).catch(() => {});
       if (interaction.deferred || interaction.replied) {
-        await interaction.editReply({ embeds: [errorEmbed('Vote failed', 'Something went wrong saving your vote — try again.')] }).catch(() => {});
+        await interaction.editReply({ephemeral, embeds: [errorEmbed('Vote failed', 'Something went wrong saving your vote — try again.')] }).catch(() => {});
       }
     }
   },

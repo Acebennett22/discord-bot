@@ -1,5 +1,6 @@
 const { SlashCommandBuilder } = require('discord.js');
 const { infoEmbed } = require('../../utils/embeds');
+const { ephemeralReplies } = require('../../utils/ephemeral');
 
 const CHOICES = ['rock', 'paper', 'scissors'];
 const EMOJI = { rock: '🪨 Rock', paper: '📄 Paper', scissors: '✂️ Scissors' };
@@ -15,12 +16,13 @@ module.exports = {
         { name: 'Scissors', value: 'scissors' },
       )),
   async execute(interaction) {
+    const ephemeral = await ephemeralReplies(interaction.guildId);
     const user = interaction.options.getString('choice');
     const bot = CHOICES[Math.floor(Math.random() * CHOICES.length)];
     let result;
     if (user === bot) result = "It's a draw!";
     else if ((user === 'rock' && bot === 'scissors') || (user === 'paper' && bot === 'rock') || (user === 'scissors' && bot === 'paper')) result = 'You win! 🎉';
     else result = 'I win! 😎';
-    return interaction.reply({  embeds: [infoEmbed('Rock, Paper, Scissors', `You: ${EMOJI[user]}\nMe: ${EMOJI[bot]}\n**${result}**`)] });
+    return interaction.reply({ephemeral,  embeds: [infoEmbed('Rock, Paper, Scissors', `You: ${EMOJI[user]}\nMe: ${EMOJI[bot]}\n**${result}**`)] });
   },
 };

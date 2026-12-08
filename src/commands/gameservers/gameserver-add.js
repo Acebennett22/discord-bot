@@ -2,6 +2,7 @@ const { SlashCommandBuilder, PermissionFlagsBits } = require('discord.js');
 const { successEmbed, errorEmbed } = require('../../utils/embeds');
 const db = require('../../utils/database');
 const { providers } = require('../../utils/gameServers');
+const { ephemeralReplies } = require('../../utils/ephemeral');
 
 module.exports = {
   data: new SlashCommandBuilder()
@@ -15,10 +16,11 @@ module.exports = {
     .addChannelOption((o) => o.setName('notify_channel').setDescription('Channel for online/offline alerts (optional)'))
     .setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
   async execute(interaction) {
-    if (!db.isEnabled()) return interaction.reply({ embeds: [errorEmbed('Database unavailable', 'Tracked game servers are stored in MySQL.')] });
+    const ephemeral = await ephemeralReplies(interaction.guildId);
+    if (!db.isEnabled()) return interaction.reply({ephemeral, embeds: [errorEmbed('Database unavailable', 'Tracked game servers are stored in MySQL.')] });
     const provider = interaction.options.getString('provider');
     if (provider === 'manual') {
-      return interaction.reply({ embeds: [infoEmbed('Manual provider', 'The "manual" provider has no query protocol (e.g. The Isle) — add it in config.json `gameServers.custom` as an informational entry instead; DB tracking is for queryable servers.')] });
+      return interaction.reply({ephemeral, embeds: [infoEmbed('Manual provider', 'The "manual" provider has no query protocol (e.g. The Isle) — add it in config.json `gameServers.custom` as an informational entry instead; DB tracking is for queryable servers.')] });
     }
     const name = interaction.options.getString('name');
     const host = interaction.options.getString('host');
@@ -28,6 +30,6 @@ module.exports = {
       'INSERT INTO game_servers (guild_id, name, provider, host, port, notify_channel_id) VALUES (?, ?, ?, ?, ?, ?)',
       [interaction.guildId, name, provider, host, port || null, notify?.id || null],
     );
-    return interaction.reply({  embeds: [successEmbed('Game server added', `Tracking **${name}** via **${providers[provider].name}** at \`${host}${port ? `:${port}` : ''}\`.${notify ? `\nOnline/offline alerts go to <#${notify.id}>.` : ''}\nCheck it with /serverstatus ${name}.`)] });
+    return interaction.reply({ephemeral,  embeds: [successEmbed('Game server added', `Tracking **${name}** via **${providers[provider].name}** at \`${host}${port ? `:${port}` : ''}\`.${notify ? `\nOnline/offline alerts go to <#${notify.id}>.` : ''}\nCheck it with /serverstatus ${name}.`)] });
   },
 };

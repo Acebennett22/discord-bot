@@ -2,6 +2,7 @@ const { SlashCommandBuilder, PermissionFlagsBits, ChannelType } = require('disco
 const { successEmbed, errorEmbed } = require('../../utils/embeds');
 const automod = require('../../utils/automod');
 const { resolveLogChannel } = require('../../utils/logChannels');
+const { ephemeralReplies } = require('../../utils/ephemeral');
 
 const ACTIONS = ['delete', 'warn', 'timeout', 'delete_warn', 'delete_timeout'];
 
@@ -25,8 +26,9 @@ module.exports = {
     .addChannelOption((o) => o.setName('log_channel').setDescription('Channel for Automod action logs').addChannelTypes(ChannelType.GuildText))
     .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild),
   async execute(interaction) {
+    const ephemeral = await ephemeralReplies(interaction.guildId);
     if (!interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild)) {
-      return interaction.reply({ embeds: [errorEmbed('Admin only', 'You need the Manage Server permission.')] });
+      return interaction.reply({ephemeral, embeds: [errorEmbed('Admin only', 'You need the Manage Server permission.')] });
     }
     const patch = {};
     const getBool = (name) => interaction.options.getBoolean(name);
@@ -41,7 +43,7 @@ module.exports = {
     const logChannel = interaction.options.getChannel('log_channel');
     if (logChannel) patch.logChannelId = logChannel.id;
     if (!Object.keys(patch).length) {
-      return interaction.reply({ embeds: [errorEmbed('Nothing to set', 'Give at least one option — or run /automod to see the current settings.')] });
+      return interaction.reply({ephemeral, embeds: [errorEmbed('Nothing to set', 'Give at least one option — or run /automod to see the current settings.')] });
     }
     const { saved, settings } = await automod.setSettings(interaction.guildId, patch);
     // 1.16.20: show the effective automod log channel (per-type, else master).
@@ -53,6 +55,6 @@ module.exports = {
       `Log channel: ${logChannelId ? `<#${logChannelId}>` : 'not set'}`,
     ];
     if (!saved) lines.push('\n⚠️ MySQL is not connected — these settings are only kept in memory for this run.');
-    return interaction.reply({ embeds: [successEmbed('Automod settings saved', lines.join('\n'))] });
+    return interaction.reply({ephemeral, embeds: [successEmbed('Automod settings saved', lines.join('\n'))] });
   },
 };

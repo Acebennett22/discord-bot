@@ -1,12 +1,14 @@
 const { SlashCommandBuilder } = require('discord.js');
 const { infoEmbed } = require('../../utils/embeds');
+const { ephemeralReplies } = require('../../utils/ephemeral');
 
 module.exports = {
   data: new SlashCommandBuilder().setName('shards').setDescription('Show shard info (count, this shard, guilds per shard, latency).'),
   async execute(interaction) {
+    const ephemeral = await ephemeralReplies(interaction.guildId);
     const client = interaction.client;
     if (!client.shard) {
-      return interaction.reply({  embeds: [infoEmbed('Shards', [
+      return interaction.reply({ephemeral,  embeds: [infoEmbed('Shards', [
         '**Mode:** Unsharded (single process)',
         `**Guilds:** ${client.guilds.cache.size}`,
         `**Ping:** ${client.ws.ping}ms`,
@@ -29,6 +31,6 @@ module.exports = {
       '**Guilds per shard:**',
     ];
     guildCounts.forEach((n, i) => lines.push(`Shard ${i}: ${n} guild(s)${pings[i] != null ? ` — ${pings[i]}ms` : ''}`));
-    return interaction.reply({  embeds: [infoEmbed('Shards', lines.join('\n'))] });
+    return interaction.reply({ephemeral,  embeds: [infoEmbed('Shards', lines.join('\n'))] });
   },
 };

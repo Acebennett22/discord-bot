@@ -1,6 +1,7 @@
 const { SlashCommandBuilder, PermissionFlagsBits, ModalBuilder, TextInputBuilder, TextInputStyle, ActionRowBuilder } = require('discord.js');
 const { errorEmbed } = require('../../utils/embeds');
 const db = require('../../utils/database');
+const { ephemeralReplies } = require('../../utils/ephemeral');
 
 module.exports = {
   data: new SlashCommandBuilder()
@@ -10,7 +11,8 @@ module.exports = {
     .addRoleOption((o) => o.setName('role_to_grant').setDescription('Role granted when an application is accepted (optional)'))
     .setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
   async execute(interaction) {
-    if (!db.isEnabled()) return interaction.reply({ embeds: [errorEmbed('Database unavailable', 'Applications are stored in MySQL — connect the database first.')] });
+    const ephemeral = await ephemeralReplies(interaction.guildId);
+    if (!db.isEnabled()) return interaction.reply({ephemeral, embeds: [errorEmbed('Database unavailable', 'Applications are stored in MySQL — connect the database first.')] });
     const reviewChannel = interaction.options.getChannel('review_channel');
     const role = interaction.options.getRole('role_to_grant');
     const modal = new ModalBuilder()

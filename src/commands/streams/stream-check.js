@@ -8,6 +8,7 @@ const { SlashCommandBuilder, PermissionFlagsBits } = require('discord.js');
 const { successEmbed, errorEmbed, infoEmbed } = require('../../utils/embeds');
 const db = require('../../utils/database');
 const { checkOneStreamer, liveEmbed, fetchLatestClip } = require('../../utils/streamNotifier');
+const { ephemeralReplies } = require('../../utils/ephemeral');
 
 const PLATFORMS = ['youtube', 'twitch', 'kick', 'facebook', 'tiktok'];
 const MANUAL_ONLY = ['facebook', 'tiktok'];
@@ -21,11 +22,12 @@ module.exports = {
     .addStringOption((o) => o.setName('channel').setDescription('Channel name/ID as added with /stream-add').setRequired(true).setMaxLength(128))
     .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild),
   async execute(interaction) {
-    if (!interaction.guild) return interaction.reply({ embeds: [errorEmbed('Server only', 'Stream checks only work in a server.')] });
+    const ephemeral = await ephemeralReplies(interaction.guildId);
+    if (!interaction.guild) return interaction.reply({ephemeral, embeds: [errorEmbed('Server only', 'Stream checks only work in a server.')] });
     if (!interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild)) {
-      return interaction.reply({ embeds: [errorEmbed('Admin only', 'You need the Manage Server permission.')] });
+      return interaction.reply({ephemeral, embeds: [errorEmbed('Admin only', 'You need the Manage Server permission.')] });
     }
-    if (!db.isEnabled()) return interaction.reply({ embeds: [errorEmbed('Database offline', 'Stream watchers are stored in MySQL — connect the database first.')] });
+    if (!db.isEnabled()) return interaction.reply({ephemeral, embeds: [errorEmbed('Database offline', 'Stream watchers are stored in MySQL — connect the database first.')] });
     const platform = interaction.options.getString('platform');
     const channelName = interaction.options.getString('channel').trim();
     const rows = await db.query(
@@ -34,18 +36,18 @@ module.exports = {
     );
     const row = rows?.[0];
     if (!row) {
-      return interaction.reply({ embeds: [errorEmbed('Not watched', `**${channelName}** on **${platform}** isn't being watched in this server. Add them with /stream-add first.`)] });
+      return interaction.reply({ephemeral, embeds: [errorEmbed('Not watched', `**${channelName}** on **${platform}** isn't being watched in this server. Add them with /stream-add first.`)] });
     }
     if (MANUAL_ONLY.includes(platform)) {
-      return interaction.reply({ embeds: [infoEmbed('Manual-only platform', `**${platform}** has no public live-status API, so there's nothing to check automatically. Use /stream-announce to post when **${channelName}** goes live.`)] });
+      return interaction.reply({ephemeral, embeds: [infoEmbed('Manual-only platform', `**${platform}** has no public live-status API, so there's nothing to check automatically. Use /stream-announce to post when **${channelName}** goes live.`)] });
     }
-    await interaction.deferReply();
+    await interaction.deferReply({ ephemeral });
     const status = await checkOneStreamer(interaction.client, row.id).catch(() => null);
     if (!status || status.error) {
-      return interaction.editReply({ embeds: [errorEmbed('Check failed', `Couldn't check **${channelName}** on **${platform}** right now — the platform API may be down, or the credentials for it aren't set. Try again in a bit; the regular poller will keep trying too.`)] });
+      return interaction.editReply({ephemeral, embeds: [errorEmbed('Check failed', `Couldn't check **${channelName}** on **${platform}** right now — the platform API may be down, or the credentials for it aren't set. Try again in a bit; the regular poller will keep trying too.`)] });
     }
     if (!status.live) {
-      return interaction.editReply({ embeds: [infoEmbed('Offline', `**${channelName}** is not live on **${platform}** right now.`)] });
+      return interaction.editReply({ephemeral, embeds: [infoEmbed('Offline', `**${channelName}** is not live on **${platform}** right now.`)] });
     }
     const lines = [`**${channelName}** is live on **${platform}**!`];
     if (status.title) lines.push(`**${status.title}**`);
@@ -73,6 +75,6 @@ module.exports = {
     } else {
       lines.push('\nAlready announced — still live, no duplicate post.');
     }
-    return interaction.editReply({ embeds: [successEmbed('🔴 Live', lines.join('\n'))] });
+    return interaction.editReply({ephemeral, embeds: [successEmbed('🔴 Live', lines.join('\n'))] });
   },
 };

@@ -16,13 +16,14 @@ module.exports = {
     .setDescription('Live status for a game server, or all tracked servers.')
     .addStringOption((o) => o.setName('game').setDescription('Game/server name (leave blank for all)')),
   async execute(interaction) {
+    const ephemeral = await ephemeralReplies(interaction.guildId);
     const servers = await allServers(interaction.guildId);
     const wanted = interaction.options.getString('game');
     const filtered = wanted ? servers.filter((s) => s.name.toLowerCase().includes(wanted.toLowerCase())) : servers;
     if (!filtered.length) {
-      return interaction.reply({ embeds: [errorEmbed('No game servers', wanted ? `No tracked server matches "${wanted}".` : 'No game servers are configured yet. Add one with /gameserver-add or in config.json `gameServers.custom`.')] });
+      return interaction.reply({ephemeral, embeds: [errorEmbed('No game servers', wanted ? `No tracked server matches "${wanted}".` : 'No game servers are configured yet. Add one with /gameserver-add or in config.json `gameServers.custom`.')] });
     }
-    await interaction.deferReply();
+    await interaction.deferReply({ ephemeral });
     const lines = [];
     for (const s of filtered) {
       const st = await queryServer(s);
@@ -37,6 +38,7 @@ module.exports = {
       const rows = await db.query('SELECT MAX(checked_at) AS last FROM game_server_status WHERE server_id IN (?)', [filtered.filter((s) => typeof s.id === 'number').map((s) => s.id)]);
       if (rows?.[0]?.last) lastChecked = `\n\nLast checked: ${new Date(rows[0].last).toLocaleString()}`;
     }
-    return interaction.editReply({ embeds: [infoEmbed('🎮 Game server status', lines.join('\n\n') + lastChecked)] });
+    return interaction.editReply({ephemeral, embeds: [infoEmbed('🎮 Game server status', lines.join('\n\n') + lastChecked)] });
   },
 };
+const { ephemeralReplies } = require('../../utils/ephemeral');

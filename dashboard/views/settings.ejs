@@ -38,6 +38,8 @@
       <p class="muted">This is the moderation log channel. Every log type is managed on the <a href="/guilds/<%= guild.id %>/logs">📋 Log Channels</a> page.</p>
       <label>Embed color</label>
       <input type="text" name="embedColor" value="<%= settings.embedColor || '' %>" placeholder="#5865F2">
+      <label class="toggle"><input type="checkbox" name="ephemeralCommands" value="true" <%= settings.ephemeralCommands !== false ? 'checked' : '' %>><span class="track"></span><span>Ephemeral command replies</span></label>
+      <p class="muted">When on, the bot's replies to slash commands are only visible to the person who ran the command, which keeps channels quiet. Turn it off to make command replies visible to everyone again. Things the bot posts to a channel for everyone (announcements, polls, giveaways) are unaffected.</p>
       <br><br><button class="btn" type="submit">Save general settings</button>
     </form>
     <h2>📜 Server rules</h2>

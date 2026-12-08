@@ -19,7 +19,6 @@ const fs = require('fs');
 const path = require('path');
 const { errorEmbed } = require('../utils/embeds');
 const { shouldAutoDeleteReply, armReplyAutoDelete } = require('../utils/replyAutoDelete');
-const { shouldForceEphemeral, armReplyEphemeral } = require('../utils/replyEphemeral');
 
 // folder -> parent command name. null = keep each file as its own top-level
 // command (those files already define subcommands of their own).
@@ -146,6 +145,7 @@ function loadFlatCommands() {
   }
   return flat;
 }
+const { ephemeralReplies } = require('../utils/ephemeral');
 
 // Strip the parent-name prefix from a child name, e.g. `reactionroles-setup`
 // under parent `reactionroles` -> `setup`. The prefix must be followed by
@@ -239,34 +239,30 @@ function buildConsolidated() {
       isParent: true,
       children,
       async execute(interaction) {
+        // 2.1.8: ticket commands stay visible to everyone — the router's
+        // own replies for /ticket are public, and the old ephemeral
+        // forcing wrapper (replyEphemeral.js, 1.16.3) is gone entirely.
+        const ephemeral = parentName === 'ticket' ? false : await ephemeralReplies(interaction.guildId);
         const group = interaction.options.getSubcommandGroup(false);
         const sub = interaction.options.getSubcommand(false);
         const key = group || sub;
         const child = key ? children.get(key) : null;
-        if (!child) return interaction.reply({ embeds: [errorEmbed('Unknown subcommand', 'That subcommand does not exist.')] });
+        if (!child) return interaction.reply({ephemeral, embeds: [errorEmbed('Unknown subcommand', 'That subcommand does not exist.')] });
         // Reply auto-delete (1.16.2): arm BEFORE the permission check, so
         // the router's own "Missing permissions" error reply for an
         // in-scope command fades too. Out-of-scope commands are never
         // armed, so their reply behavior is unchanged.
         if (shouldAutoDeleteReply(parentName, child, interaction)) armReplyAutoDelete(interaction);
-        // Ticket replies ephemeral (1.16.3): arm AFTER auto-delete, so
-        // this wrapper is outermost and the Ephemeral flag is set before
-        // the auto-delete wrapper inspects the options — an ephemeral
-        // ticket reply is never scheduled for deletion (it already
-        // vanishes for everyone but the invoker). Armed before the
-        // permission check too, so the router's own "Missing permissions"
-        // reply for /ticket is ephemeral as well.
-        if (shouldForceEphemeral(parentName, child, interaction)) armReplyEphemeral(interaction);
         // M-01: defence in depth alongside dm_permission: false — a DM
         // interaction that somehow reaches the router gets a clear
         // "server only" reply instead of a skipped permission check and
         // a generic crash further down.
         if (!interaction.guild) {
-          return interaction.reply({ embeds: [errorEmbed('Server only', 'This command only works in a server, not in DMs.')] });
+          return interaction.reply({ephemeral, embeds: [errorEmbed('Server only', 'This command only works in a server, not in DMs.')] });
         }
         if (child.perms && interaction.memberPermissions && !interaction.memberPermissions.has(child.perms)) {
           const label = PERM_NAMES[child.perms] || 'the required permission';
-          return interaction.reply({ embeds: [errorEmbed('Missing permissions', `You need the **${label}** permission to use this command.`)] });
+          return interaction.reply({ephemeral, embeds: [errorEmbed('Missing permissions', `You need the **${label}** permission to use this command.`)] });
         }
         return child.module.execute(interaction);
       },

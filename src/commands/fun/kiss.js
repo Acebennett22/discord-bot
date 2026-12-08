@@ -3,6 +3,7 @@
 // never a crash.
 const { SlashCommandBuilder } = require('discord.js');
 const { infoEmbed, errorEmbed } = require('../../utils/embeds');
+const { ephemeralReplies } = require('../../utils/ephemeral');
 
 async function fetchNekosGif(action) {
   const controller = new AbortController();
@@ -26,11 +27,12 @@ module.exports = {
     .addUserOption((o) => o.setName('user').setDescription('Who to kiss').setRequired(true))
     .addStringOption((o) => o.setName('message').setDescription('An optional message to include').setMaxLength(200)),
   async execute(interaction) {
+    const ephemeral = await ephemeralReplies(interaction.guildId);
     const target = interaction.options.getUser('user');
     const message = interaction.options.getString('message');
     const url = await fetchNekosGif('kiss');
     if (!url) {
-      return interaction.reply({ embeds: [errorEmbed('GIF service unavailable', 'I couldn\'t fetch a kiss GIF from nekos.best right now — please try again in a bit.')] });
+      return interaction.reply({ephemeral, embeds: [errorEmbed('GIF service unavailable', 'I couldn\'t fetch a kiss GIF from nekos.best right now — please try again in a bit.')] });
     }
     const embed = infoEmbed(`😘 ${interaction.user.username} kissed ${target.username}!`, message ? `*"${message}"*` : `${interaction.user} kissed ${target}!`)
       .setColor(0xff69b4)

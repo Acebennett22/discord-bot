@@ -2,19 +2,21 @@ const { SlashCommandBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = re
 const { getMaxLevel, getUserPrestige, levelForXp } = require('../../utils/leveling');
 const { successEmbed, errorEmbed, infoEmbed } = require('../../utils/embeds');
 const db = require('../../utils/database');
+const { ephemeralReplies } = require('../../utils/ephemeral');
 
 module.exports = {
   data: new SlashCommandBuilder()
     .setName('prestige')
     .setDescription('Reset to level 1 at the max level to gain +1 prestige (permanent +10% XP).'),
   async execute(interaction) {
+    const ephemeral = await ephemeralReplies(interaction.guildId);
     const maxLevel = getMaxLevel();
-    if (!db.isEnabled()) return interaction.reply({ embeds: [errorEmbed('Database unavailable', 'Prestige needs MySQL — connect the database first.')] });
+    if (!db.isEnabled()) return interaction.reply({ephemeral, embeds: [errorEmbed('Database unavailable', 'Prestige needs MySQL — connect the database first.')] });
     const rows = await db.query('SELECT xp FROM user_levels WHERE user_id = ? AND guild_id = ?', [interaction.user.id, interaction.guildId]);
     const level = levelForXp(rows?.[0]?.xp || 0);
     const prestige = await getUserPrestige(interaction.user.id, interaction.guildId);
     if (level < maxLevel) {
-      return interaction.reply({
+      return interaction.reply({ephemeral,
         
         embeds: [infoEmbed('⭐ Prestige', [
           `You are **level ${level}** with **${prestige}** prestige${prestige === 1 ? '' : 's'}.`,
@@ -27,7 +29,7 @@ module.exports = {
       new ButtonBuilder().setCustomId(`prestige_confirm:${interaction.user.id}`).setLabel(`Prestige to ${prestige + 1} (resets level + XP)`).setStyle(ButtonStyle.Danger).setEmoji('⭐'),
       new ButtonBuilder().setCustomId(`prestige_cancel:${interaction.user.id}`).setLabel('Cancel').setStyle(ButtonStyle.Secondary),
     );
-    return interaction.reply({
+    return interaction.reply({ephemeral,
       
       embeds: [infoEmbed('⭐ Prestige?', [
         `You are at **level ${maxLevel}** with **${prestige}** prestige${prestige === 1 ? '' : 's'}.`,

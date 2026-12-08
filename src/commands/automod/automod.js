@@ -2,6 +2,7 @@ const { SlashCommandBuilder, PermissionFlagsBits } = require('discord.js');
 const { errorEmbed, infoEmbed } = require('../../utils/embeds');
 const automod = require('../../utils/automod');
 const { resolveLogChannel } = require('../../utils/logChannels');
+const { ephemeralReplies } = require('../../utils/ephemeral');
 
 module.exports = {
   data: new SlashCommandBuilder()
@@ -9,8 +10,9 @@ module.exports = {
     .setDescription('Admin only: view the current Automod settings for this server.')
     .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild),
   async execute(interaction) {
+    const ephemeral = await ephemeralReplies(interaction.guildId);
     if (!interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild)) {
-      return interaction.reply({ embeds: [errorEmbed('Admin only', 'You need the Manage Server permission.')] });
+      return interaction.reply({ephemeral, embeds: [errorEmbed('Admin only', 'You need the Manage Server permission.')] });
     }
     const s = await automod.getSettings(interaction.guildId);
     // 1.16.20: show the effective automod log channel (per-type, else master).
@@ -25,6 +27,6 @@ module.exports = {
       { name: 'Exempt channels', value: s.exemptChannels.length ? s.exemptChannels.map((c) => `<#${c}>`).join(' ') : 'none', inline: false },
       { name: 'Log channel', value: logChannelId ? `<#${logChannelId}>` : 'not set', inline: false },
     );
-    return interaction.reply({ embeds: [embed] });
+    return interaction.reply({ephemeral, embeds: [embed] });
   },
 };

@@ -4,6 +4,7 @@ const db = require('../../utils/database');
 const { getGuildSettings, setGuildSettings } = require('../../utils/guildSettings');
 const { parseWhitelist, adminThreshold } = require('../../utils/antinuke');
 const { resolveLogChannel } = require('../../utils/logChannels');
+const { ephemeralReplies } = require('../../utils/ephemeral');
 
 module.exports = {
   data: new SlashCommandBuilder()
@@ -20,9 +21,10 @@ module.exports = {
     .addRoleOption((o) => o.setName('whitelist_role').setDescription('A role to exempt from anti-nuke (appends to the whitelist)'))
     .setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
   async execute(interaction) {
-    if (!interaction.guild) return interaction.reply({ embeds: [errorEmbed('Server only', 'Anti-nuke is configured per server.')] });
+    const ephemeral = await ephemeralReplies(interaction.guildId);
+    if (!interaction.guild) return interaction.reply({ephemeral, embeds: [errorEmbed('Server only', 'Anti-nuke is configured per server.')] });
     if (!interaction.memberPermissions?.has(PermissionFlagsBits.Administrator)) {
-      return interaction.reply({ embeds: [errorEmbed('Admin only', 'Only server administrators can configure anti-nuke.')] });
+      return interaction.reply({ephemeral, embeds: [errorEmbed('Admin only', 'Only server administrators can configure anti-nuke.')] });
     }
     const enabled = interaction.options.getBoolean('enabled');
     const action = interaction.options.getString('action');
@@ -39,7 +41,7 @@ module.exports = {
       const noWhitelistNote = (current.antInukeEnabled && !whitelist.length)
         ? `\n\n⚠️ No roles are whitelisted. Routine moderation is still safe: bans/kicks by someone with Ban/Kick Members are never counted, and administrators only trip anti-nuke at **${adminThreshold(current.antInukeThreshold ?? 5)}+** destructive actions in 60s. Whitelist a role to exempt it entirely.`
         : '';
-      return interaction.reply({ embeds: [infoEmbed('🛡️ Anti-nuke settings', `**Enabled:** ${current.antInukeEnabled ?? false ? 'Yes' : 'No'}\n**Action:** ${current.antInukeAction || 'kick'}\n**Threshold:** ${current.antInukeThreshold ?? 5} destructive actions in 60s\n**Whitelisted roles:** ${whitelist.length ? whitelist.map((id) => `<@&${id}>`).join(', ') : 'None'}\n**Log channel:** ${antinukeLogChannelId ? `<#${antinukeLogChannelId}>` : 'Not set (falls back to the master log channel)'}\n\nRe-run with options to change any of these.${noWhitelistNote}`)] });
+      return interaction.reply({ephemeral, embeds: [infoEmbed('🛡️ Anti-nuke settings', `**Enabled:** ${current.antInukeEnabled ?? false ? 'Yes' : 'No'}\n**Action:** ${current.antInukeAction || 'kick'}\n**Threshold:** ${current.antInukeThreshold ?? 5} destructive actions in 60s\n**Whitelisted roles:** ${whitelist.length ? whitelist.map((id) => `<@&${id}>`).join(', ') : 'None'}\n**Log channel:** ${antinukeLogChannelId ? `<#${antinukeLogChannelId}>` : 'Not set (falls back to the master log channel)'}\n\nRe-run with options to change any of these.${noWhitelistNote}`)] });
     }
 
     const patch = {};
@@ -65,6 +67,6 @@ module.exports = {
     const noWhitelistNote = (settings.antInukeEnabled && !whitelist.length)
       ? `\n\n⚠️ No roles are whitelisted. Routine moderation is still safe: bans/kicks by someone with Ban/Kick Members are never counted, and administrators only trip anti-nuke at **${adminThreshold(settings.antInukeThreshold ?? 5)}+** destructive actions in 60s.`
       : '';
-    return interaction.reply({ embeds: [successEmbed('Anti-nuke updated', `${lines.join('\n')}\n\nCurrent: enabled **${settings.antInukeEnabled ?? false ? 'Yes' : 'No'}** · action **${settings.antInukeAction || 'kick'}** · threshold **${settings.antInukeThreshold ?? 5}**${saved ? '' : '\n⚠️ Database unavailable — these settings are cached in memory only and will be lost on restart.'}${noWhitelistNote}`)] });
+    return interaction.reply({ephemeral, embeds: [successEmbed('Anti-nuke updated', `${lines.join('\n')}\n\nCurrent: enabled **${settings.antInukeEnabled ?? false ? 'Yes' : 'No'}** · action **${settings.antInukeAction || 'kick'}** · threshold **${settings.antInukeThreshold ?? 5}**${saved ? '' : '\n⚠️ Database unavailable — these settings are cached in memory only and will be lost on restart.'}${noWhitelistNote}`)] });
   },
 };

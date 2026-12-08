@@ -4,6 +4,7 @@ const {
 } = require('discord.js');
 const { errorEmbed } = require('../../utils/embeds');
 const { getRules, MAX_TITLE_LENGTH, MAX_CONTENT_LENGTH } = require('../../utils/serverRules');
+const { ephemeralReplies } = require('../../utils/ephemeral');
 
 module.exports = {
   data: new SlashCommandBuilder()
@@ -12,8 +13,9 @@ module.exports = {
     .addChannelOption((o) => o.setName('channel').setDescription('Channel to post the rules in').addChannelTypes(ChannelType.GuildText).setRequired(true))
     .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild),
   async execute(interaction) {
+    const ephemeral = await ephemeralReplies(interaction.guildId);
     if (!interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild)) {
-      return interaction.reply({ embeds: [errorEmbed('Admin only', 'You need the Manage Server permission to set up server rules.')] });
+      return interaction.reply({ephemeral, embeds: [errorEmbed('Admin only', 'You need the Manage Server permission to set up server rules.')] });
     }
     const channel = interaction.options.getChannel('channel');
     const existing = await getRules(interaction.guildId);

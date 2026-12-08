@@ -1,5 +1,6 @@
 const { SlashCommandBuilder } = require('discord.js');
 const { infoEmbed } = require('../../utils/embeds');
+const { ephemeralReplies } = require('../../utils/ephemeral');
 
 function formatUptime(ms) {
   const s = Math.floor(ms / 1000);
@@ -13,6 +14,7 @@ function formatUptime(ms) {
 module.exports = {
   data: new SlashCommandBuilder().setName('uptime').setDescription('Show how long the bot has been online.'),
   async execute(interaction) {
-    return interaction.reply({  embeds: [infoEmbed('Uptime', `I've been online for **${formatUptime(interaction.client.uptime)}**.`)] });
+    const ephemeral = await ephemeralReplies(interaction.guildId);
+    return interaction.reply({ephemeral,  embeds: [infoEmbed('Uptime', `I've been online for **${formatUptime(interaction.client.uptime)}**.`)] });
   },
 };

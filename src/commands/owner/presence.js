@@ -2,6 +2,7 @@ const { MessageFlags, SlashCommandBuilder } = require('discord.js');
 const { requireOwner } = require('../../utils/ownerCheck');
 const { successEmbed, errorEmbed, statsEmbed } = require('../../utils/embeds');
 const presence = require('../../utils/presence');
+const { ephemeralReplies } = require('../../utils/ephemeral');
 
 const TYPE_CHOICES = [
   { name: 'Playing', value: 'Playing' },
@@ -20,6 +21,7 @@ module.exports = {
     .addSubcommand((s) => s.setName('reset').setDescription('Clear the override and go back to rotating templates'))
     .addSubcommand((s) => s.setName('list').setDescription('Show the rotation templates with live-filled values')),
   async execute(interaction) {
+    const ephemeral = await ephemeralReplies(interaction.guildId);
     if (!(await requireOwner(interaction))) return;
     const sub = interaction.options.getSubcommand();
     const client = interaction.client;
@@ -28,11 +30,11 @@ module.exports = {
       const text = interaction.options.getString('text');
       const type = interaction.options.getString('type') || 'Watching';
       const applied = await presence.setOverride(client, text, type);
-      return interaction.reply({ embeds: [successEmbed('Presence set', `Now showing **${applied.type} ${applied.text}**.\nThis holds until the next rotation or \`/presence reset\`.`)] , flags: MessageFlags.Ephemeral });
+      return interaction.reply({ embeds: [successEmbed('Presence set', `Now showing **${applied.type} ${applied.text}**.\nThis holds until the next rotation or \`/presence reset\`.`)] , ephemeral });
     }
     if (sub === 'reset') {
       await presence.clearOverride(client);
-      return interaction.reply({ embeds: [successEmbed('Presence reset', 'Back to rotating the configured templates.')], flags: MessageFlags.Ephemeral });
+      return interaction.reply({ embeds: [successEmbed('Presence reset', 'Back to rotating the configured templates.')], ephemeral });
     }
     // list
     const activities = presence.loadActivities();
@@ -42,6 +44,6 @@ module.exports = {
     return interaction.reply({ embeds: [statsEmbed(
       'Presence templates',
       `${lines.join('\n') || 'No templates configured.'}\n\n**Currently showing:** ${current ? `${current.type} ${current.text}${current.override ? ' *(one-off override)*' : ''}` : '—'}`,
-    )], flags: MessageFlags.Ephemeral });
+    )], ephemeral });
   },
 };

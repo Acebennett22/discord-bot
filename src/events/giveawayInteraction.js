@@ -7,16 +7,18 @@ const db = require('../utils/database');
 const { successEmbed, errorEmbed, infoEmbed } = require('../utils/embeds');
 const { getRank } = require('../utils/leveling');
 const { computeBonusEntries, recordBonusEntry } = require('../utils/giveaways');
+const { ephemeralReplies } = require('../utils/ephemeral');
 
 module.exports = {
   name: Events.InteractionCreate,
   async execute(interaction) {
+    const ephemeral = await ephemeralReplies(interaction.guildId);
     if (!interaction.isButton() || !interaction.customId.startsWith('giveaway_enter:')) return;
     const giveawayId = interaction.customId.split(':')[1];
-    if (!db.isEnabled()) return interaction.reply({ embeds: [errorEmbed('Database unavailable', 'Giveaways need MySQL.')] });
+    if (!db.isEnabled()) return interaction.reply({ephemeral, embeds: [errorEmbed('Database unavailable', 'Giveaways need MySQL.')] });
     const rows = await db.query('SELECT * FROM giveaways WHERE id = ? AND status = \'active\'', [giveawayId]);
     const giveaway = rows?.[0];
-    if (!giveaway) return interaction.reply({ embeds: [errorEmbed('Giveaway ended', 'This giveaway has ended.')] });
+    if (!giveaway) return interaction.reply({ephemeral, embeds: [errorEmbed('Giveaway ended', 'This giveaway has ended.')] });
     const missed = [];
     if (giveaway.required_role_id && !interaction.member.roles.cache.has(giveaway.required_role_id)) {
       missed.push(`You need the <@&${giveaway.required_role_id}> role to enter.`);
@@ -38,11 +40,11 @@ module.exports = {
     if (missed.length) {
       return interaction.reply({
         embeds: [errorEmbed('You don\'t meet the requirements', `You can't enter the giveaway for **${giveaway.prize}** yet:\n${missed.map((m) => `• ${m}`).join('\n')}`)],
-        flags: MessageFlags.Ephemeral,
+        ephemeral,
       });
     }
     const existing = await db.query('SELECT 1 FROM giveaway_entries WHERE giveaway_id = ? AND user_id = ?', [giveawayId, interaction.user.id]);
-    if (existing?.length) return interaction.reply({ embeds: [infoEmbed('Already entered', 'You are already entered in this giveaway.')], flags: MessageFlags.Ephemeral });
+    if (existing?.length) return interaction.reply({ embeds: [infoEmbed('Already entered', 'You are already entered in this giveaway.')], ephemeral });
     // The INSERT is the authority, not the SELECT above: two clicks
     // racing each other both pass the SELECT, and the loser's INSERT
     // hits the PK. Tell them they are already entered instead of
@@ -50,17 +52,17 @@ module.exports = {
     const entry = await db.queryDetailed('INSERT INTO giveaway_entries (giveaway_id, user_id) VALUES (?, ?)', [giveawayId, interaction.user.id]);
     if (entry.error) {
       if (entry.error.errno === 1062 || entry.error.code === 'ER_DUP_ENTRY') {
-        return interaction.reply({ embeds: [infoEmbed('Already entered', 'You are already entered in this giveaway.')], flags: MessageFlags.Ephemeral });
+        return interaction.reply({ embeds: [infoEmbed('Already entered', 'You are already entered in this giveaway.')], ephemeral });
       }
-      return interaction.reply({ embeds: [errorEmbed('Database unavailable', 'Could not save your entry — try again.')], flags: MessageFlags.Ephemeral });
+      return interaction.reply({ embeds: [errorEmbed('Database unavailable', 'Could not save your entry — try again.')], ephemeral });
     }
     if (!entry.rows || entry.rows.affectedRows !== 1) {
-      return interaction.reply({ embeds: [infoEmbed('Already entered', 'You are already entered in this giveaway.')], flags: MessageFlags.Ephemeral });
+      return interaction.reply({ embeds: [infoEmbed('Already entered', 'You are already entered in this giveaway.')], ephemeral });
     }
     // Bonus entries (1.12.4): bonus role + Nitro booster.
     const { bonus, reasons } = await computeBonusEntries(giveaway, interaction.member).catch(() => ({ bonus: 0, reasons: [] }));
     if (bonus > 0) await recordBonusEntry(giveawayId, interaction.user.id, bonus, reasons.join('; ')).catch(() => {});
     const totalEntries = 1 + bonus;
-    return interaction.reply({ embeds: [successEmbed('Entered!', `🎉 You're entered in the giveaway for **${giveaway.prize}**!\n**Entries:** ${totalEntries}${bonus > 0 ? ` (includes ${bonus} bonus: ${reasons.join(', ')})` : ''}`)], flags: MessageFlags.Ephemeral });
+    return interaction.reply({ embeds: [successEmbed('Entered!', `🎉 You're entered in the giveaway for **${giveaway.prize}**!\n**Entries:** ${totalEntries}${bonus > 0 ? ` (includes ${bonus} bonus: ${reasons.join(', ')})` : ''}`)], ephemeral });
   },
 };

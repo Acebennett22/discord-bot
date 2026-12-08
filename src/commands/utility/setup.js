@@ -3,6 +3,7 @@ const { successEmbed, errorEmbed } = require('../../utils/embeds');
 const { setGuildSettings } = require('../../utils/guildSettings');
 const { resolveLogChannel } = require('../../utils/logChannels');
 const db = require('../../utils/database');
+const { ephemeralReplies } = require('../../utils/ephemeral');
 
 module.exports = {
   data: new SlashCommandBuilder()
@@ -15,6 +16,7 @@ module.exports = {
     .addRoleOption((o) => o.setName('ticket_support_role').setDescription('Role that can see and claim tickets'))
     .setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
   async execute(interaction) {
+    const ephemeral = await ephemeralReplies(interaction.guildId);
     const patch = {};
     const welcome = interaction.options.getChannel('welcome_channel');
     const log = interaction.options.getChannel('log_channel');
@@ -27,7 +29,7 @@ module.exports = {
     if (tlog) patch.ticketLogChannelId = tlog.id;
     if (role) patch.ticketSupportRoleId = role.id;
     if (!Object.keys(patch).length) {
-      return interaction.reply({ embeds: [errorEmbed('Nothing to set', 'Give at least one option, e.g. /setup welcome_channel:#general log_channel:#mod-logs')] });
+      return interaction.reply({ephemeral, embeds: [errorEmbed('Nothing to set', 'Give at least one option, e.g. /setup welcome_channel:#general log_channel:#mod-logs')] });
     }
     const { saved, settings } = await setGuildSettings(interaction.guildId, patch);
     // 1.16.20: show the effective log channels (per-type, else master).
@@ -41,6 +43,6 @@ module.exports = {
       `Ticket support role: ${settings.ticketSupportRoleId ? `<@&${settings.ticketSupportRoleId}>` : 'not set'}`,
     ];
     if (!saved) lines.push('\n⚠️ MySQL is not connected, so these settings are only kept in memory for this run — connect the database to make /setup permanent.');
-    return interaction.reply({  embeds: [successEmbed('Server setup saved', lines.join('\n'))] });
+    return interaction.reply({ephemeral,  embeds: [successEmbed('Server setup saved', lines.join('\n'))] });
   },
 };

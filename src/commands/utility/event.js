@@ -2,6 +2,7 @@ const { SlashCommandBuilder } = require('discord.js');
 const { successEmbed, errorEmbed, infoEmbed } = require('../../utils/embeds');
 const db = require('../../utils/database');
 const events = require('../../utils/scheduledEvents');
+const { ephemeralReplies } = require('../../utils/ephemeral');
 
 function parseDateTime(input) {
   // Accepts "YYYY-MM-DD HH:mm" or "YYYY-MM-DD". Times are the server's
@@ -25,46 +26,47 @@ module.exports = {
     .addSubcommand((s) => s.setName('cancel').setDescription('Admin: cancel an event.')
       .addIntegerOption((o) => o.setName('id').setDescription('Event ID (from /event list)').setRequired(true))),
   async execute(interaction) {
-    if (!db.isEnabled()) return interaction.reply({ embeds: [errorEmbed('Database unavailable', 'Events need MySQL.')] });
+    const ephemeral = await ephemeralReplies(interaction.guildId);
+    if (!db.isEnabled()) return interaction.reply({ephemeral, embeds: [errorEmbed('Database unavailable', 'Events need MySQL.')] });
     const sub = interaction.options.getSubcommand();
     if (sub === 'list') {
       const list = await events.listUpcomingEvents(interaction.guildId, 10);
-      if (!list.length) return interaction.reply({ embeds: [infoEmbed('📅 Upcoming events', 'No events scheduled. Staff can create one with /event create.')] });
+      if (!list.length) return interaction.reply({ephemeral, embeds: [infoEmbed('📅 Upcoming events', 'No events scheduled. Staff can create one with /event create.')] });
       const lines = await Promise.all(list.map(async (e) => {
         const counts = await events.getRsvpCounts(e.id);
         return `**#${e.id} ${e.title}** — <t:${Math.floor(new Date(e.starts_at).getTime() / 1000)}:F>\n<#${e.channel_id}> · ✅ ${counts.going} going · 🤔 ${counts.maybe} maybe`;
       }));
-      return interaction.reply({ embeds: [infoEmbed('📅 Upcoming events', lines.join('\n\n'))] });
+      return interaction.reply({ephemeral, embeds: [infoEmbed('📅 Upcoming events', lines.join('\n\n'))] });
     }
     if (!interaction.memberPermissions?.has('ManageGuild') && !interaction.memberPermissions?.has('ManageEvents')) {
-      return interaction.reply({ embeds: [errorEmbed('Staff only', 'You need Manage Server or Manage Events to do that.')] });
+      return interaction.reply({ephemeral, embeds: [errorEmbed('Staff only', 'You need Manage Server or Manage Events to do that.')] });
     }
     if (sub === 'create') {
       const title = interaction.options.getString('title');
       const when = parseDateTime(interaction.options.getString('when'));
-      if (!when) return interaction.reply({ embeds: [errorEmbed('Bad date/time', 'Use `YYYY-MM-DD HH:mm` — for example `2026-11-20 19:00`.')] });
-      if (when.getTime() <= Date.now()) return interaction.reply({ embeds: [errorEmbed('Date is in the past', 'Pick a future date and time.')] });
+      if (!when) return interaction.reply({ephemeral, embeds: [errorEmbed('Bad date/time', 'Use `YYYY-MM-DD HH:mm` — for example `2026-11-20 19:00`.')] });
+      if (when.getTime() <= Date.now()) return interaction.reply({ephemeral, embeds: [errorEmbed('Date is in the past', 'Pick a future date and time.')] });
       const description = interaction.options.getString('description');
       const channel = interaction.options.getChannel('channel') || interaction.channel;
       const id = await events.createEvent(interaction.guildId, channel.id, title, description, when, interaction.user.id);
-      if (!id) return interaction.reply({ embeds: [errorEmbed('Database unavailable', 'Could not save the event — try again.')] });
+      if (!id) return interaction.reply({ephemeral, embeds: [errorEmbed('Database unavailable', 'Could not save the event — try again.')] });
       const event = await events.getEvent(id);
       const msg = await channel.send({ embeds: [events.eventEmbed(event, { going: 0, maybe: 0, not_going: 0 })], components: [events.eventRow(id)] }).catch(() => null);
-      if (!msg) return interaction.reply({ embeds: [errorEmbed('Could not post', 'I could not send a message in that channel — check my permissions.')] });
+      if (!msg) return interaction.reply({ephemeral, embeds: [errorEmbed('Could not post', 'I could not send a message in that channel — check my permissions.')] });
       await db.query('UPDATE scheduled_events SET message_id = ? WHERE id = ?', [msg.id, id]);
-      return interaction.reply({ embeds: [successEmbed('Event created', `📅 **${title}** is scheduled for <t:${Math.floor(when.getTime() / 1000)}:F> in <#${channel.id}> (event #${id}). RSVPs get a reminder 1 hour before.`)] });
+      return interaction.reply({ephemeral, embeds: [successEmbed('Event created', `📅 **${title}** is scheduled for <t:${Math.floor(when.getTime() / 1000)}:F> in <#${channel.id}> (event #${id}). RSVPs get a reminder 1 hour before.`)] });
     }
     // cancel
     const id = interaction.options.getInteger('id');
     const event = await events.getEvent(id);
-    if (!event || event.guild_id !== interaction.guildId) return interaction.reply({ embeds: [errorEmbed('Not found', `No event #${id} in this server.`)] });
-    if (event.status === 'cancelled') return interaction.reply({ embeds: [infoEmbed('Already cancelled', `Event #${id} was already cancelled.`)] });
+    if (!event || event.guild_id !== interaction.guildId) return interaction.reply({ephemeral, embeds: [errorEmbed('Not found', `No event #${id} in this server.`)] });
+    if (event.status === 'cancelled') return interaction.reply({ephemeral, embeds: [infoEmbed('Already cancelled', `Event #${id} was already cancelled.`)] });
     await events.cancelEvent(id);
     const channel = await interaction.client.channels.fetch(event.channel_id).catch(() => null);
     if (channel?.isTextBased() && event.message_id) {
       const msg = await channel.messages.fetch(event.message_id).catch(() => null);
       if (msg) await msg.edit({ content: `❌ **${event.title}** has been cancelled.`, embeds: [], components: [] }).catch(() => {});
     }
-    return interaction.reply({ embeds: [successEmbed('Event cancelled', `📅 **${event.title}** (#${id}) has been cancelled.`)] });
+    return interaction.reply({ephemeral, embeds: [successEmbed('Event cancelled', `📅 **${event.title}** (#${id}) has been cancelled.`)] });
   },
 };

@@ -14,12 +14,13 @@ module.exports = {
     .addSubcommand((s) => s.setName('status').setDescription('Show whether 24/7 mode is on and where the bot is sitting.'))
     .setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
   async execute(interaction) {
-    if (!interaction.guild) return interaction.reply({ embeds: [errorEmbed('Server only', '24/7 mode only works in a server.')] });
+    const ephemeral = await ephemeralReplies(interaction.guildId);
+    if (!interaction.guild) return interaction.reply({ephemeral, embeds: [errorEmbed('Server only', '24/7 mode only works in a server.')] });
     const sub = interaction.options.getSubcommand();
     const settings = await getGuildSettings(interaction.guildId);
     if (sub === 'status') {
       const connected = getVoiceConnection(interaction.guildId);
-      return interaction.reply({ embeds: [infoEmbed('24/7 music mode', [
+      return interaction.reply({ephemeral, embeds: [infoEmbed('24/7 music mode', [
         `**Status:** ${settings.music247Enabled ? '✅ enabled' : '❌ disabled'}`,
         `**Channel:** ${settings.music247ChannelId ? `<#${settings.music247ChannelId}>` : '—'}`,
         `**Connected right now:** ${connected ? '✅ yes' : '❌ no'}`,
@@ -30,15 +31,16 @@ module.exports = {
       await setGuildSettings(interaction.guildId, { music247Enabled: false, music247ChannelId: '' });
       const { destroyQueue } = require('../../utils/musicQueue');
       destroyQueue(interaction.guildId);
-      return interaction.reply({ embeds: [successEmbed('24/7 mode off', 'The bot will no longer stay in voice around the clock, and has left the channel.')] });
+      return interaction.reply({ephemeral, embeds: [successEmbed('24/7 mode off', 'The bot will no longer stay in voice around the clock, and has left the channel.')] });
     }
     // enable
     const channel = interaction.options.getChannel('channel');
     if (!channel?.isVoiceBased?.() || channel.isThread?.()) {
-      return interaction.reply({ embeds: [errorEmbed('Not a voice channel', 'Pick a voice channel for 24/7 mode.')] });
+      return interaction.reply({ephemeral, embeds: [errorEmbed('Not a voice channel', 'Pick a voice channel for 24/7 mode.')] });
     }
     await setGuildSettings(interaction.guildId, { music247Enabled: true, music247ChannelId: channel.id });
     const joined = await ensure247(interaction.client, interaction.guildId);
-    return interaction.reply({ embeds: [successEmbed('24/7 mode on', `The bot will stay in <#${channel.id}> around the clock — even with an empty queue — and rejoin if disconnected or kicked.${joined ? '' : '\n⚠️ Could not join the channel right now (check my voice permissions); it will retry every minute.'}`)] });
+    return interaction.reply({ephemeral, embeds: [successEmbed('24/7 mode on', `The bot will stay in <#${channel.id}> around the clock — even with an empty queue — and rejoin if disconnected or kicked.${joined ? '' : '\n⚠️ Could not join the channel right now (check my voice permissions); it will retry every minute.'}`)] });
   },
 };
+const { ephemeralReplies } = require('../../utils/ephemeral');

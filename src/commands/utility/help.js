@@ -1,5 +1,6 @@
 const { SlashCommandBuilder, ActionRowBuilder, StringSelectMenuBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
 const { infoEmbed } = require('../../utils/embeds');
+const { ephemeralReplies } = require('../../utils/ephemeral');
 
 // Since 1.15.0 the bot's 269 commands are consolidated into 33 parent
 // commands with subcommands (client.commands holds parents, not flat names),
@@ -84,7 +85,7 @@ function homeEmbed(client) {
     return `**${g.label}** — ${g.blurb} (${n} command${n === 1 ? '' : 's'})`;
   });
   return infoEmbed(
-    '🤖 Vikings Hall — Help',
+    '🤖 Oracle Raven — Help',
     `Pick a category below to see its commands.\n\n**${countCommands(client)} commands** loaded.\n\n${lines.join('\n')}`,
   );
 }
@@ -165,8 +166,9 @@ module.exports = {
   data: new SlashCommandBuilder().setName('help').setDescription('List all commands, grouped by category.'),
   async execute(interaction) {
     // View state lives in this closure; the collector below mutates it.
+    const ephemeral = await ephemeralReplies(interaction.guildId);
     let view = { type: 'home' };
-    const response = await interaction.reply({
+    const response = await interaction.reply({ephemeral,
       embeds: [homeEmbed(interaction.client)],
       components: componentsFor(interaction.client, view),
       withResponse: true,
@@ -192,7 +194,7 @@ module.exports = {
       await i.update({ embeds: [embedFor(interaction.client, view)], components: componentsFor(interaction.client, view) });
     });
     collector.on('end', async () => {
-      await interaction.editReply({ components: [] }).catch(() => {});
+      await interaction.editReply({ephemeral, components: [] }).catch(() => {});
     });
   },
   // Exported for tests (tmp/verify-help.js).

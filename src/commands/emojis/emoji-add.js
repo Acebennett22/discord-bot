@@ -1,6 +1,7 @@
 const { SlashCommandBuilder, PermissionFlagsBits } = require('discord.js');
 const db = require('../../utils/database');
 const { successEmbed, errorEmbed } = require('../../utils/embeds');
+const { ephemeralReplies } = require('../../utils/ephemeral');
 
 const MAX_EMOJI_BYTES = 256 * 1024;
 const NAME_RE = /^[a-zA-Z0-9_]{2,32}$/;
@@ -31,23 +32,24 @@ module.exports = {
     .addStringOption((o) => o.setName('image_url').setDescription('...or an image URL instead of an upload'))
     .setDefaultMemberPermissions(PermissionFlagsBits.ManageEmojisAndStickers),
   async execute(interaction) {
+    const ephemeral = await ephemeralReplies(interaction.guildId);
     const name = interaction.options.getString('name');
     const attachment = interaction.options.getAttachment('image');
     const url = interaction.options.getString('image_url');
     if (!NAME_RE.test(name)) {
-      return interaction.reply({ embeds: [errorEmbed('Invalid name', 'Emoji names must be 2–32 characters, letters, numbers, and underscores only.')] });
+      return interaction.reply({ephemeral, embeds: [errorEmbed('Invalid name', 'Emoji names must be 2–32 characters, letters, numbers, and underscores only.')] });
     }
     if (!attachment && !url) {
-      return interaction.reply({ embeds: [errorEmbed('No image', 'Attach an image or give an `image_url`.')] });
+      return interaction.reply({ephemeral, embeds: [errorEmbed('No image', 'Attach an image or give an `image_url`.')] });
     }
     const limit = interaction.guild.emojiLimit || 50;
     if (interaction.guild.emojis.cache.size >= limit) {
-      return interaction.reply({ embeds: [errorEmbed('Emoji slots full', `This server already has ${interaction.guild.emojis.cache.size}/${limit} custom emoji — remove one first with \`/emoji-remove\`.`)]  });
+      return interaction.reply({ephemeral, embeds: [errorEmbed('Emoji slots full', `This server already has ${interaction.guild.emojis.cache.size}/${limit} custom emoji — remove one first with \`/emoji-remove\`.`)]  });
     }
     if (interaction.guild.emojis.cache.some((e) => e.name === name)) {
-      return interaction.reply({ embeds: [errorEmbed('Name taken', `An emoji named \`:${name}:\` already exists in this server.`)] });
+      return interaction.reply({ephemeral, embeds: [errorEmbed('Name taken', `An emoji named \`:${name}:\` already exists in this server.`)] });
     }
-    await interaction.deferReply();
+    await interaction.deferReply({ ephemeral });
     let image;
     try {
       if (attachment) {
@@ -59,14 +61,14 @@ module.exports = {
         image = fetched.buffer;
       }
     } catch (err) {
-      return interaction.editReply({ embeds: [errorEmbed('Could not fetch image', err.message)] });
+      return interaction.editReply({ephemeral, embeds: [errorEmbed('Could not fetch image', err.message)] });
     }
     try {
       const emoji = await interaction.guild.emojis.create({ attachment: image, name });
       await logEmoji(interaction.guildId, interaction.user.id, 'add', name);
-      return interaction.editReply({ embeds: [successEmbed('Emoji added', `${emoji} \`:${name}:\` is now available in this server.`)] });
+      return interaction.editReply({ephemeral, embeds: [successEmbed('Emoji added', `${emoji} \`:${name}:\` is now available in this server.`)] });
     } catch (err) {
-      return interaction.editReply({ embeds: [errorEmbed('Upload failed', err.message || 'Discord rejected the emoji. Check the image format and the server emoji limit.')] });
+      return interaction.editReply({ephemeral, embeds: [errorEmbed('Upload failed', err.message || 'Discord rejected the emoji. Check the image format and the server emoji limit.')] });
     }
   },
 };

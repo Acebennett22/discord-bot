@@ -1,5 +1,6 @@
 const { SlashCommandBuilder } = require('discord.js');
 const { infoEmbed } = require('../../utils/embeds');
+const { ephemeralReplies } = require('../../utils/ephemeral');
 
 module.exports = {
   data: new SlashCommandBuilder()
@@ -7,6 +8,7 @@ module.exports = {
     .setDescription('Show information about a user.')
     .addUserOption((o) => o.setName('user').setDescription('User to look up (defaults to you)')),
   async execute(interaction) {
+    const ephemeral = await ephemeralReplies(interaction.guildId);
     const user = interaction.options.getUser('user') || interaction.user;
     const member = interaction.guild.members.cache.get(user.id) || await interaction.guild.members.fetch(user.id).catch(() => null);
     const lines = [
@@ -21,6 +23,6 @@ module.exports = {
     }
     const embed = infoEmbed(`User info — ${user.tag}`, lines.join('\n'));
     embed.setThumbnail(user.displayAvatarURL());
-    return interaction.reply({  embeds: [embed] });
+    return interaction.reply({ephemeral,  embeds: [embed] });
   },
 };

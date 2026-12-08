@@ -6,14 +6,15 @@ const { detectProcessManager } = require('../../utils/processManager');
 module.exports = {
   data: new SlashCommandBuilder().setName('restart').setDescription('Owner only: restart this shard/bot.'),
   async execute(interaction) {
+    const ephemeral = await ephemeralReplies(interaction.guildId);
     if (!(await requireOwner(interaction))) return;
     // 2.0.0 (L-28): unsharded with no process manager, exiting means the
     // bot stays down until someone starts it again manually — refuse
     // instead of causing a self-inflicted outage.
     if (!interaction.client.shard && !detectProcessManager()) {
-      return interaction.reply({ embeds: [errorEmbed('Restart refused', '⚠️ This bot is running unsharded with no process manager detected (no PM2, systemd, or Docker restart policy). Restarting now would leave the bot **down until someone starts it manually**. Start it under a process manager (or sharded) and try again.')], flags: MessageFlags.Ephemeral });
+      return interaction.reply({ embeds: [errorEmbed('Restart refused', '⚠️ This bot is running unsharded with no process manager detected (no PM2, systemd, or Docker restart policy). Restarting now would leave the bot **down until someone starts it manually**. Start it under a process manager (or sharded) and try again.')], ephemeral });
     }
-    await interaction.reply({ embeds: [infoEmbed('Restarting', '🔄 Restarting… I\'ll be right back.')], flags: MessageFlags.Ephemeral });
+    await interaction.reply({ embeds: [infoEmbed('Restarting', '🔄 Restarting… I\'ll be right back.')], ephemeral });
     // Give the reply a moment to send before tearing down.
     setTimeout(async () => {
       try {
@@ -36,3 +37,4 @@ module.exports = {
     }, 1000);
   },
 };
+const { ephemeralReplies } = require('../../utils/ephemeral');

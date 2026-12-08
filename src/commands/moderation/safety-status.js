@@ -10,6 +10,7 @@ const contentFilter = require('../../utils/contentFilter');
 const memberLog = require('../../utils/memberLog');
 const { resolveLogChannel } = require('../../utils/logChannels');
 const { getRules: getAutoresponders } = require('../../utils/autoresponders');
+const { ephemeralReplies } = require('../../utils/ephemeral');
 
 module.exports = {
   data: new SlashCommandBuilder()
@@ -17,11 +18,12 @@ module.exports = {
     .setDescription('Admin only: show the server\'s protection state — what\'s on, what\'s off, recent actions.')
     .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild),
   async execute(interaction) {
-    if (!interaction.guild) return interaction.reply({ embeds: [errorEmbed('Server only', 'Safety status only works in a server.')] });
+    const ephemeral = await ephemeralReplies(interaction.guildId);
+    if (!interaction.guild) return interaction.reply({ephemeral, embeds: [errorEmbed('Server only', 'Safety status only works in a server.')] });
     if (!interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild)) {
-      return interaction.reply({ embeds: [errorEmbed('Admin only', 'You need the Manage Server permission.')] });
+      return interaction.reply({ephemeral, embeds: [errorEmbed('Admin only', 'You need the Manage Server permission.')] });
     }
-    if (!db.isEnabled()) return interaction.reply({ embeds: [errorEmbed('Database offline', 'Protection settings live in MySQL — connect the database first.')] });
+    if (!db.isEnabled()) return interaction.reply({ephemeral, embeds: [errorEmbed('Database offline', 'Protection settings live in MySQL — connect the database first.')] });
     const [am, filterRules, logging, responders, amLogChannelId, memberLogChannelId] = await Promise.all([
       automod.getSettings(interaction.guildId),
       contentFilter.getRules(interaction.guildId),
@@ -61,6 +63,6 @@ module.exports = {
       `**Stream watchers:** ${Number(streamRows?.[0]?.c || 0)} (Twitch/YouTube/Kick auto-check; TikTok/Facebook manual via /stream-announce)`,
       `**Automod actions (24h):** ${totalActions} — ${actionLine}`,
     ];
-    return interaction.reply({ embeds: [statsEmbed(`🛡️ Safety status — ${interaction.guild.name}`, lines.join('\n\n'))] });
+    return interaction.reply({ephemeral, embeds: [statsEmbed(`🛡️ Safety status — ${interaction.guild.name}`, lines.join('\n\n'))] });
   },
 };

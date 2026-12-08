@@ -39,15 +39,16 @@ module.exports = {
   name: Events.InteractionCreate,
   once: false,
   async execute(interaction) {
+    const ephemeral = await ephemeralReplies(interaction.guildId);
     if (!interaction.isButton()) return;
     if (!interaction.customId.startsWith('blackjack:')) return;
     const [, action, gameId] = interaction.customId.split(':');
     const game = getGame(gameId);
     if (!game || game.over) {
-      return interaction.reply({ embeds: [errorEmbed('Game over', 'This blackjack hand has already finished.')] }).catch(() => {});
+      return interaction.reply({ephemeral, embeds: [errorEmbed('Game over', 'This blackjack hand has already finished.')] }).catch(() => {});
     }
     if (interaction.user.id !== game.userId) {
-      return interaction.reply({ embeds: [errorEmbed('Not your game', 'Only the player who started this hand can hit or stand.')] }).catch(() => {});
+      return interaction.reply({ephemeral, embeds: [errorEmbed('Not your game', 'Only the player who started this hand can hit or stand.')] }).catch(() => {});
     }
 
     if (action === 'hit') {
@@ -55,12 +56,12 @@ module.exports = {
       const value = handValue(game.player);
       if (value > 21) {
         // Bust — stake already deducted, nothing to credit.
-        if (!claimGame(game)) return interaction.reply({ embeds: [errorEmbed('Game over', 'This blackjack hand has already finished.')] });
+        if (!claimGame(game)) return interaction.reply({ephemeral, embeds: [errorEmbed('Game over', 'This blackjack hand has already finished.')] });
         return settle(interaction, game, '🃏 Bust! You lose');
       }
       if (value === 21) {
         // Auto-stand on 21. Claim before any payout (L-07).
-        if (!claimGame(game)) return interaction.reply({ embeds: [errorEmbed('Game over', 'This blackjack hand has already finished.')] });
+        if (!claimGame(game)) return interaction.reply({ephemeral, embeds: [errorEmbed('Game over', 'This blackjack hand has already finished.')] });
         dealerPlay(game);
         const dv = handValue(game.dealer);
         if (dv > 21 || value > dv) { await casino.payout(game.guildId, game.userId, game.bet * 2, 'Blackjack win x2'); return settle(interaction, game, '🃏 You win!'); }
@@ -77,7 +78,7 @@ module.exports = {
 
     if (action === 'stand') {
       // Claim before any payout (L-07).
-      if (!claimGame(game)) return interaction.reply({ embeds: [errorEmbed('Game over', 'This blackjack hand has already finished.')] });
+      if (!claimGame(game)) return interaction.reply({ephemeral, embeds: [errorEmbed('Game over', 'This blackjack hand has already finished.')] });
       dealerPlay(game);
       const pv = handValue(game.player);
       const dv = handValue(game.dealer);
@@ -87,3 +88,4 @@ module.exports = {
     }
   },
 };
+const { ephemeralReplies } = require('../utils/ephemeral');

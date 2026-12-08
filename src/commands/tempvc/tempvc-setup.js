@@ -19,6 +19,7 @@ const {
   listHubs, getHub, migrateLegacyHub, registerHub, unregisterHub, MAX_HUBS, clearLegacySettingsIfMatches,
   tempChannelName, validateNameTemplate, setHubTemplate,
 } = require('../../utils/tempvc');
+const { ephemeralReplies } = require('../../utils/ephemeral');
 
 module.exports = {
   data: new SlashCommandBuilder()
@@ -36,25 +37,27 @@ module.exports = {
       .addBooleanOption((o) => o.setName('reset').setDescription('Clear the hub\'s template back to the default').setRequired(false)))
     .setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
   async execute(interaction) {
-    if (!db.isEnabled()) return interaction.reply({ embeds: [errorEmbed('Database unavailable', 'Temp VC setup needs MySQL.')] });
+    const ephemeral = await ephemeralReplies(interaction.guildId);
+    if (!db.isEnabled()) return interaction.reply({ephemeral, embeds: [errorEmbed('Database unavailable', 'Temp VC setup needs MySQL.')] });
     const sub = interaction.options.getSubcommand();
     if (sub === 'add') return addHub(interaction);
     if (sub === 'remove') return removeHub(interaction);
     if (sub === 'list') return listHubsCommand(interaction);
     if (sub === 'template') return setTemplate(interaction);
-    return interaction.reply({ embeds: [errorEmbed('Unknown action', 'Unknown temp VC setup action.')] });
+    return interaction.reply({ephemeral, embeds: [errorEmbed('Unknown action', 'Unknown temp VC setup action.')] });
   },
 };
 
 async function addHub(interaction) {
+  const ephemeral = await ephemeralReplies(interaction.guildId);
   const category = interaction.options.getChannel('category');
   const name = interaction.options.getString('name').trim();
-  if (!name) return interaction.reply({ embeds: [errorEmbed('Bad name', 'Give the hub channel a name.')] });
+  if (!name) return interaction.reply({ephemeral, embeds: [errorEmbed('Bad name', 'Give the hub channel a name.')] });
   const settings = await getGuildSettings(interaction.guildId);
   await migrateLegacyHub(interaction.guildId, settings);
   const hubs = await listHubs(interaction.guildId);
   if (hubs.length >= MAX_HUBS) {
-    return interaction.reply({ embeds: [errorEmbed('Too many hubs', `This server already has the maximum of **${MAX_HUBS}** temp VC hubs. Remove one first with \`/tempvc setup remove\`.`)] });
+    return interaction.reply({ephemeral, embeds: [errorEmbed('Too many hubs', `This server already has the maximum of **${MAX_HUBS}** temp VC hubs. Remove one first with \`/tempvc setup remove\`.`)] });
   }
   let channel;
   try {
@@ -69,16 +72,16 @@ async function addHub(interaction) {
     const msg = err?.code === 50013
       ? 'I need the **Manage Channels** permission to create the hub channel.'
       : 'I could not create that channel — check my permissions and that the category still exists.';
-    return interaction.reply({ embeds: [errorEmbed('Could not create channel', msg)] });
+    return interaction.reply({ephemeral, embeds: [errorEmbed('Could not create channel', msg)] });
   }
   const { error } = await registerHub(interaction.guildId, channel.id, category.id, 1);
   if (error) {
     // The channel exists in Discord but the hub did not save — delete it
     // again rather than leave an orphan channel that spawns nothing.
     await channel.delete('Temp VC hub save failed').catch(() => {});
-    return interaction.reply({ embeds: [errorEmbed('Could not save hub', `The channel was removed again — the hub could not be saved: ${error.sqlMessage || error.message}`)] });
+    return interaction.reply({ephemeral, embeds: [errorEmbed('Could not save hub', `The channel was removed again — the hub could not be saved: ${error.sqlMessage || error.message}`)] });
   }
-  return interaction.reply({ embeds: [successEmbed('Temp VC hub added', [
+  return interaction.reply({ephemeral, embeds: [successEmbed('Temp VC hub added', [
     `Hub channel: <#${channel.id}>`,
     `Category: **${category.name}**`,
     `Hubs: **${hubs.length + 1}/${MAX_HUBS}**`,
@@ -87,12 +90,13 @@ async function addHub(interaction) {
 }
 
 async function removeHub(interaction) {
+  const ephemeral = await ephemeralReplies(interaction.guildId);
   const channel = interaction.options.getChannel('create_channel');
   const settings = await getGuildSettings(interaction.guildId);
   await migrateLegacyHub(interaction.guildId, settings);
   const hub = await getHub(interaction.guildId, channel.id);
   if (!hub) {
-    return interaction.reply({ embeds: [errorEmbed('Not a hub', `<#${channel.id}> is not a registered temp VC hub. See the hubs with \`/tempvc setup list\`.`)] });
+    return interaction.reply({ephemeral, embeds: [errorEmbed('Not a hub', `<#${channel.id}> is not a registered temp VC hub. See the hubs with \`/tempvc setup list\`.`)] });
   }
   await unregisterHub(interaction.guildId, channel.id);
   await clearLegacySettingsIfMatches(interaction.guildId, hub, settings);
@@ -109,45 +113,46 @@ async function removeHub(interaction) {
   const line = hub.created_by_bot
     ? `Removed the **${channel.name}** hub${deleted ? ' and deleted the channel.' : ' — the channel could not be deleted, but the hub is unregistered.'}`
     : `Unregistered the **${channel.name}** hub. The channel itself was left alone — the bot did not create it.`;
-  return interaction.reply({ embeds: [successEmbed('Temp VC hub removed', line)] });
+  return interaction.reply({ephemeral, embeds: [successEmbed('Temp VC hub removed', line)] });
 }
 
 async function setTemplate(interaction) {
+  const ephemeral = await ephemeralReplies(interaction.guildId);
   const channel = interaction.options.getChannel('hub');
   const template = interaction.options.getString('template');
   const reset = interaction.options.getBoolean('reset') || false;
   const hub = await getHub(interaction.guildId, channel.id);
   if (!hub) {
-    return interaction.reply({ embeds: [errorEmbed('Not a hub', `<#${channel.id}> is not a registered temp VC hub. See the hubs with \`/tempvc setup list\`.`)] });
+    return interaction.reply({ephemeral, embeds: [errorEmbed('Not a hub', `<#${channel.id}> is not a registered temp VC hub. See the hubs with \`/tempvc setup list\`.`)] });
   }
   // Reset wins if both are given — clearing is the explicit ask.
   if (reset) {
     const { error } = await setHubTemplate(interaction.guildId, channel.id, null);
-    if (error) return interaction.reply({ embeds: [errorEmbed('Could not clear template', `The template could not be cleared: ${error.sqlMessage || error.message}`)] });
-    return interaction.reply({ embeds: [successEmbed('Template cleared', `New temp channels from <#${channel.id}> will use the default name again: **${tempChannelName(interaction.member)}**.`)] });
+    if (error) return interaction.reply({ephemeral, embeds: [errorEmbed('Could not clear template', `The template could not be cleared: ${error.sqlMessage || error.message}`)] });
+    return interaction.reply({ephemeral, embeds: [successEmbed('Template cleared', `New temp channels from <#${channel.id}> will use the default name again: **${tempChannelName(interaction.member)}**.`)] });
   }
   if (!template) {
     // No template given and no reset: show what this hub uses now.
     const current = hub.name_template;
     if (current) {
-      return interaction.reply({ embeds: [successEmbed('Temp VC name template', [
+      return interaction.reply({ephemeral, embeds: [successEmbed('Temp VC name template', [
         `Hub: <#${channel.id}>`,
         `Template: **${current}**`,
         `Preview: **${tempChannelName(interaction.member, current)}**`,
         'Change it with `/tempvc setup template` and a new template, or clear it with `reset: True`.',
       ].join('\n'))] });
     }
-    return interaction.reply({ embeds: [successEmbed('Temp VC name template', [
+    return interaction.reply({ephemeral, embeds: [successEmbed('Temp VC name template', [
       `Hub: <#${channel.id}>`,
       `No template set — new temp channels use the default: **${tempChannelName(interaction.member)}**.`,
       'Set one with `/tempvc setup template` and a template containing `{name}` or `{username}`.',
     ].join('\n'))] });
   }
   const check = validateNameTemplate(template);
-  if (!check.ok) return interaction.reply({ embeds: [errorEmbed('Bad template', check.error)] });
+  if (!check.ok) return interaction.reply({ephemeral, embeds: [errorEmbed('Bad template', check.error)] });
   const { error } = await setHubTemplate(interaction.guildId, channel.id, check.value);
-  if (error) return interaction.reply({ embeds: [errorEmbed('Could not save template', `The template could not be saved: ${error.sqlMessage || error.message}`)] });
-  return interaction.reply({ embeds: [successEmbed('Template saved', [
+  if (error) return interaction.reply({ephemeral, embeds: [errorEmbed('Could not save template', `The template could not be saved: ${error.sqlMessage || error.message}`)] });
+  return interaction.reply({ephemeral, embeds: [successEmbed('Template saved', [
     `Hub: <#${channel.id}>`,
     `Template: **${check.value}**`,
     `Preview: **${tempChannelName(interaction.member, check.value)}**`,
@@ -156,11 +161,12 @@ async function setTemplate(interaction) {
 }
 
 async function listHubsCommand(interaction) {
+  const ephemeral = await ephemeralReplies(interaction.guildId);
   const settings = await getGuildSettings(interaction.guildId);
   await migrateLegacyHub(interaction.guildId, settings);
   const hubs = await listHubs(interaction.guildId);
   if (!hubs.length) {
-    return interaction.reply({ embeds: [successEmbed('Temp VC hubs', 'No temp VC hubs yet. Add one with `/tempvc setup add`.')] });
+    return interaction.reply({ephemeral, embeds: [successEmbed('Temp VC hubs', 'No temp VC hubs yet. Add one with `/tempvc setup add`.')] });
   }
   const lines = hubs.map((h) => {
     const ch = interaction.guild.channels.cache.get(h.create_channel_id);
@@ -175,5 +181,5 @@ async function listHubsCommand(interaction) {
       : '';
     return `• ${chLabel} → ${catLabel}${stale}`;
   });
-  return interaction.reply({ embeds: [successEmbed(`Temp VC hubs (${hubs.length}/${MAX_HUBS})`, lines.join('\n'))] });
+  return interaction.reply({ephemeral, embeds: [successEmbed(`Temp VC hubs (${hubs.length}/${MAX_HUBS})`, lines.join('\n'))] });
 }

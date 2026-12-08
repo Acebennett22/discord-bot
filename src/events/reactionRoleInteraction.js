@@ -7,6 +7,7 @@ const { MessageFlags, Events } = require('discord.js');
 const { getMappings, isMessageEnabled } = require('../utils/reactionRoles');
 const { successEmbed, errorEmbed } = require('../utils/embeds');
 const { getRank } = require('../utils/leveling');
+const { ephemeralReplies } = require('../utils/ephemeral');
 
 function requirementSummary(mapping) {
   const reqs = [];
@@ -41,30 +42,31 @@ async function checkRequirements(interaction, mapping) {
 module.exports = {
   name: Events.InteractionCreate,
   async execute(interaction) {
+    const ephemeral = await ephemeralReplies(interaction.guildId);
     if (!interaction.isButton() || !interaction.customId.startsWith('rr:')) return;
     const roleId = interaction.customId.split(':')[1];
     // Paused reaction-role message (1.14.1): buttons are disabled when off,
     // but a stale click can still arrive — refuse it instead of granting.
     if (!(await isMessageEnabled(interaction.message.id))) {
-      return interaction.reply({ embeds: [errorEmbed('Paused', 'Reaction roles are paused on this message right now.')] });
+      return interaction.reply({ephemeral, embeds: [errorEmbed('Paused', 'Reaction roles are paused on this message right now.')] });
     }
     const mappings = await getMappings(interaction.message.id);
     const mapping = mappings.find((m) => m.role_id === roleId);
-    if (!mapping) return interaction.reply({ embeds: [errorEmbed('Unavailable', 'That role is no longer available on this message.')] });
+    if (!mapping) return interaction.reply({ephemeral, embeds: [errorEmbed('Unavailable', 'That role is no longer available on this message.')] });
     const role = interaction.guild.roles.cache.get(roleId);
-    if (!role) return interaction.reply({ embeds: [errorEmbed('Role gone', 'That role no longer exists.')] });
+    if (!role) return interaction.reply({ephemeral, embeds: [errorEmbed('Role gone', 'That role no longer exists.')] });
     if (interaction.member.roles.cache.has(roleId)) {
       await interaction.member.roles.remove(role).catch(() => {});
-      return interaction.reply({ embeds: [successEmbed('Role removed', `➖ Removed the **${role.name}** role.`)], flags: MessageFlags.Ephemeral });
+      return interaction.reply({ embeds: [successEmbed('Role removed', `➖ Removed the **${role.name}** role.`)], ephemeral });
     }
     const missed = await checkRequirements(interaction, mapping);
     if (missed.length) {
       return interaction.reply({
         embeds: [errorEmbed('You don\'t meet the requirements', `You can't take the **${role.name}** role yet:\n${missed.map((m) => `• ${m}`).join('\n')}`)],
-        flags: MessageFlags.Ephemeral,
+        ephemeral,
       });
     }
     await interaction.member.roles.add(role).catch(() => {});
-    return interaction.reply({ embeds: [successEmbed('Role added', `➕ You now have the **${role.name}** role!`)], flags: MessageFlags.Ephemeral });
+    return interaction.reply({ embeds: [successEmbed('Role added', `➕ You now have the **${role.name}** role!`)], ephemeral });
   },
 };

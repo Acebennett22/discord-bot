@@ -3,6 +3,7 @@ const { successEmbed, errorEmbed } = require('../../utils/embeds');
 const db = require('../../utils/database');
 const inv = require('../../utils/inventory');
 const { addCoins, randInt } = require('../../utils/economy');
+const { ephemeralReplies } = require('../../utils/ephemeral');
 
 // Consumable effects. Only Lucky Coin has one so far — other consumables
 // are kept, not consumed, until an effect is added for them.
@@ -21,17 +22,18 @@ module.exports = {
     .setDescription('Use a consumable item from your inventory.')
     .addIntegerOption((o) => o.setName('item').setDescription('Consumable item ID (see /inventory)').setRequired(true).setMinValue(1)),
   async execute(interaction) {
-    if (!interaction.guild) return interaction.reply({ embeds: [errorEmbed('Server only', 'Items only work in a server.')] });
-    if (!db.isEnabled()) return interaction.reply({ embeds: [errorEmbed('Offline', 'The database is not connected, so items are unavailable right now.')] });
+    const ephemeral = await ephemeralReplies(interaction.guildId);
+    if (!interaction.guild) return interaction.reply({ephemeral, embeds: [errorEmbed('Server only', 'Items only work in a server.')] });
+    if (!db.isEnabled()) return interaction.reply({ephemeral, embeds: [errorEmbed('Offline', 'The database is not connected, so items are unavailable right now.')] });
     const itemId = interaction.options.getInteger('item');
     const item = await inv.getShopItem(interaction.guildId, itemId);
-    if (!item) return interaction.reply({ embeds: [errorEmbed('Not found', `No shop item with ID #${itemId}.`)] });
-    if (item.type !== 'consumable') return interaction.reply({ embeds: [errorEmbed('Not usable', `**${item.name}** is a ${item.type} item — only consumables can be used.`)] });
+    if (!item) return interaction.reply({ephemeral, embeds: [errorEmbed('Not found', `No shop item with ID #${itemId}.`)] });
+    if (item.type !== 'consumable') return interaction.reply({ephemeral, embeds: [errorEmbed('Not usable', `**${item.name}** is a ${item.type} item — only consumables can be used.`)] });
     const have = await inv.getInventoryQuantity(interaction.guildId, interaction.user.id, itemId);
-    if (have < 1) return interaction.reply({ embeds: [errorEmbed('Not owned', `You don't have a ${inv.itemLabel(item)} in your inventory.`)] });
+    if (have < 1) return interaction.reply({ephemeral, embeds: [errorEmbed('Not owned', `You don't have a ${inv.itemLabel(item)} in your inventory.`)] });
     const res = await applyConsumable(interaction, item);
-    if (!res.ok) return interaction.reply({ embeds: [errorEmbed('No effect', res.text)] });
+    if (!res.ok) return interaction.reply({ephemeral, embeds: [errorEmbed('No effect', res.text)] });
     await inv.removeItem(interaction.guildId, interaction.user.id, itemId, 1);
-    return interaction.reply({ embeds: [successEmbed('Used!', res.text)] });
+    return interaction.reply({ephemeral, embeds: [successEmbed('Used!', res.text)] });
   },
 };

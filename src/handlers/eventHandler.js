@@ -22,12 +22,13 @@ async function handleListenerError(err, event, file, firstArg) {
     context: { type: 'eventHandler', event: firstArg?.constructor?.name || typeof firstArg },
   }).catch(() => {});
   const interaction = firstArg;
+  const ephemeral = await ephemeralReplies(interaction.guildId);
   try {
     if (!interaction || typeof interaction.isRepliable !== 'function' || !interaction.isRepliable()) return;
     if (interaction.replied || interaction.deferred) {
-      await interaction.followUp({ content: 'Something went wrong while handling that — please try again.', ephemeral: true }).catch(() => {});
+      await interaction.followUp({ content: 'Something went wrong while handling that — please try again.', ephemeral }).catch(() => {});
     } else {
-      await interaction.reply({ content: 'Something went wrong while handling that — please try again.', ephemeral: true }).catch(() => {});
+      await interaction.reply({ content: 'Something went wrong while handling that — please try again.', ephemeral }).catch(() => {});
     }
   } catch {}
 }
@@ -64,5 +65,6 @@ function loadEvents(client) {
   }
   console.log(`[events] Loaded ${count} events.`);
 }
+const { ephemeralReplies } = require('../utils/ephemeral');
 
 module.exports = { loadEvents };

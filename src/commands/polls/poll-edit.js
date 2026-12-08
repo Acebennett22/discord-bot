@@ -17,6 +17,7 @@ const db = require('../../utils/database');
 const { errorEmbed, successEmbed } = require('../../utils/embeds');
 const { desiredPollButtons, renderPollMessage } = require('../../utils/polls');
 const { resolveManagedPoll } = require('../../utils/pollManage');
+const { ephemeralReplies } = require('../../utils/ephemeral');
 
 module.exports = {
   data: new SlashCommandBuilder()
@@ -31,11 +32,12 @@ module.exports = {
     .addStringOption((o) => o.setName('option5').setDescription('New text for option 5').setMaxLength(100))
     .setDMPermission(false),
   async execute(interaction) {
-    if (!interaction.guild) return interaction.reply({ embeds: [errorEmbed('Server only', 'Polls only work in a server.')], flags: MessageFlags.Ephemeral });
-    if (!db.isEnabled()) return interaction.reply({ embeds: [errorEmbed('Database offline', 'The database is not connected right now.')], flags: MessageFlags.Ephemeral });
+    const ephemeral = await ephemeralReplies(interaction.guildId);
+    if (!interaction.guild) return interaction.reply({ embeds: [errorEmbed('Server only', 'Polls only work in a server.')], ephemeral });
+    if (!db.isEnabled()) return interaction.reply({ embeds: [errorEmbed('Database offline', 'The database is not connected right now.')], ephemeral });
     const { poll, error } = await resolveManagedPoll(interaction);
-    if (error) return interaction.reply({ embeds: [error], flags: MessageFlags.Ephemeral });
-    if (poll.ended) return interaction.reply({ embeds: [errorEmbed('Poll ended', 'Ended polls can\'t be edited — the results are final.')], flags: MessageFlags.Ephemeral });
+    if (error) return interaction.reply({ embeds: [error], ephemeral });
+    if (poll.ended) return interaction.reply({ embeds: [errorEmbed('Poll ended', 'Ended polls can\'t be edited — the results are final.')], ephemeral });
 
     const newQuestion = interaction.options.getString('question')?.trim();
     const newOptions = [...poll.options];
@@ -48,15 +50,15 @@ module.exports = {
       if (i - 1 < newOptions.length) {
         if (newOptions[i - 1] !== text) { newOptions[i - 1] = text; changed.push(`option ${i}`); }
       } else if (i - 1 === newOptions.length) {
-        if (newOptions.length >= 5) return interaction.reply({ embeds: [errorEmbed('Too many options', 'A poll can have at most 5 options.')], flags: MessageFlags.Ephemeral });
+        if (newOptions.length >= 5) return interaction.reply({ embeds: [errorEmbed('Too many options', 'A poll can have at most 5 options.')], ephemeral });
         newOptions.push(text);
         changed.push(`option ${i} (new)`);
       } else {
-        return interaction.reply({ embeds: [errorEmbed('Gap in options', `Option ${i} doesn't exist yet — add option ${newOptions.length + 1} first.`)], flags: MessageFlags.Ephemeral });
+        return interaction.reply({ embeds: [errorEmbed('Gap in options', `Option ${i} doesn't exist yet — add option ${newOptions.length + 1} first.`)], ephemeral });
       }
     }
     if (newQuestion && newQuestion !== poll.question) changed.push('the question');
-    if (!changed.length) return interaction.reply({ embeds: [errorEmbed('Nothing to change', 'Give a new question or option text to edit the poll.')], flags: MessageFlags.Ephemeral });
+    if (!changed.length) return interaction.reply({ embeds: [errorEmbed('Nothing to change', 'Give a new question or option text to edit the poll.')], ephemeral });
 
     // Votes are keyed by option index, so they stay valid through a rename
     // — the UPDATE touches only question, options, and the buttons flag.
@@ -72,8 +74,8 @@ module.exports = {
     const rendered = await renderPollMessage(interaction.client, updated);
     const summary = `Updated ${changed.join(', ')} on **${updated.question}**.${kindChanged ? (newButtons ? ' The poll now votes by buttons (no timestamps left in the options).' : ' The poll now votes by reactions (an option uses timestamp markdown).') : ''}`;
     if (!rendered) {
-      return interaction.reply({ embeds: [successEmbed('Poll edited', `${summary}\n\n⚠️ The edit was saved, but I couldn't update the poll message itself — it may have been deleted.` )], flags: MessageFlags.Ephemeral });
+      return interaction.reply({ embeds: [successEmbed('Poll edited', `${summary}\n\n⚠️ The edit was saved, but I couldn't update the poll message itself — it may have been deleted.` )], ephemeral });
     }
-    return interaction.reply({ embeds: [successEmbed('Poll edited', summary)], flags: MessageFlags.Ephemeral });
+    return interaction.reply({ embeds: [successEmbed('Poll edited', summary)], ephemeral });
   },
 };

@@ -80,6 +80,9 @@ const MISSING_COLUMNS = [
   // Log Channels tab, and the last version posted there.
   ['guild_settings', 'changelog_channel_id', 'VARCHAR(32) NULL'],
   ['guild_settings', 'last_changelog_version', 'VARCHAR(16) NULL'],
+  // 2.1.8: ephemeral command replies toggle (General settings). NULL on
+  // existing rows reads as the default true (see guildSettings.js).
+  ['guild_settings', 'ephemeral_commands', 'TINYINT(1) NULL'],
   // 2.0.0 (H-02): scheduler retry/dead-letter + atomic claim columns.
   ['scheduled_messages', 'attempts', 'INT UNSIGNED NOT NULL DEFAULT 0'],
   ['scheduled_messages', 'last_error', 'VARCHAR(500) NULL'],

@@ -2,6 +2,7 @@ const { SlashCommandBuilder } = require('discord.js');
 const { errorEmbed, infoEmbed } = require('../../utils/embeds');
 const { getWeather, describeCode } = require('../../utils/weather');
 const { getGuildSettings } = require('../../utils/guildSettings');
+const { ephemeralReplies } = require('../../utils/ephemeral');
 
 function fmtDate(iso) {
   const d = new Date(`${iso}T12:00:00`);
@@ -19,16 +20,17 @@ module.exports = {
       { name: 'Metric (°C, km/h)', value: 'metric' },
     )),
   async execute(interaction) {
+    const ephemeral = await ephemeralReplies(interaction.guildId);
     const settings = await getGuildSettings(interaction.guildId);
     const location = interaction.options.getString('location') || settings.defaultWeatherLocation;
     if (!location) {
-      return interaction.reply({ embeds: [errorEmbed('Where?', 'Give a location — `/forecast location: Blairsville, PA` — or set a server default with `/weather-set`.')] });
+      return interaction.reply({ephemeral, embeds: [errorEmbed('Where?', 'Give a location — `/forecast location: Blairsville, PA` — or set a server default with `/weather-set`.')] });
     }
     const days = interaction.options.getInteger('days') || 3;
     const units = interaction.options.getString('units') || settings.weatherUnits || 'imperial';
-    await interaction.deferReply();
+    await interaction.deferReply({ ephemeral });
     const result = await getWeather(location, units);
-    if (result.error) return interaction.editReply({ embeds: [errorEmbed('Forecast', result.error)] });
+    if (result.error) return interaction.editReply({ephemeral, embeds: [errorEmbed('Forecast', result.error)] });
     const d = result.daily;
     const fields = d.time.slice(0, days).map((date, i) => {
       const [condition, emoji] = describeCode(d.weather_code[i]);
@@ -39,7 +41,7 @@ module.exports = {
         inline: false,
       };
     });
-    return interaction.editReply({
+    return interaction.editReply({ephemeral,
       embeds: [infoEmbed(`📅 ${days}-day forecast — ${result.place}`, `Temperatures in ${result.tempUnit}.`, fields)],
     });
   },

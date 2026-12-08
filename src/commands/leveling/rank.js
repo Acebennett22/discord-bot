@@ -2,6 +2,7 @@ const { SlashCommandBuilder, AttachmentBuilder } = require('discord.js');
 const { infoEmbed, errorEmbed } = require('../../utils/embeds');
 const { getRank, xpIntoLevel, progressBar } = require('../../utils/leveling');
 const rankCard = require('../../utils/rankCard');
+const { ephemeralReplies } = require('../../utils/ephemeral');
 
 module.exports = {
   data: new SlashCommandBuilder()
@@ -9,9 +10,10 @@ module.exports = {
     .setDescription('Show your level, XP, and rank in this server.')
     .addUserOption((o) => o.setName('user').setDescription('User to check (defaults to you)')),
   async execute(interaction) {
+    const ephemeral = await ephemeralReplies(interaction.guildId);
     const user = interaction.options.getUser('user') || interaction.user;
     const rank = await getRank(user.id, interaction.guildId);
-    if (!rank) return interaction.reply({ embeds: [errorEmbed('Database unavailable', 'Leveling needs MySQL — connect the database first.')] });
+    if (!rank) return interaction.reply({ephemeral, embeds: [errorEmbed('Database unavailable', 'Leveling needs MySQL — connect the database first.')] });
     const { level, into, needed } = xpIntoLevel(rank.xp);
     const prestigeLine = rank.prestige > 0 ? `\n**Prestige:** ⭐ ${rank.prestige} (x${(1 + Math.min(rank.prestige, 10) * 0.1).toFixed(1)} XP)` : '';
     const embed = infoEmbed(`🏆 Rank — ${user.tag}`, [
@@ -33,8 +35,8 @@ module.exports = {
       totalMessages: rank.messages || 0,
     });
     if (card) {
-      return interaction.reply({  files: [new AttachmentBuilder(card, { name: 'rank-card.png' })] });
+      return interaction.reply({ephemeral,  files: [new AttachmentBuilder(card, { name: 'rank-card.png' })] });
     }
-    return interaction.reply({  embeds: [embed] });
+    return interaction.reply({ephemeral,  embeds: [embed] });
   },
 };

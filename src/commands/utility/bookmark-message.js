@@ -2,6 +2,7 @@ const { ContextMenuCommandBuilder, ApplicationCommandType } = require('discord.j
 const { successEmbed, errorEmbed } = require('../../utils/embeds');
 const db = require('../../utils/database');
 const bookmarks = require('../../utils/bookmarks');
+const { ephemeralReplies } = require('../../utils/ephemeral');
 
 module.exports = {
   data: new ContextMenuCommandBuilder()
@@ -11,11 +12,12 @@ module.exports = {
     // so the context-menu entry is guild-only too.
     .setDMPermission(false),
   async execute(interaction) {
-    if (!db.isEnabled()) return interaction.reply({ embeds: [errorEmbed('Database unavailable', 'Bookmarks need MySQL.')] });
+    const ephemeral = await ephemeralReplies(interaction.guildId);
+    if (!db.isEnabled()) return interaction.reply({ephemeral, embeds: [errorEmbed('Database unavailable', 'Bookmarks need MySQL.')] });
     const message = interaction.targetMessage;
-    if (!message) return interaction.reply({ embeds: [errorEmbed('Not found', 'Could not read that message.')] });
+    if (!message) return interaction.reply({ephemeral, embeds: [errorEmbed('Not found', 'Could not read that message.')] });
     const id = await bookmarks.addBookmark(interaction.guildId, interaction.user.id, message, null);
-    if (!id) return interaction.reply({ embeds: [errorEmbed('Database unavailable', 'Could not save the bookmark — try again.')] });
-    return interaction.reply({ embeds: [successEmbed('Bookmarked', `Saved as bookmark **#${id}**. See your list with /bookmark list.`)] });
+    if (!id) return interaction.reply({ephemeral, embeds: [errorEmbed('Database unavailable', 'Could not save the bookmark — try again.')] });
+    return interaction.reply({ephemeral, embeds: [successEmbed('Bookmarked', `Saved as bookmark **#${id}**. See your list with /bookmark list.`)] });
   },
 };

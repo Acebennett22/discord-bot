@@ -2,6 +2,7 @@ const { SlashCommandBuilder, PermissionFlagsBits, ChannelType } = require('disco
 const { errorEmbed, infoEmbed } = require('../../utils/embeds');
 const { setGuildSettings, DEFAULT_GOODBYE_MESSAGE } = require('../../utils/guildSettings');
 const { formatMessage } = require('../../utils/welcome');
+const { ephemeralReplies } = require('../../utils/ephemeral');
 
 module.exports = {
   data: new SlashCommandBuilder()
@@ -11,8 +12,9 @@ module.exports = {
     .addStringOption((o) => o.setName('message').setDescription('Goodbye template — placeholders: {user} {username} {server} {membercount}').setMaxLength(2000))
     .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild),
   async execute(interaction) {
+    const ephemeral = await ephemeralReplies(interaction.guildId);
     if (!interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild)) {
-      return interaction.reply({ embeds: [errorEmbed('Admin only', 'You need the Manage Server permission to set up goodbye messages.')] });
+      return interaction.reply({ephemeral, embeds: [errorEmbed('Admin only', 'You need the Manage Server permission to set up goodbye messages.')] });
     }
     const channel = interaction.options.getChannel('channel');
     const message = interaction.options.getString('message');
@@ -27,6 +29,6 @@ module.exports = {
       { name: 'Preview (for you)', value: preview.slice(0, 1024), inline: false },
       { name: 'Status', value: '✅ Enabled — use /goodbye-toggle to turn it off.', inline: false });
     if (!saved) embed.addFields({ name: '⚠️ Not saved to database', value: 'MySQL is not connected — this is only kept in memory for this run.', inline: false });
-    return interaction.reply({ embeds: [embed] });
+    return interaction.reply({ephemeral, embeds: [embed] });
   },
 };

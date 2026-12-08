@@ -6,6 +6,7 @@ const { SlashCommandBuilder, PermissionFlagsBits } = require('discord.js');
 const { successEmbed, errorEmbed, infoEmbed } = require('../../utils/embeds');
 const db = require('../../utils/database');
 const contentFilter = require('../../utils/contentFilter');
+const { ephemeralReplies } = require('../../utils/ephemeral');
 
 module.exports = {
   data: new SlashCommandBuilder()
@@ -38,23 +39,24 @@ module.exports = {
     .addSubcommand((s) => s.setName('list').setDescription('List all content-filter rules'))
     .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild),
   async execute(interaction) {
-    if (!interaction.guild) return interaction.reply({ embeds: [errorEmbed('Server only', 'The content filter only works in a server.')] });
+    const ephemeral = await ephemeralReplies(interaction.guildId);
+    if (!interaction.guild) return interaction.reply({ephemeral, embeds: [errorEmbed('Server only', 'The content filter only works in a server.')] });
     if (!interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild)) {
-      return interaction.reply({ embeds: [errorEmbed('Admin only', 'You need the Manage Server permission.')] });
+      return interaction.reply({ephemeral, embeds: [errorEmbed('Admin only', 'You need the Manage Server permission.')] });
     }
-    if (!db.isEnabled()) return interaction.reply({ embeds: [errorEmbed('Database offline', 'Content-filter rules are stored in MySQL — connect the database first.')] });
+    if (!db.isEnabled()) return interaction.reply({ephemeral, embeds: [errorEmbed('Database offline', 'Content-filter rules are stored in MySQL — connect the database first.')] });
     const sub = interaction.options.getSubcommand();
     if (sub === 'list') {
       const rules = await contentFilter.getRules(interaction.guildId);
-      if (!rules.length) return interaction.reply({ embeds: [infoEmbed('🛡️ Content filter', 'No rules yet — add one with /content-filter add.\n\nTip: use type "word" for slurs and banned phrases, type "domain" for scam/phishing sites (subdomains included).')] });
+      if (!rules.length) return interaction.reply({ephemeral, embeds: [infoEmbed('🛡️ Content filter', 'No rules yet — add one with /content-filter add.\n\nTip: use type "word" for slurs and banned phrases, type "domain" for scam/phishing sites (subdomains included).')] });
       const lines = rules.map((r) => `${r.severity === 'high' ? '🔴' : r.severity === 'low' ? '🟢' : '🟡'} **${r.value}** (${r.type}, ${r.action}, ${r.severity})`);
-      return interaction.reply({ embeds: [infoEmbed(`🛡️ Content filter (${rules.length})`, lines.join('\n').slice(0, 4000))] });
+      return interaction.reply({ephemeral, embeds: [infoEmbed(`🛡️ Content filter (${rules.length})`, lines.join('\n').slice(0, 4000))] });
     }
     const type = interaction.options.getString('type');
     const value = interaction.options.getString('value').trim().toLowerCase();
-    if (!value) return interaction.reply({ embeds: [errorEmbed('Empty value', 'Give a word or a domain to block.')] });
+    if (!value) return interaction.reply({ephemeral, embeds: [errorEmbed('Empty value', 'Give a word or a domain to block.')] });
     if (type === 'domain' && !/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(value)) {
-      return interaction.reply({ embeds: [errorEmbed('Invalid domain', `"${value}" doesn't look like a domain — use something like \`scam-example.com\` (no http://, no path).`)] });
+      return interaction.reply({ephemeral, embeds: [errorEmbed('Invalid domain', `"${value}" doesn't look like a domain — use something like \`scam-example.com\` (no http://, no path).`)] });
     }
     if (sub === 'add') {
       const action = interaction.options.getString('action') || 'delete_warn';
@@ -66,16 +68,16 @@ module.exports = {
       );
       // L-21: drop the cached rules so the new rule applies immediately.
       contentFilter.invalidateRules(interaction.guildId);
-      return interaction.reply({ embeds: [successEmbed('Rule added', type === 'word'
+      return interaction.reply({ephemeral, embeds: [successEmbed('Rule added', type === 'word'
         ? `Messages containing **${value}** (word-boundary match) will now be handled with **${action}** (${severity} severity).`
         : `Links to **${value}** (and its subdomains) will now be handled with **${action}** (${severity} severity).`)] });
     }
     const result = await db.query('DELETE FROM content_filter_rules WHERE guild_id = ? AND type = ? AND value = ?', [interaction.guildId, type, value]);
     if (!result || result.affectedRows === 0) {
-      return interaction.reply({ embeds: [errorEmbed('Not found', `No ${type} rule for **${value}**.`)] });
+      return interaction.reply({ephemeral, embeds: [errorEmbed('Not found', `No ${type} rule for **${value}**.`)] });
     }
     // L-21: drop the cached rules so the removal applies immediately.
     contentFilter.invalidateRules(interaction.guildId);
-    return interaction.reply({ embeds: [successEmbed('Rule removed', `**${value}** (${type}) is no longer blocked by the content filter.`)] });
+    return interaction.reply({ephemeral, embeds: [successEmbed('Rule removed', `**${value}** (${type}) is no longer blocked by the content filter.`)] });
   },
 };

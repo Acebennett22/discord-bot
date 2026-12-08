@@ -4,6 +4,7 @@ const { SlashCommandBuilder } = require('discord.js');
 const { infoEmbed, errorEmbed } = require('../../utils/embeds');
 const { requireOwner } = require('../../utils/ownerCheck');
 const { logWarn } = require('../../utils/errorLogger');
+const { ephemeralReplies } = require('../../utils/ephemeral');
 
 // Owner-only: host specs are sensitive (no hostname, IPs, paths or usernames).
 // Every stat is read defensively — one unreadable stat shows as
@@ -55,6 +56,7 @@ function readDistro() {
 module.exports = {
   data: new SlashCommandBuilder().setName('hostinfo').setDescription('Owner only: show the host machine specs (OS, CPU, memory, disk, runtime).'),
   async execute(interaction) {
+    const ephemeral = await ephemeralReplies(interaction.guildId);
     if (!(await requireOwner(interaction))) return;
 
     const distro = safe('distro', readDistro);
@@ -95,7 +97,7 @@ module.exports = {
       return `Node.js ${process.version}\nBot uptime: ${formatUptime(uptime)} · Shard: ${shardId ?? 'unsharded'} · PID: ${process.pid}`;
     });
 
-    return interaction.reply({
+    return interaction.reply({ephemeral,
       embeds: [infoEmbed('Host specs', 'Specs for the machine running this bot.', [
         { name: '🖥️ Operating system', value: osLine, inline: false },
         { name: '⚙️ CPU', value: cpuLine, inline: false },
@@ -105,7 +107,7 @@ module.exports = {
       ])],
     }).catch(async (err) => {
       await logWarn('hostinfo: failed to send reply', { commandName: 'hostinfo', error: err.message });
-      return interaction.reply({ embeds: [errorEmbed('Host info failed', 'Could not send the host specs right now.')] }).catch(() => {});
+      return interaction.reply({ephemeral, embeds: [errorEmbed('Host info failed', 'Could not send the host specs right now.')] }).catch(() => {});
     });
   },
 };

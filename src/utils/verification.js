@@ -9,6 +9,7 @@ const { MessageFlags, ActionRowBuilder, ButtonBuilder, ButtonStyle, ModalBuilder
 const db = require('./database');
 const { getGuildSettings } = require('./guildSettings');
 const { errorEmbed, successEmbed } = require('./embeds');
+const { ephemeralReplies } = require('./ephemeral');
 
 // guildId:userId -> { guildId, answer, question, expiresAt }
 // Keyed by guild AND user (L-16): keying by user only meant a user
@@ -100,11 +101,12 @@ function openCaptchaModal(interaction) {
 }
 
 async function answerCaptcha(interaction) {
+  const ephemeral = await ephemeralReplies(interaction.guildId);
   const key = challengeKey(interaction.guildId, interaction.user.id);
   const pending = pendingChallenges.get(key);
   if (!pending || pending.expiresAt < Date.now() || pending.guildId !== interaction.guildId) {
     pendingChallenges.delete(key);
-    return interaction.reply({ embeds: [errorEmbed('Challenge expired', 'Click the Verify button again to get a new question.')], flags: MessageFlags.Ephemeral });
+    return interaction.reply({ embeds: [errorEmbed('Challenge expired', 'Click the Verify button again to get a new question.')], ephemeral });
   }
   // L-16: the button path checks verificationEnabled, but the modal-submit
   // path never did — a challenge issued before an admin disabled
@@ -112,17 +114,17 @@ async function answerCaptcha(interaction) {
   const settings = await getGuildSettings(interaction.guildId).catch(() => null);
   if (!settings?.verificationEnabled) {
     pendingChallenges.delete(key);
-    return interaction.reply({ embeds: [errorEmbed('Verification is off', 'The verification gate is not enabled in this server.')], flags: MessageFlags.Ephemeral });
+    return interaction.reply({ embeds: [errorEmbed('Verification is off', 'The verification gate is not enabled in this server.')], ephemeral });
   }
   pendingChallenges.delete(key);
   const given = interaction.fields.getTextInputValue('verify:answer').trim();
   if (given !== pending.answer) {
     await logVerification(interaction.guildId, interaction.user.id, 'captcha', 'failed');
-    return interaction.reply({ embeds: [errorEmbed('Wrong answer', `That wasn't right — the answer was **${pending.answer}**. Click Verify again to try a new question.`)], flags: MessageFlags.Ephemeral });
+    return interaction.reply({ embeds: [errorEmbed('Wrong answer', `That wasn't right — the answer was **${pending.answer}**. Click Verify again to try a new question.`)], ephemeral });
   }
   const result = await grantVerification(interaction.member, 'captcha');
-  if (!result.ok) return interaction.reply({ embeds: [errorEmbed('Could not verify', result.reason)], flags: MessageFlags.Ephemeral });
-  return interaction.reply({ embeds: [successEmbed('Verified!', `✅ You're verified — the **${result.role.name}** role was granted. Welcome!`)], flags: MessageFlags.Ephemeral });
+  if (!result.ok) return interaction.reply({ embeds: [errorEmbed('Could not verify', result.reason)], ephemeral });
+  return interaction.reply({ embeds: [successEmbed('Verified!', `✅ You're verified — the **${result.role.name}** role was granted. Welcome!`)], ephemeral });
 }
 
 module.exports = {

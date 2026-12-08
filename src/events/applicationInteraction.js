@@ -16,9 +16,10 @@ module.exports = {
   name: Events.InteractionCreate,
   async execute(interaction) {
     // --- /apply form picker ---
+    const ephemeral = await ephemeralReplies(interaction.guildId);
     if (interaction.isStringSelectMenu() && interaction.customId === 'apply_pick_form') {
       const form = await apps.getForm(parseInt(interaction.values[0], 10), interaction.guildId);
-      if (!form || !form.is_open) return interaction.reply({ embeds: [errorEmbed('Form closed', 'That form is no longer open.')] });
+      if (!form || !form.is_open) return interaction.reply({ephemeral, embeds: [errorEmbed('Form closed', 'That form is no longer open.')] });
       const { applyModal } = require('../commands/applications/apply');
       return interaction.showModal(applyModal(form));
     }
@@ -29,13 +30,13 @@ module.exports = {
       const name = interaction.fields.getTextInputValue('name').trim();
       const description = interaction.fields.getTextInputValue('description')?.trim() || '';
       const questions = apps.parseQuestions(interaction.fields.getTextInputValue('questions'));
-      if (!questions.length) return interaction.reply({ embeds: [errorEmbed('No questions', 'Add at least one question (one per line).')] });
+      if (!questions.length) return interaction.reply({ephemeral, embeds: [errorEmbed('No questions', 'Add at least one question (one per line).')] });
       const formId = await apps.createForm({
         guildId: interaction.guildId, name, description, questions,
         roleToGrant: roleId === 'none' ? null : roleId, reviewChannelId, createdBy: interaction.user.id,
       });
-      if (!formId) return interaction.reply({ embeds: [errorEmbed('Database unavailable', 'Could not save the application form — try again.')] });
-      return interaction.reply({ embeds: [successEmbed('Application form created',
+      if (!formId) return interaction.reply({ephemeral, embeds: [errorEmbed('Database unavailable', 'Could not save the application form — try again.')] });
+      return interaction.reply({ephemeral, embeds: [successEmbed('Application form created',
         `**${name}** (ID #${formId}) is open.\n${questions.length} question(s) · reviews go to <#${reviewChannelId}>${roleId !== 'none' ? ` · grants <@&${roleId}> on accept` : ''}\nMembers can now use /apply.`)] });
     }
 
@@ -43,18 +44,18 @@ module.exports = {
     if (interaction.isModalSubmit() && interaction.customId.startsWith('apply_submit:')) {
       const formId = parseInt(interaction.customId.split(':')[1], 10);
       const form = await apps.getForm(formId, interaction.guildId);
-      if (!form || !form.is_open) return interaction.reply({ embeds: [errorEmbed('Form closed', 'That form is no longer open.')] });
-      await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+      if (!form || !form.is_open) return interaction.reply({ephemeral, embeds: [errorEmbed('Form closed', 'That form is no longer open.')] });
+      await interaction.deferReply({ ephemeral });
       const answers = form.questions.map((_, i) => interaction.fields.getTextInputValue(`q${i}`) || '');
       const appId = await apps.submitApplication(form, interaction.user.id, answers);
-      if (!appId) return interaction.editReply({ embeds: [errorEmbed('Database unavailable', 'Could not save your application — try again.')] });
+      if (!appId) return interaction.editReply({ephemeral, embeds: [errorEmbed('Database unavailable', 'Could not save your application — try again.')] });
       const app = await apps.getApplication(appId, interaction.guildId);
       const channel = interaction.guild.channels.cache.get(form.review_channel_id)
         || await interaction.guild.channels.fetch(form.review_channel_id).catch(() => null);
       if (channel?.isTextBased()) {
         await channel.send({ embeds: [apps.reviewEmbed(form, app, interaction.user.tag)], components: [apps.reviewRow(appId)] }).catch(() => {});
       }
-      return interaction.editReply({ embeds: [successEmbed('Application submitted', `Your application for **${form.name}** was sent for review (application #${appId}). Use /application-status to check on it.`)] });
+      return interaction.editReply({ephemeral, embeds: [successEmbed('Application submitted', `Your application for **${form.name}** was sent for review (application #${appId}). Use /application-status to check on it.`)] });
     }
 
     // --- Review buttons ---
@@ -63,33 +64,34 @@ module.exports = {
       const appId = parseInt(appIdRaw, 10);
       const settings = await getGuildSettings(interaction.guildId);
       if (!apps.isReviewer(interaction.member, settings)) {
-        return interaction.reply({ embeds: [errorEmbed('No permission', 'Only admins or the application reviewer role can review applications.')] });
+        return interaction.reply({ephemeral, embeds: [errorEmbed('No permission', 'Only admins or the application reviewer role can review applications.')] });
       }
       if (action === 'app_deny') {
         const modal = new ModalBuilder().setCustomId(`app_deny_modal:${appId}`).setTitle('Deny application');
         modal.addComponents(textRow('reason', 'Denial reason (sent to the applicant)', false));
         return interaction.showModal(modal);
       }
-      await interaction.deferReply();
+      await interaction.deferReply({ ephemeral });
       const app = await apps.getApplication(appId, interaction.guildId);
-      if (!app) return interaction.editReply({ embeds: [errorEmbed('Not found', 'That application no longer exists.')] });
+      if (!app) return interaction.editReply({ephemeral, embeds: [errorEmbed('Not found', 'That application no longer exists.')] });
       const form = await apps.getForm(app.form_id, interaction.guildId);
       const result = await apps.reviewApplication(interaction.guild, form, app, 'accepted', interaction.user, null);
-      if (!result.ok) return interaction.editReply({ embeds: [errorEmbed('Already reviewed', result.error)] });
-      return interaction.editReply({ embeds: [successEmbed('Application accepted', `Application #${app.id} (<@${app.user_id}>) for **${form.name}** was accepted${form.role_to_grant ? ' and the role was granted' : ''}.`)] });
+      if (!result.ok) return interaction.editReply({ephemeral, embeds: [errorEmbed('Already reviewed', result.error)] });
+      return interaction.editReply({ephemeral, embeds: [successEmbed('Application accepted', `Application #${app.id} (<@${app.user_id}>) for **${form.name}** was accepted${form.role_to_grant ? ' and the role was granted' : ''}.`)] });
     }
 
     // --- Deny-reason modal ---
     if (interaction.isModalSubmit() && interaction.customId.startsWith('app_deny_modal:')) {
       const appId = parseInt(interaction.customId.split(':')[1], 10);
       const reason = interaction.fields.getTextInputValue('reason')?.trim() || '';
-      await interaction.deferReply();
+      await interaction.deferReply({ ephemeral });
       const app = await apps.getApplication(appId, interaction.guildId);
-      if (!app) return interaction.editReply({ embeds: [errorEmbed('Not found', 'That application no longer exists.')] });
+      if (!app) return interaction.editReply({ephemeral, embeds: [errorEmbed('Not found', 'That application no longer exists.')] });
       const form = await apps.getForm(app.form_id, interaction.guildId);
       const result = await apps.reviewApplication(interaction.guild, form, app, 'denied', interaction.user, reason);
-      if (!result.ok) return interaction.editReply({ embeds: [errorEmbed('Already reviewed', result.error)] });
-      return interaction.editReply({ embeds: [successEmbed('Application denied', `Application #${app.id} (<@${app.user_id}>) for **${form.name}** was denied${reason ? `: ${reason}` : ''}.`)] });
+      if (!result.ok) return interaction.editReply({ephemeral, embeds: [errorEmbed('Already reviewed', result.error)] });
+      return interaction.editReply({ephemeral, embeds: [successEmbed('Application denied', `Application #${app.id} (<@${app.user_id}>) for **${form.name}** was denied${reason ? `: ${reason}` : ''}.`)] });
     }
   },
 };
+const { ephemeralReplies } = require('../utils/ephemeral');

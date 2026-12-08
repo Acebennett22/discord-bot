@@ -3,6 +3,7 @@ const { successEmbed, errorEmbed } = require('../../utils/embeds');
 const { setGuildSettings, getGuildSettings } = require('../../utils/guildSettings');
 const { verifyPanelComponents } = require('../../utils/verification');
 const db = require('../../utils/database');
+const { ephemeralReplies } = require('../../utils/ephemeral');
 
 module.exports = {
   data: new SlashCommandBuilder()
@@ -16,6 +17,7 @@ module.exports = {
     ))
     .setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
   async execute(interaction) {
+    const ephemeral = await ephemeralReplies(interaction.guildId);
     const channel = interaction.options.getChannel('channel');
     const role = interaction.options.getRole('role');
     const mode = interaction.options.getString('mode') || 'button';
@@ -29,7 +31,7 @@ module.exports = {
       const msg = await channel.send({ content: panelText, components: verifyPanelComponents() });
       panelMessageId = msg.id;
     } catch {
-      return interaction.reply({ embeds: [errorEmbed('Could not post the panel', `I can't send messages in <#${channel.id}>. Check my permissions there and try again.`)], flags: MessageFlags.Ephemeral });
+      return interaction.reply({ embeds: [errorEmbed('Could not post the panel', `I can't send messages in <#${channel.id}>. Check my permissions there and try again.`)], ephemeral });
     }
     await setGuildSettings(interaction.guildId, {
       verificationChannelId: channel.id,
@@ -40,7 +42,7 @@ module.exports = {
     });
     return interaction.reply({
       embeds: [successEmbed('Verification set up', `**Channel:** <#${channel.id}>\n**Role:** <@&${role.id}>\n**Mode:** ${mode === 'captcha' ? 'Captcha (math question in a modal)' : 'Button (click to verify)'}\nNew members are DM'd where to verify. Verification is now **enabled** — turn it off with /verify-toggle.`)],
-      flags: MessageFlags.Ephemeral,
+      ephemeral,
     });
   },
 };

@@ -18,6 +18,7 @@ module.exports = {
         .setLabel(opt)
         .setStyle(ButtonStyle.Primary)),
     );
+    // 2.1.8: stays public — shared trivia board — the channel sees the question and result.
     const response = await interaction.reply({
       embeds: [infoEmbed('🧠 Trivia', `**${q.question}**\n\n${options.map((o, i) => `${String.fromCharCode(65 + i)}. ${o}`).join('\n')}`)],
       components: [row],
@@ -40,6 +41,7 @@ module.exports = {
     });
     collector.on('end', async (collected) => {
       if (collected.size === 0) {
+        // 2.1.8: stays public — timeout edit of the shared trivia board.
         await interaction.editReply({ embeds: [errorEmbed('Trivia', `Time's up! The answer was **${q.answer}**.`)], components: [] }).catch(() => {});
       }
     });
