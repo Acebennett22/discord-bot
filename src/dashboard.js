@@ -581,9 +581,9 @@ app.get('/terms', (req, res) => {
 
 // Public wiki/docs page: static content from docs/content.json + the command
 // reference generated live from src/commands (see src/utils/docs.js).
-app.get('/docs', (req, res) => {
+app.get('/docs', async (req, res) => {
   const { getContent, groupedCommands } = require('./utils/docs');
-  res.render('docs', { user: req.session.user || null, inviteUrl: inviteUrl(), isStaff: false, content: getContent(), groups: groupedCommands() });
+  res.render('docs', { user: req.session.user || null, inviteUrl: inviteUrl(), isStaff: false, content: getContent(), groups: groupedCommands(), botAvatarUrl: await getBotAvatarUrl() });
 });
 
 // --- Public bug reports (/support, 2.1.0) -------------------------------------

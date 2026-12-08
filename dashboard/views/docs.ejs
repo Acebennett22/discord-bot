@@ -3,8 +3,12 @@
   <h1>📖 Oracle Raven Wiki</h1>
   <p>Everything you need to use Oracle Raven in your server — getting started, every slash command, step-by-step feature guides, and answers to common questions. The command list below is generated live from the bot's own command files, so it never lists a command that doesn't exist.</p>
   <div class="actions">
+    <% if (!user) { %>
     <a class="btn" href="/login">Login with Discord</a>
-    <a class="btn ghost" href="/invite" target="_blank" rel="noopener">➕ Add to Server</a>
+    <% } else { %>
+    <a class="btn" href="/servers">Your servers</a>
+    <% } %>
+    <a class="btn ghost" href="/invite" target="_blank" rel="noopener"><img class="btn-avatar" src="<%= (typeof botAvatarUrl !== 'undefined' && botAvatarUrl) ? botAvatarUrl : '/img/oracle-raven-logo.png' %>" alt=""> Add to Server</a>
     <a class="btn ghost" href="/version">Changelog</a>
   </div>
   <p style="margin-top:18px"><input type="search" id="docs-search" placeholder="🔍 Search the wiki — commands, guides, FAQ…" style="width:100%;max-width:560px"></p>
