@@ -1877,6 +1877,90 @@ app.delete('/api/guilds/:id/tempvc-hubs/:channelId', requireAuth, requireGuildAc
   res.json({ ok: true, channelId, channelDeleted });
 });
 
+// PATCH /api/guilds/:id/tempvc-hubs/:channelId { template, categoryId,
+// createChannelId }: set (or clear, with null/empty) a hub's temp channel
+// name template (2.1.7), and/or change the hub's category or hub channel
+// (2.1.7 edit). Template validation matches /tempvc setup template.
+// Same gating as the other tempvc-hub routes.
+app.patch('/api/guilds/:id/tempvc-hubs/:channelId', requireAuth, requireGuildAccess, async (req, res) => {
+  if (!db.isEnabled()) return res.status(503).json({ error: 'Database unavailable.' });
+  const guildId = req.params.id;
+  const channelId = req.params.channelId;
+  if (!/^\d{17,20}$/.test(String(channelId))) return res.status(400).json({ error: 'Unknown hub.' });
+  const { getHub, listHubs, migrateLegacyHub, setHubTemplate, updateHub, validateNameTemplate } = require('./utils/tempvc');
+  const settings = await getGuildSettings(guildId);
+  await migrateLegacyHub(guildId, settings);
+  const hub = await getHub(guildId, channelId);
+  if (!hub) return res.status(404).json({ error: 'That hub no longer exists.' });
+  const body = req.body || {};
+  const { channels } = await guildChannelsRoles(guildId).catch(() => ({ channels: [], roles: [] }));
+
+  // Template: present means set or clear (null/empty clears it).
+  let template = hub.name_template ?? null;
+  let templateChanged = false;
+  if (Object.prototype.hasOwnProperty.call(body, 'template')) {
+    const raw = body.template == null ? null : String(body.template);
+    if (raw == null || raw.trim() === '') template = null;
+    else {
+      const check = validateNameTemplate(raw);
+      if (!check.ok) return res.status(400).json({ error: check.error });
+      template = check.value;
+    }
+    templateChanged = true;
+  }
+
+  // Hub channel: repoint the hub at another voice channel. It must exist,
+  // be a voice channel, and not already be a hub in this server.
+  let newChannelId = channelId;
+  let channelChanged = false;
+  if (body.createChannelId != null && String(body.createChannelId) !== String(channelId)) {
+    const ch = channels.find((c) => c.id === String(body.createChannelId) && c.type === 2);
+    if (!ch) return res.status(400).json({ error: 'Pick a voice channel for the hub.' });
+    const hubs = await listHubs(guildId);
+    if (hubs.some((h) => h.create_channel_id === String(body.createChannelId))) return res.status(400).json({ error: 'That channel is already a temp VC hub.' });
+    newChannelId = String(body.createChannelId);
+    channelChanged = true;
+  }
+
+  // Category: move the hub channel into it in Discord first, so a failed
+  // move leaves nothing changed. Skipped when the hub channel itself is
+  // changing — the old channel is going away, and the new one already
+  // sits in its own category.
+  let categoryId = hub.category_id;
+  let categoryChanged = false;
+  if (body.categoryId != null && String(body.categoryId) !== String(hub.category_id)) {
+    const category = channels.find((c) => c.id === String(body.categoryId) && c.type === 4);
+    if (!category) return res.status(400).json({ error: 'That category does not exist in this server.' });
+    if (!channelChanged) {
+      try {
+        await discordApi.patch(`/channels/${channelId}`, { parent_id: String(body.categoryId) }, { headers: botHeaders() });
+      } catch (e) {
+        if (e.response?.status === 403) return res.status(403).json({ error: 'Discord refused: the bot needs the Manage Channels permission in this server.' });
+        return res.status(400).json({ error: `Discord refused the channel move: ${e.response?.data?.message || e.message}` });
+      }
+    }
+    categoryId = String(body.categoryId);
+    categoryChanged = true;
+  }
+
+  if (!templateChanged && !categoryChanged && !channelChanged) return res.json({ ok: true, channelId, template: hub.name_template || null, categoryId: hub.category_id, createChannelId: channelId });
+  if (templateChanged) {
+    const { error } = await setHubTemplate(guildId, channelId, template);
+    if (error) return res.status(500).json({ error: `Could not save the template: ${error.sqlMessage || error.message}` });
+  }
+  if (categoryChanged || channelChanged) {
+    const { error } = await updateHub(guildId, channelId, { category_id: categoryId, create_channel_id: newChannelId });
+    if (error) return res.status(500).json({ error: `Could not save the hub: ${error.sqlMessage || error.message}` });
+  }
+  // If the hub moved to a new channel and the bot created the old one,
+  // delete the old channel like the remove flow does.
+  if (channelChanged && hub.created_by_bot) {
+    await discordApi.delete(`/channels/${channelId}`, { headers: botHeaders() }).catch(() => {});
+  }
+  await staffUtils.audit(req.session.user.id, 'tempvc-hub.edit', newChannelId, `guild=${guildId} from=${channelId} template=${templateChanged ? (template || 'default') : 'unchanged'} category=${categoryChanged ? categoryId : 'unchanged'}`).catch(() => {});
+  res.json({ ok: true, channelId: newChannelId, template, categoryId, createChannelId: newChannelId });
+});
+
 // --- Color roles API (1.4.4) ---------------------------------------------------
 app.post('/api/guilds/:id/colorroles', requireAuth, requireGuildAccess, async (req, res) => {
   if (!db.isEnabled()) return res.status(503).json({ error: 'Database unavailable.' });

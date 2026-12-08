@@ -712,10 +712,10 @@
 
     <% if (module === 'tempvc') { %>
     <h1>Temporary Voice Channels</h1>
-    <p class="muted">Joining a hub ("create") voice channel spins up a personal voice channel for that member (named after them) in that hub's category; it is deleted when it becomes empty. Owners manage theirs with /tempvc (limit, lock/unlock, rename, kick, claim). Hubs are managed here or with /tempvc setup add, remove, and list in Discord — a server can have up to 10 hubs.</p>
+    <p class="muted">Joining a hub ("create") voice channel spins up a personal voice channel for that member in that hub's category; it is deleted when it becomes empty. Owners manage theirs with /tempvc (limit, lock/unlock, rename, kick, claim) or the Edit button in the channel. Each hub can have its own name template using <code>{name}</code> (display name) and <code>{username}</code> — a hub with no template uses the default <code>{name}'s Channel</code>. Set templates here or with /tempvc setup template in Discord — a server can have up to 10 hubs.</p>
     <div id="tempvc-hubs-list">
     <% if (tempvcHubs.length) { %>
-      <table><tr><th>Hub channel</th><th>Category</th><th></th></tr>
+      <table><tr><th>Hub channel</th><th>Category</th><th>Name template</th><th></th></tr>
       <% tempvcHubs.forEach(h => { %>
         <% const ch = channels.find(c => c.id === h.create_channel_id); %>
         <% const cat = h.category_id ? channels.find(c => c.id === h.category_id) : null; %>
@@ -723,8 +723,21 @@
         <tr>
           <td><%= ch ? ch.name : `⚠️ missing channel (${h.create_channel_id})` %></td>
           <td><%= h.category_id ? (cat ? cat.name : `⚠️ missing category (${h.category_id})`) : '—' %></td>
-          <td><button class="btn btn-sm" type="button" data-remove-tempvc-hub="<%= h.create_channel_id %>">Remove</button><%= stale ? ' <span class="muted">stale — remove it to clean up</span>' : '' %></td>
+          <td><input type="text" id="tempvc-template-<%= h.create_channel_id %>" value="<%= h.name_template || '' %>" placeholder="{name}'s Channel" maxlength="100" style="min-width:220px"> <button class="btn btn-sm" type="button" data-save-tempvc-template="<%= h.create_channel_id %>">Save</button> <button class="btn btn-sm ghost" type="button" data-reset-tempvc-template="<%= h.create_channel_id %>">Default</button></td>
+          <td><button class="btn btn-sm" type="button" data-edit-tempvc-hub="<%= h.create_channel_id %>">Edit</button> <button class="btn btn-sm" type="button" data-remove-tempvc-hub="<%= h.create_channel_id %>">Remove</button><%= stale ? ' <span class="muted">stale — remove it to clean up</span>' : '' %></td>
         </tr>
+        <tr id="tempvc-edit-row-<%= h.create_channel_id %>" style="display:none"><td colspan="4">
+          <label>Category the temp channels spawn in</label>
+          <select id="tempvc-edit-category-<%= h.create_channel_id %>">
+            <% channels.filter(c => c.type === 4).forEach(c => { %><option value="<%= c.id %>" <%= h.category_id === c.id ? 'selected' : '' %>><%= c.name %></option><% }); %>
+          </select>
+          <label>Hub channel (members join this to get their own channel)</label>
+          <select id="tempvc-edit-channel-<%= h.create_channel_id %>">
+            <% channels.filter(c => c.type === 2 && (c.id === h.create_channel_id || !tempvcHubs.some(x => x.create_channel_id === c.id))).forEach(c => { %><option value="<%= c.id %>" data-parent="<%= c.parent_id || '' %>" <%= h.create_channel_id === c.id ? 'selected' : '' %>><%= c.name %></option><% }); %>
+          </select>
+          <p class="muted">Changing the category moves the hub channel into it. Changing the hub channel repoints the hub at another voice channel; if the bot created the old one, it is deleted. Picking a different hub channel sets the category to that channel's category — change it back afterwards if you want them apart.</p>
+          <button class="btn btn-sm" type="button" data-save-tempvc-hub-edit="<%= h.create_channel_id %>">Save changes</button> <button class="btn btn-sm ghost" type="button" data-cancel-tempvc-hub-edit="<%= h.create_channel_id %>">Cancel</button>
+        </td></tr>
       <% }); %></table>
     <% } else { %><p class="muted">No temp VC hubs yet.</p><% } %>
     </div>

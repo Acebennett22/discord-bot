@@ -470,6 +470,66 @@
       } catch (err) { AceBot.toast('Failed: ' + err.message, 'error'); }
       return;
     }
+    // Temp VC hub name template (2.1.7): Save writes the template from
+    // the row's input; Default clears it back to "{name}'s Channel".
+    const tempvcSaveTemplate = e.target.closest('[data-save-tempvc-template]');
+    if (tempvcSaveTemplate) {
+      const channelId = tempvcSaveTemplate.dataset.saveTempvcTemplate;
+      const input = document.getElementById('tempvc-template-' + channelId);
+      const template = input ? input.value : '';
+      tempvcSaveTemplate.disabled = true;
+      try {
+        const res = await fetch(api(`/tempvc-hubs/${channelId}`), { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ template }) });
+        if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || await res.text());
+        AceBot.toast('Template saved');
+        await AceBot.refreshSection('#tempvc-hubs-list');
+      } catch (err) { AceBot.toast('Failed: ' + err.message, 'error'); }
+      finally { tempvcSaveTemplate.disabled = false; }
+      return;
+    }
+    const tempvcResetTemplate = e.target.closest('[data-reset-tempvc-template]');
+    if (tempvcResetTemplate) {
+      const channelId = tempvcResetTemplate.dataset.resetTempvcTemplate;
+      tempvcResetTemplate.disabled = true;
+      try {
+        const res = await fetch(api(`/tempvc-hubs/${channelId}`), { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ template: null }) });
+        if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || await res.text());
+        AceBot.toast('Template reset to default');
+        await AceBot.refreshSection('#tempvc-hubs-list');
+      } catch (err) { AceBot.toast('Failed: ' + err.message, 'error'); }
+      finally { tempvcResetTemplate.disabled = false; }
+      return;
+    }
+    // Temp VC hub edit (2.1.7): show/hide the edit row, save the new
+    // category and/or hub channel, or cancel without changing anything.
+    const tempvcEdit = e.target.closest('[data-edit-tempvc-hub]');
+    if (tempvcEdit) {
+      const row = document.getElementById('tempvc-edit-row-' + tempvcEdit.dataset.editTempvcHub);
+      if (row) row.style.display = row.style.display === 'none' ? '' : 'none';
+      return;
+    }
+    const tempvcCancelEdit = e.target.closest('[data-cancel-tempvc-hub-edit]');
+    if (tempvcCancelEdit) {
+      const row = document.getElementById('tempvc-edit-row-' + tempvcCancelEdit.dataset.cancelTempvcHubEdit);
+      if (row) row.style.display = 'none';
+      return;
+    }
+    const tempvcSaveEdit = e.target.closest('[data-save-tempvc-hub-edit]');
+    if (tempvcSaveEdit) {
+      const channelId = tempvcSaveEdit.dataset.saveTempvcHubEdit;
+      const categoryId = document.getElementById('tempvc-edit-category-' + channelId)?.value;
+      const createChannelId = document.getElementById('tempvc-edit-channel-' + channelId)?.value;
+      if (!categoryId || !createChannelId) return;
+      tempvcSaveEdit.disabled = true;
+      try {
+        const res = await fetch(api(`/tempvc-hubs/${channelId}`), { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ categoryId, createChannelId }) });
+        if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || await res.text());
+        AceBot.toast('Hub updated');
+        await AceBot.refreshSection('#tempvc-hubs-list');
+      } catch (err) { AceBot.toast('Failed: ' + err.message, 'error'); }
+      finally { tempvcSaveEdit.disabled = false; }
+      return;
+    }
     const rrSelectAll = e.target.closest('#rr-select-all');
     if (rrSelectAll) {
       document.querySelectorAll('.rr-select').forEach((cb) => { cb.checked = rrSelectAll.checked; });
@@ -664,6 +724,16 @@
         reader.onload = () => { preview.src = reader.result; };
         reader.readAsDataURL(file);
       }
+      return;
+    }
+    // Temp VC hub edit (2.1.7): picking a different hub channel sets the
+    // category to that channel's category — change it back afterwards if
+    // you want them apart.
+    if (e.target && e.target.id && e.target.id.startsWith('tempvc-edit-channel-')) {
+      const hubId = e.target.id.slice('tempvc-edit-channel-'.length);
+      const parent = e.target.selectedOptions[0]?.dataset.parent;
+      const cat = document.getElementById('tempvc-edit-category-' + hubId);
+      if (parent && cat && [...cat.options].some((o) => o.value === parent)) cat.value = parent;
       return;
     }
     const clip = e.target.closest('[data-clip-toggle]');

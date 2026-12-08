@@ -45,6 +45,21 @@ function tempChannelName(member, template) {
   return rendered.trim() ? rendered : `${displayName}'s Channel`;
 }
 
+// 2.1.7: update a hub's category and/or hub channel. `fields` may hold
+// category_id and/or create_channel_id; both are validated by the caller.
+async function updateHub(guildId, createChannelId, fields) {
+  const sets = [];
+  const params = [];
+  if (fields.category_id != null) { sets.push('category_id = ?'); params.push(fields.category_id); }
+  if (fields.create_channel_id != null) { sets.push('create_channel_id = ?'); params.push(fields.create_channel_id); }
+  if (!sets.length) return { rows: 0, error: null };
+  params.push(guildId, createChannelId);
+  return db.queryDetailed(
+    `UPDATE tempvc_hubs SET ${sets.join(', ')} WHERE guild_id = ? AND create_channel_id = ?`,
+    params,
+  );
+}
+
 // 2.1.6: save (or clear, with null) a hub's name template. Returns the
 // queryDetailed result ({ rows, error }) like registerHub.
 async function setHubTemplate(guildId, createChannelId, template) {
@@ -72,7 +87,7 @@ async function isTempChannel(guildId, channelId) {
 
 async function listHubs(guildId) {
   if (!db.isEnabled()) return [];
-  const rows = await db.query('SELECT guild_id, create_channel_id, category_id, created_by_bot, created_at FROM tempvc_hubs WHERE guild_id = ? ORDER BY created_at', [guildId]);
+  const rows = await db.query('SELECT guild_id, create_channel_id, category_id, created_by_bot, created_at, name_template FROM tempvc_hubs WHERE guild_id = ? ORDER BY created_at', [guildId]);
   return rows || [];
 }
 
@@ -269,4 +284,4 @@ function startTempVcSweep(client) {
   setInterval(() => sweepTempChannels(client).catch(() => {}), 10 * 60_000);
 }
 
-module.exports = { tempChannelName, validateNameTemplate, setHubTemplate, tempvcEditRow, isTempChannel, handleVoiceState, requireTempOwner, MAX_HUBS, listHubs, getHub, migrateLegacyHub, registerHub, unregisterHub, clearLegacySettingsIfMatches, sweepTempChannels, startTempVcSweep };
+module.exports = { tempChannelName, validateNameTemplate, setHubTemplate, updateHub, tempvcEditRow, isTempChannel, handleVoiceState, requireTempOwner, MAX_HUBS, listHubs, getHub, migrateLegacyHub, registerHub, unregisterHub, clearLegacySettingsIfMatches, sweepTempChannels, startTempVcSweep };

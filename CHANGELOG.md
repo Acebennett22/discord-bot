@@ -6,6 +6,15 @@ in `package.json` is the source of truth for the current release — every
 version below must match a `package.json` version, and the dashboard
 `/version` page renders from this file.
 
+## [2.1.7] - 2026-12-08
+
+### Added
+- Temp VC name templates are editable on the dashboard (2.1.7). The Temp VC settings tab now shows a Name template box per hub, with Save and Default buttons — same validation as the Discord command (the template must include `{name}` or `{username}`), and Default clears it back to `{name}'s Channel`. The 2.1.6 templates were only settable from Discord, so the tab showed no trace of them; the hub list now loads the template with each hub.
+- Edit button for temp VC hubs on the dashboard (2.1.7). Each hub row now has an Edit button that opens an editor to change the hub's category and/or hub channel. Changing the category moves the hub channel into it in Discord; changing the hub channel repoints the hub at another voice channel (channels that are already hubs are not offered, and the old channel is deleted if the bot created it). Picking a different hub channel sets the category to that channel's category, and it can be changed back afterwards if the two should differ.
+
+### Deploy notes
+- Server needs `git pull` + restart BOTH the bot and the dashboard. No `npm install` (no dependency changed) and no `npm run deploy` (no new commands).
+
 ## [2.1.6] - 2026-12-08
 
 ### Added
