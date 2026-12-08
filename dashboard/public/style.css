@@ -411,3 +411,8 @@ tbody tr:hover{background:rgba(255,255,255,.03)}
 /* Header brand avatar — the bot's profile picture next to the name. */
 header .brand{display:inline-flex;align-items:center;gap:8px}
 .brand-avatar{width:28px;height:28px;border-radius:50%;object-fit:cover;flex:none}
+
+/* Server grid cards — the button pins to the bottom, so Manage and
+   Add to Server line up across the row no matter how long the names are. */
+.grid .server-card{display:flex;flex-direction:column;align-items:center}
+.grid .server-card .btn{margin-top:auto}

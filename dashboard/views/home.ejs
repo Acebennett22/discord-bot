@@ -22,13 +22,13 @@
   <% } %>
   <div class="grid">
     <% guilds.forEach(g => { %>
-      <div class="card">
+      <div class="card server-card">
         <% if (g.icon) { %><img src="https://cdn.discordapp.com/icons/<%= g.id %>/<%= g.icon %>.png" alt=""><% } else { %><img src="/favicon.svg" alt=""><% } %>
         <h3><%= g.name %></h3>
         <a class="btn" href="/guilds/<%= g.id %>">Manage</a>
       </div>
     <% }); %>
-    <div class="card add-server-card">
+    <div class="card server-card add-server-card">
       <img src="<%= botAvatar %>" alt="Oracle Raven">
       <h3>Add Oracle Raven</h3>
       <p class="muted">Add the bot to another server you manage.</p>
