@@ -5,7 +5,11 @@
    "q": "How do I add the bot to my server?"
   },
   {
-   "a": "Every slash-command reply is ephemeral by design \u2014 only you can see it, so command spam never clutters the channel. The only public posts are the ones a command is meant to make in a channel: poll embeds, announcements, suggestions, FAQ replies, starboard posts, and trade proposals.",
+   "q": "Do I need to host Oracle Raven myself?",
+   "a": "No \u2014 Oracle Raven is hosted for you. Add it to your server and it just works. There's nothing to install, no server to run, and no updates to do yourself. If you really want to run your own copy, there's a short note at the bottom of the guides."
+  },
+  {
+   "a": "Most replies are only visible to you, by design \u2014 so command spam never clutters the channel. The only public posts are the ones a command is meant to make in a channel: poll embeds, announcements, suggestions, FAQ replies, starboard posts, and trade proposals.",
    "q": "Why are all command replies only visible to me?"
   },
   {
@@ -25,19 +29,19 @@
    "q": "How do I set up leveling?"
   },
   {
-   "a": "Invite tracking is automatic once the bot has Manage Server permission \u2014 it compares its cached invite list to the live list on every join to find the inviter. See stats with /invite invites and /invite inviteleaderboard, details with /invite info, and reset with /invite reset (admin). The fake-account age threshold is on the dashboard Invites tab.",
+   "a": "Invite tracking is automatic once the bot has Manage Server permission \u2014 it works out who invited each new member. See stats with /invite invites and /invite inviteleaderboard, details with /invite info, and reset with /invite reset (admin). The fake-account age threshold is on the dashboard Invites tab.",
    "q": "How do I set up invites?"
   },
   {
-   "a": "In MySQL, per-server: every row carries a guild_id, so no server can see or affect another server's data. That covers settings, tickets, applications, economy balances and inventories, starboard posts, message logs, polls, and bot-tracking flags.",
+   "a": "Oracle Raven is hosted for you, and your server's data lives on the bot's own servers \u2014 settings, tickets, applications, economy balances and inventories, starboard posts, message logs, polls, and more. Every server's data is kept separate, so no server can see or affect another server's data. You never need to set up or manage any of it.",
    "q": "Where is my data stored?"
   },
   {
-   "a": "The bot backs up the whole database every day at 3 AM (configurable) and keeps the last 30 days. The owner can run one on demand with /owner backup, and staff can see backup files and the run log on the Staff \u2192 Backups page. Restore with: node scripts/restore-db.js <file> --confirm.",
+   "a": "Your server's data is backed up every day, automatically \u2014 you don't need to do anything. If something ever goes wrong, the bot team can restore it from a backup.",
    "q": "How do backups work?"
   },
   {
-   "a": "Every error and warning the bot hits is written to the MySQL error_logs table and to logs/bot-errors.log on the host. Staff can browse them on the Staff \u2192 Errors page or with /staff errors, and read one in full with /staff error <id>.",
+   "a": "If the bot does something wrong, try the command again first \u2014 most hiccups are one-offs. If it keeps happening, report it to the bot team with what happened and which command you ran, if any. Errors are logged on the bot\u2019s side so the team can look into them.",
    "q": "How do I report an error / where do errors go?"
   },
   {
@@ -45,7 +49,7 @@
    "q": "How do I change the live-channel name template?"
   },
   {
-   "a": "On the host: git pull (and npm install if package.json changed), then npm run deploy to re-register the slash commands, then restart the bot (npm start, or your process manager). The current version and what changed are on the /version page.",
+   "a": "You don't need to \u2014 Oracle Raven updates itself. New features and fixes appear automatically, with no downtime and nothing for you to install. See what's new on the Changelog page.",
    "q": "How do I update the bot?"
   },
   {
@@ -69,7 +73,7 @@
    "q": "Can I play Spotify links?"
   },
   {
-   "a": "An admin runs /birthday setup with the announcement channel and the hour (default 9 AM, bot host local time). Members set theirs with /birthday birthday set (month, day, optional year). The bot posts a birthday embed once per user per year.",
+   "a": "An admin runs /birthday setup with the announcement channel and the hour (default 9 AM). Members set theirs with /birthday birthday set (month, day, optional year). The bot posts a birthday embed once per user per year.",
    "q": "How do I set up birthdays?"
   },
   {
@@ -77,7 +81,7 @@
    "q": "Why can't I take a reaction role?"
   },
   {
-   "a": "/weather weather <city, ZIP, or \"lat,lon\"> shows current conditions from Open-Meteo (free, no API key). /weather forecast shows up to 7 days ahead. An admin can set a server default location and units with /weather set \u2014 imperial (\u00b0F/mph) by default, metric (\u00b0C/km/h) if set.",
+   "a": "Use /weather weather <city, ZIP, or \"lat,lon\"> for current conditions. /weather forecast shows up to 7 days ahead. An admin can set a server default location and units with /weather set \u2014 imperial (\u00b0F/mph) by default, metric (\u00b0C/km/h) if set.",
    "q": "How does the weather command work?"
   },
   {
@@ -101,7 +105,7 @@
    "q": "What is a role menu?"
   },
   {
-   "a": "Admins pick channels with /tools translate-setup and a target language. Messages in other languages there get an automatic translation reply. It uses Google's free unofficial translate endpoint (no key, no SLA), and /tools translate translates any text on demand.",
+   "a": "Admins pick channels with /tools translate-setup and a target language. Messages in other languages there get an automatic translation reply. /tools translate translates any text on demand, and right-clicking a message gives you a Translate option. If a translation ever fails, the message is just left as-is.",
    "q": "How does auto-translate work?"
   },
   {
@@ -157,7 +161,7 @@
    "q": "How do I set up server rules?"
   },
   {
-   "a": "It watches for bursts of destructive actions (channel/role deletes, mass bans/kicks) and, when one member passes the threshold (default 5 actions in 60 seconds), kicks, bans, or strips their roles, then alerts the owner. Set it up with /staff antinuke-setup or on the Staff \u2192 Anti-Nuke dashboard page. It can't prevent the first deletions \u2014 Discord's audit log, which it uses to identify who did it, can lag a few seconds.",
+   "a": "It watches for bursts of destructive actions (channel/role deletes, mass bans/kicks) and, when one member passes the threshold (default 5 actions in 60 seconds), kicks, bans, or strips their roles, then alerts the owner. Set it up with /staff antinuke-setup or on the dashboard Anti-Nuke tab. It can't prevent the first deletions \u2014 Discord only reports them a few seconds after they happen.",
    "q": "What does anti-nuke protection do?"
   },
   {
@@ -165,11 +169,11 @@
    "q": "Can new members get a welcome DM?"
   },
   {
-   "a": "Run /fun wordle \u2014 one game per person per day, same word for everyone in the server. Guess via the modal (5 letters, 6 guesses, green/yellow/grey feedback). Streaks are consecutive winning days. See the top streaks with /fun wordle-leaderboard, or on the dashboard Games tab (staff can also see today's word there).",
+   "a": "Run /fun wordle \u2014 one game per person per day, same word for everyone in the server. Guess via the modal (5 letters, 6 guesses, green/yellow/grey feedback). Streaks are consecutive winning days. See the top streaks with /fun wordle-leaderboard, or on the dashboard Games tab.",
    "q": "How do I play Wordle?"
   },
   {
-   "a": "No. Sniped messages live in memory only, for 10 minutes, and are never written to the database or the error log. /mod snipe shows the last deleted message, /mod editsnipe shows the last edited message's before/after \u2014 staff only.",
+   "a": "No. Sniped messages are kept in memory only, for 10 minutes, and are never saved anywhere. /mod snipe shows the last deleted message, /mod editsnipe shows the last edited message\u2019s before/after \u2014 moderators only.",
    "q": "Does /mod snipe store deleted messages?"
   },
   {
@@ -186,26 +190,26 @@
   }
  ],
  "gettingStarted": {
-  "intro": "Four steps and the bot is running in your server.",
+  "title": "Getting started",
+  "intro": "Four steps and Oracle Raven is running in your server. There's nothing to install \u2014 the bot is hosted for you.",
   "steps": [
    {
-    "body": "Click the Add to Server button (top of this page, or /invite). Pick your server and authorize. You need Manage Server permission in that server. The bot asks for the permissions it needs to do its jobs (read/send messages, manage roles for auto-role and shop roles, manage channels for tickets and server stats).",
-    "title": "1. Add the bot to your server"
+    "title": "1. Add Oracle Raven to your server",
+    "body": "Click the Add to Server button (top of this page, or /invite). Pick your server and authorize. You need Manage Server permission in that server. The bot will ask for the permissions it needs to do its jobs \u2014 reading and sending messages, managing roles for auto-roles and shop roles, and managing channels for tickets and server stats."
    },
    {
-    "body": "If you host the bot yourself, the dashboard starts in setup-wizard mode on first run: open the one-time setup link it prints to the console (or in setup-token.txt) and walk through 8 steps \u2014 bot token, client ID, database, dashboard, API keys, backups. The wizard tests the bot token and the database connection before saving, and writes config.json for you. No manual file editing needed.",
-    "title": "2. Run the first-run setup wizard"
+    "title": "2. Run the quick setup",
+    "body": "In your server, run /utility setup. It walks you through the basics: a welcome channel, a log channel, and ticket settings. It takes about a minute."
    },
    {
-    "body": "Discord (required): https://discord.com/developers/applications \u2014 bot token + client ID. Twitch (stream alerts): https://dev.twitch.tv/console. YouTube (stream alerts + music search): https://console.cloud.google.com/apis/library/youtube.googleapis.com. Steam (profile lookups): https://steamcommunity.com/dev/apikey. Everything else works without a key.",
-    "title": "3. Get API keys (only the ones you need)"
+    "title": "3. Set up the features you want",
+    "body": "Open the dashboard, pick your server, and work through the tabs \u2014 General, Moderation, Tickets, Streams, Leveling, and the rest. Or use the slash commands in the guides below. Every setting saves instantly and applies within a minute \u2014 no restart needed."
    },
    {
-    "body": "Run /utility setup in your server (sets the welcome channel, log channel, and ticket settings), then open the dashboard, pick your server, and work through the tabs \u2014 General, Moderation, Tickets, Streams, Leveling, and the rest. Every setting saves to the database and applies within a minute, no restart needed.",
-    "title": "4. Configure your server"
+    "title": "4. Start using it",
+    "body": "Members just type / and pick a command \u2014 there's nothing for them to set up. Try /level rank, /economy daily, or /fun wordle to see it in action. The guides below cover every feature, and the command list on this page shows everything the bot can do."
    }
-  ],
-  "title": "Getting started"
+  ]
  },
  "guides": [
   {
@@ -277,7 +281,7 @@
     "Everyone starts with 100 coins. Earn more with /economy daily (once a day, 100\u2013500 coins plus a random daily item) and /economy work (once an hour, 50\u2013250 coins).",
     "Check your wallet and bank with /economy balance, move coins with /economy deposit and /economy withdraw, send coins with /economy pay, and see the richest members with /economy eco-leaderboard.",
     "Spend in the shop: /economy shop lists items, /economy buy <id> buys (role items grant the role, everything else lands in /economy inventory). One item per guild per day is 25% off as the daily deal.",
-    "Crates (Common 500, Rare 1,500, Legendary 5,000) are opened with /economy open-crate for random loot. Sell items back with /economy sell (usually half price). Trade with another member using /economy trade \u2014 they accept, you confirm, and the swap happens in one database transaction.",
+    "Crates (Common 500, Rare 1,500, Legendary 5,000) are opened with /economy open-crate for random loot. Sell items back with /economy sell (usually half price). Trade with another member using /economy trade \u2014 they accept, you confirm, and the swap happens in one go.",
     "Feeling lucky? /casino slots, /casino blackjack, /casino roulette, /casino gamble-coinflip, and /casino gamble-dice all use the same wallet. Minimum bet 10, maximum 10,000, 5 seconds between games."
    ],
    "title": "Economy, crates & trading"
@@ -297,7 +301,7 @@
    "steps": [
     "An admin runs /verify setup with a channel, the role to grant, and a mode \u2014 Button (click to verify) or Captcha (click, then answer a quick math question in a modal).",
     "The bot posts a Verify button panel in the channel and enables the gate. New members are DM'd where to verify.",
-    "Turn it on/off with /verify toggle. Grants and failures are logged to the verification_logs table.",
+    "Turn it on/off with /verify toggle.",
     "The same settings live on the dashboard Verification tab."
    ],
    "title": "Verification gate"
@@ -315,7 +319,7 @@
   {
    "id": "tempvc",
    "steps": [
-    "Set the 'create' voice channel and a category on the dashboard Temp VC tab.",
+    "Set the 'create' voice channel and a category on the dashboard Temp VC tab \u2014 or run /tempvc setup with a create channel and an optional category.",
     "Joining the create channel spins up a personal voice channel named after you and moves you in. It is deleted when it becomes empty.",
     "Owners manage theirs with /tempvc tempvc limit, /tempvc tempvc lock, /tempvc tempvc unlock, /tempvc tempvc rename, and /tempvc tempvc kick.",
     "If the owner leaves, someone else in the channel can take over with /tempvc tempvc claim."
@@ -327,8 +331,8 @@
    "steps": [
     "Join a voice channel, then /music play <song name, YouTube URL, or Spotify track link>. Spotify links are matched on YouTube \u2014 Spotify audio is never streamed directly.",
     "Control playback with /music skip, /music stop, /music pause, /music resume, and /music queue. /music nowplaying shows the current track with a progress bar.",
-    "Apply an audio filter with /music filter (bassboost, nightcore, vaporwave, 8d, or off) \u2014 the current track restarts with the filter on, because filters need FFmpeg re-encoding.",
-    "Get lyrics with /music lyrics (the song playing now, or /music lyrics song: Artist - Title). Lyrics come from the free lyrics.ovh API \u2014 no key needed."
+    "Apply an audio filter with /music filter (bassboost, nightcore, vaporwave, 8d, or off) \u2014 the current track restarts with the filter on.",
+    "Get lyrics with /music lyrics (the song playing now, or /music lyrics song: Artist - Title)."
    ],
    "title": "Music, filters, lyrics & Spotify"
   },
@@ -336,7 +340,7 @@
    "id": "birthdays",
    "steps": [
     "Members set their birthday with /birthday birthday set (month, day, and an optional year for ages).",
-    "An admin runs /birthday setup with the announcement channel and the hour (default 9 AM, bot host local time).",
+    "An admin runs /birthday setup with the announcement channel and the hour (default 9 AM).",
     "On the day, the bot posts a birthday embed once per user per year. See what's coming with /birthday birthday list, or remove yours with /birthday birthday remove."
    ],
    "title": "Birthdays"
@@ -345,7 +349,7 @@
    "id": "reactionroles-req",
    "steps": [
     "Create a panel with /reactionroles setup, then add pairs with /reactionroles add \u2014 optionally with a required role, a minimum days-in-server, and/or a minimum leveling level.",
-    "Members who miss a requirement get an ephemeral message naming exactly what they missed; members who meet them get the role as usual.",
+    "Members who miss a requirement get a message naming exactly what they missed; members who meet them get the role as usual.",
     "See every mapping and its requirements with /reactionroles list, or on the dashboard Reaction Roles tab.",
     "Pause or resume a whole reaction-role message with /reactionroles toggle <message_id> <enabled> \u2014 while paused the buttons render disabled and clicks are refused, without deleting any mappings."
    ],
@@ -357,7 +361,7 @@
     "Check the weather anywhere with /weather weather <city, ZIP, or \"lat,lon\"> \u2014 temperature, feels-like, condition, humidity, wind, pressure, visibility, sunrise and sunset.",
     "See ahead with /weather forecast <location> [days 1-7] \u2014 high/low, condition, and precipitation chance per day.",
     "An admin can set a server default with /weather set (location + imperial/metric units), so /weather weather with no location just works.",
-    "Weather comes from Open-Meteo \u2014 free, no API key needed.",
+    "Weather data comes from Open-Meteo \u2014 free, no sign-up needed.",
     "Save a personal home with /weather home set <location> \u2014 bare /weather weather uses your home first, then the server default."
    ],
    "title": "Weather"
@@ -416,7 +420,7 @@
    "id": "translate",
    "steps": [
     "An admin runs /tools translate-setup with a channel and a target language \u2014 messages in that channel are auto-translated into it.",
-    "Translation uses Google's free unofficial endpoint (no key, no SLA) \u2014 if it fails, the message is simply left untranslated.",
+    "If a translation fails, the message is simply left untranslated.",
     "Anyone can translate text on demand with /tools translate and a target language code (e.g. es, fr, de).",
     "Bot messages and commands are never translated.",
     "Right-click any message \u2192 Apps \u2192 \"Translate message\" translates that one message on demand."
@@ -439,7 +443,7 @@
     "An admin with Manage Emojis runs /emoji add with a name and an image URL or attachment (PNG/JPG/GIF under 256KB, name 2\u201332 letters, numbers or underscores).",
     "The bot checks the server's emoji slot limit first and errors clearly if the server is full.",
     "/emoji list shows the server's custom emoji (paginated), and /emoji remove deletes one by name.",
-    "Additions and removals are logged to the database (emoji_logs). The dashboard Emojis tab has the same list, add and remove."
+    "The dashboard Emojis tab has the same list, add and remove."
    ],
    "title": "Emoji manager"
   },
@@ -456,10 +460,10 @@
   {
    "id": "prestige",
    "steps": [
-    "Members earn XP as usual up to the max level (100 by default, config.json leveling.maxLevel).",
+    "Members earn XP as usual up to the max level (100 by default).",
     "At max level, /level prestige shows a confirm button \u2014 prestiging resets level to 1 and XP to 0, and grants +1 prestige.",
     "Each prestige gives a permanent +10% XP multiplier, capped at +100% (prestige 10). A \u2b50 badge shows on /level rank and the rank card.",
-    "An admin can set a prestige role (dashboard Leveling tab or guild_settings prestige_role_id) that is granted permanently when a member prestiges. /level prestige-leaderboard shows the top prestige users."
+    "An admin can set a prestige role on the dashboard Leveling tab that is granted permanently when a member prestiges. /level prestige-leaderboard shows the top prestige users."
    ],
    "title": "Prestige levels"
   },
@@ -496,11 +500,9 @@
   {
    "id": "wordle",
    "steps": [
-    "Members play with /fun wordle \u2014 one game per person per day, same word for everyone in the server (seeded from the date + server id).",
+    "Members play with /fun wordle \u2014 one game per person per day, same word for everyone in the server.",
     "Guess via the modal (5 letters, 6 guesses). Feedback is green/yellow/grey squares; a win or loss shows an embed and updates the streak.",
-    "Streaks are consecutive winning days \u2014 a loss or a missed day resets to 0. See the top streaks and wins with /fun wordle-leaderboard.",
-    "The word list is src/data/words.json: 1,200 common answers + 14,855 allowed guesses, from the tabatkins/wordle-list and first20hours/google-10000-english open lists.",
-    "Staff can see today's word and the leaderboard on the dashboard Games tab."
+    "Streaks are consecutive winning days \u2014 a loss or a missed day resets to 0. See the top streaks and wins with /fun wordle-leaderboard."
    ],
    "title": "Wordle & daily games"
   },
@@ -531,7 +533,7 @@
     "An admin enables it with /mod afkvoice-setup: how many minutes muted/deafened before moving, and which AFK channel to move members to (blank = disconnect instead).",
     "The bot watches voice states; members muted or deafened continuously longer than the threshold are moved (or disconnected).",
     "Bots are never moved, members already in the AFK channel are never moved, and a configurable staff role is exempt.",
-    "Moves are logged to the afk_voice_moves table and to the modlog channel if one is set. Settings live on the dashboard Moderation tab."
+    "Moves are logged to the modlog channel if one is set. Settings live on the dashboard Moderation tab."
    ],
    "title": "AFK voice kick"
   },
@@ -558,17 +560,17 @@
    "id": "snipe",
    "steps": [
     "Staff use /mod snipe [channel] to see the last deleted message in a channel, and /mod editsnipe [channel] to see the last edited message's before/after.",
-    "Sniped messages are kept in memory only, for 10 minutes \u2014 deleted message content is never written to the database or the error log.",
+    "Sniped messages are kept in memory only, for 10 minutes \u2014 deleted message content is never saved anywhere.",
     "If nothing was deleted/edited recently, the bot says so."
    ],
-   "title": "Snipe (staff)"
+   "title": "Snipe (moderators)"
   },
   {
    "id": "embeds",
    "steps": [
     "An admin runs /utility embed create and fills in the modal (title, description, color), then a second modal for image/footer/channel \u2014 the finished embed posts to the chosen channel.",
     "To fix a posted embed, use /utility embed edit <message_id or link> \u2014 it edits the bot's own embed in place.",
-    "Built embeds are stored in the embeds table and listed on the dashboard Embeds tab, where staff can edit (form) or delete them."
+    "Built embeds are listed on the dashboard Embeds tab, where staff can edit (form) or delete them."
    ],
    "title": "Embed builder"
   },
@@ -586,7 +588,7 @@
    "steps": [
     "When a ticket closes, the creator is DM'd a 1\u20135 star prompt (buttons) with an optional comment modal.",
     "If their DMs are closed the prompt is skipped silently and the skip is logged.",
-    "Staff see the average rating, count, and recent ratings with comments via /ticket ratings, or on the dashboard Staff \u2192 Tickets page."
+    "Staff see the average rating, count, and recent ratings with comments via /ticket ratings, or on the dashboard Tickets page."
    ],
    "title": "Ticket ratings"
   },
@@ -614,7 +616,7 @@
     "An admin sets it up with /tempvc afkchannel-setup: the primary AFK channel and the max users before a second channel is created (default 10).",
     "When the primary AFK channel reaches max users, the bot creates a second AFK voice channel (\"AFK 2\") in the same category; when it empties, it's deleted.",
     "If the primary is empty for 10 minutes and a secondary exists and is also empty, the secondary is deleted.",
-    "Settings are on the dashboard Temp VC tab. This works with the AFK voice kick (1.7.4), which moves idle members into the AFK channel."
+    "Settings are on the dashboard Temp VC tab. This works with the AFK voice kick, which moves idle members into the AFK channel."
    ],
    "title": "AFK channel auto-create"
   },
@@ -622,7 +624,7 @@
    "id": "bookmarks",
    "steps": [
     "Save any message you can read with /tools bookmark add <message_id or link> [note], or right-click a message \u2192 Apps \u2192 Bookmark message.",
-    "List your bookmarks with /tools bookmark list (ephemeral, with jump links) and remove one with /tools bookmark remove <id>.",
+    "List your bookmarks with /tools bookmark list (only you can see them, with jump links) and remove one with /tools bookmark remove <id>.",
     "Only a 500-character excerpt of the message is stored \u2014 never the full body. Bookmarks are per-user; nobody else can see yours."
    ],
    "title": "Message bookmarks"
@@ -642,8 +644,7 @@
     "An admin enables it with /tools reengage-setup enable [days] [channel] \u2014 default 30 days of inactivity.",
     "Every day at 10:00, the bot finds members with no messages, voice time, or slash-command use in the last N days and sends a friendly \"we miss you\" DM (or posts in the chosen channel instead).",
     "Each member is messaged at most once per 30 days; bots are never messaged, members who joined less than N days ago are excluded, and anyone can opt out with /tools reengage-optout.",
-    "Preview who would be messaged \u2014 without sending anything \u2014 with /tools reengage-preview. The inactive count is on the dashboard Analytics page.",
-    "Activity is read from user_levels.last_xp_at (last message that earned XP), voice_sessions (last voice session), and user_stats.last_seen (last slash-command use)."
+    "Preview who would be messaged \u2014 without sending anything \u2014 with /tools reengage-preview. The inactive count is on the dashboard Analytics page."
    ],
    "title": "Inactive-member re-engagement"
   },
@@ -651,7 +652,7 @@
    "id": "rankcard",
    "steps": [
     "/level rank now posts a 900\u00d7300 rank card image: avatar, username, level, XP progress bar, rank on the leaderboard, and total messages \u2014 in the same theme as the welcome card.",
-    "If canvas fails, the text embed is shown instead. Total messages counts every message since this feature was added (user_levels.messages).",
+    "If the picture can't be made, the text version is shown instead. Total messages counts every message since this feature was added.",
     "Staff can preview a sample card on the dashboard Leveling tab."
    ],
    "title": "Rank card image"
@@ -751,17 +752,9 @@
    "id": "translate-message",
    "steps": [
     "Right-click any message, go to Apps, and pick \"Translate message\".",
-    "The bot replies ephemerally with the original text and the translation in the server\u2019s auto-translate target language (English by default)."
+    "The bot replies just to you with the original text and the translation in the server's auto-translate target language (English by default)."
    ],
    "title": "Translating a message"
-  },
-  {
-   "id": "tempvc-setup",
-   "steps": [
-    "An admin runs /tempvc setup with a create channel and an optional category.",
-    "Joining the create channel spins up a personal voice channel named after you; it is deleted when empty. Manage yours with /tempvc tempvc limit/lock/unlock/rename/kick/claim."
-   ],
-   "title": "Temporary voice channels"
   },
   {
    "id": "steal-emoji",
@@ -826,9 +819,19 @@
    "steps": [
     "An admin runs /botidentity set-name to give the bot a different nickname in this server (up to 32 characters) - other servers are unaffected.",
     "The bot's avatar picture for this server is set on the dashboard: open the server's settings, Bot Identity tab, and upload a PNG, JPG, or GIF picture (under 8 MB). The global picture is unchanged.",
-    "Use /botidentity show to see the nickname and picture this server is using, and /botidentity reset to clear the nickname back to the bot's global name (the picture is untouched — reset it on the dashboard).",
-    "The same dashboard tab sets the server's command prefix (optional, for later — slash commands are unchanged and the bot does not respond to prefix commands yet; a new prefix applies when the bot restarts).",
+    "Use /botidentity show to see the nickname and picture this server is using, and /botidentity reset to clear the nickname back to the bot's global name (the picture is untouched \u2014 reset it on the dashboard).",
+    "The same dashboard tab has an optional command prefix setting for this server \u2014 it doesn't change anything yet, since the bot uses slash commands.",
     "The bot needs the Change Nickname permission in this server for both the nickname and the picture. The custom name and picture are reapplied automatically when the bot restarts."
+   ]
+  },
+  {
+   "id": "self-hosting",
+   "title": "Hosting Oracle Raven yourself (optional)",
+   "steps": [
+    "You don't need to \u2014 Oracle Raven is hosted for you, and that's how most servers use it. This note is only for people who want to run their own copy.",
+    "Run the first-run setup wizard: it walks you through the bot token, client ID, database, dashboard, API keys, and backups, and writes config.json for you \u2014 no manual file editing needed.",
+    "You'll need your own API keys for the features you want: Discord (bot token + client ID), Twitch and YouTube (stream alerts), and Steam (profile lookups). Everything else works without a key.",
+    "To update your own copy, pull the latest code, install any new dependencies, re-register the slash commands, and restart the bot."
    ]
   }
  ]
