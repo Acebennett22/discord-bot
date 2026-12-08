@@ -220,6 +220,26 @@ tbody tr:hover{background:rgba(255,255,255,.03)}
 .streams-table td.s-name,.streams-table td.s-notify,.streams-table td.s-ping,.streams-table td.s-livechan{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .streams-table td.s-actions .btn{margin:2px 2px 2px 0}
 
+/* Transcripts table (staff /transcripts, 2.0.9) — the same treatment as
+   the errors and streams tables: fixed layout inside the shared
+   .table-scroll wrapper so the table can never force the page wider than
+   the viewport, names ellipsize with the full "Name (id)" in a title
+   tooltip, the Closed at column is a fixed short date that never wraps,
+   and the action buttons wrap instead of pushing the table off-screen.
+   Column widths (1240px content width): fixed 64+150+170 = 384px,
+   flexible 16+22+22 = 60% ≈ 744px. */
+.transcripts-table{table-layout:fixed;width:100%}
+.transcripts-table col.c-ticket{width:64px}
+.transcripts-table col.c-server{width:16%}
+.transcripts-table col.c-user{width:22%}
+.transcripts-table col.c-closedby{width:22%}
+.transcripts-table col.c-when{width:150px}
+.transcripts-table col.c-actions{width:170px}
+.transcripts-table th,.transcripts-table td{padding:6px 8px;vertical-align:middle}
+.transcripts-table td.t-guild,.transcripts-table td.t-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.transcripts-table td.when{white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--muted);font-size:13px}
+.transcripts-table td.t-actions .btn{margin:2px 2px 2px 0}
+
 /* Analytics + polls bar rows (1.16.18): the inline flex rows get classes
    so they can wrap on narrow screens instead of overflowing the panel. */
 .bar-row{display:flex;align-items:center;gap:8px;margin:3px 0}

@@ -353,15 +353,16 @@
         <div><button class="btn" type="submit">Search</button></div>
       </form>
       <% if (!data.transcripts.length) { %><p class="muted">No transcripts found.</p><% } else { %>
-      <table><tr><th>Ticket</th><th>Server</th><th>User</th><th>Closed by</th><th>Closed at</th><th></th></tr>
+      <p class="muted"><%= data.transcripts.length %> transcript<%= data.transcripts.length === 1 ? '' : 's' %><% if (data.capped) { %> — showing the first 100<% } %></p>
+      <div class="table-scroll"><table class="transcripts-table"><colgroup><col class="c-ticket"><col class="c-server"><col class="c-user"><col class="c-closedby"><col class="c-when"><col class="c-actions"></colgroup><tr><th>Ticket</th><th>Server</th><th>User</th><th>Closed by</th><th>Closed at</th><th></th></tr>
       <% data.transcripts.forEach(t => { %><tr>
         <td>#<%= t.ticket_id ?? '—' %></td>
-        <td><%= t.guild_id %></td>
-        <td>&lt;@<%= t.user_id %>&gt;</td>
-        <td><%= t.closed_by ? `&lt;@${t.closed_by}&gt;` : '—' %></td>
-        <td><%= t.closed_at %></td>
-        <td style="white-space:nowrap"><a class="btn ghost" href="/staff/transcripts/<%= t.id %>" target="_blank" rel="noopener">View</a> <a class="btn ghost" href="/staff/transcripts/<%= t.id %>/download">Download</a></td>
-      </tr><% }); %></table>
+        <td class="t-guild" title="<%= t.guild_name %>"><%= t.guild_name %></td>
+        <td class="t-name" title="<%= t.user_label %>"><%= t.user_label %></td>
+        <td class="t-name" title="<%= t.closed_by_label %>"><%= t.closed_by_label %></td>
+        <td class="when"<% if (t.closed_unix) { %> data-unix-ts="<%= t.closed_unix %>"<% } %>><%= t.closed_at_short %></td>
+        <td class="t-actions"><a class="btn ghost" href="/staff/transcripts/<%= t.id %>" target="_blank" rel="noopener">View</a> <a class="btn ghost" href="/staff/transcripts/<%= t.id %>/download">Download</a></td>
+      </tr><% }); %></table></div>
       <% } %>
     <% } %>
   </section>
@@ -369,5 +370,6 @@
 <script nonce="<%= cspNonce %>">window.ACEBOT_PAGE = { page: 'staff' };</script>
 <script src="/js/embed-creator.js" defer></script>
 <script src="/js/staff.js" defer></script>
+<script src="/js/timestamp-md.js?v=<%= version %>" defer></script>
 
 <%- include('partials/footer') %>

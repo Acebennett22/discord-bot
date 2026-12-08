@@ -6,6 +6,15 @@ in `package.json` is the source of truth for the current release — every
 version below must match a `package.json` version, and the dashboard
 `/version` page renders from this file.
 
+## [2.0.9] - 2026-12-08
+
+### Fixed
+- Staff Transcripts page reads like a finished page now (2.0.9). The User column showed raw Discord mentions (`<@1204261888549064738>`) and Closed by showed the double-escaped form (`&lt;@...&gt;` with the entities visible) — the template wrote the `<@>` syntax itself, and the Closed by cell built that syntax inside a `<%= %>` output so EJS escaped the `&` a second time. Both columns now show the person's name as "Name (id)" using the same guild-aware resolver the staff list and birthdays tabs already use (server nickname first, then global name, then username); an ID the bot can't resolve falls back to the plain numeric ID, and a failed lookup never breaks the page. Closed at showed the full raw `Date.toString()` ("Tue Dec 08 2026 15:23:21 GMT+0000 (Coordinated Universal Time)"), wrapping to ~7 lines per row — it now renders a short viewer-local date/time ("Dec 8, 2026, 10:23 AM") via `timestamp-md.js`, with a compact UTC fallback in the HTML if the script doesn't run. Server showed the bare numeric guild ID; it now shows the guild name (unknown guilds fall back to the plain ID). Ticket #4 was listed twice and rows weren't sequential: the list now dedupes by ticket per server (newest close first) and sorts by closed date. The table was wider than the viewport at ~1400px, pushing View/Download off-screen behind a horizontal scrollbar — it now uses the same fixed-layout `.table-scroll` treatment as the errors and streams tables, with long names ellipsized and the full label in a tooltip. The page also shows a result count ("8 transcripts").
+- The Closed at column was also showing the wrong dates, not just long ones (2.0.9). `indexTranscript` used `INSERT ... ON DUPLICATE KEY UPDATE closed_at = CURRENT_TIMESTAMP`, and the list page backfills the index on every load — so every load reset every row's `closed_at` to that moment (seven of the eight live rows shared one identical timestamp) and the closed-date sort was meaningless. Re-indexing is now `INSERT IGNORE`: an already-indexed file is a no-op and the original close time is preserved.
+
+### Deploy notes
+- Server needs `git pull` + restart BOTH the bot and the dashboard + `npm run deploy`. No `npm install` (no dependency changed). After the restart, the Transcripts tab should show names, short local dates, server names, no duplicate tickets, and a table that fits the screen. Note: rows indexed before this deploy keep whatever `closed_at` the old backfill last wrote — their dates correct themselves only if the row is re-indexed (new transcript file), so older rows may still show a backfill-time date until then; new closes record the real close time.
+
 ## [2.0.8] - 2026-12-07
 
 ### Fixed

@@ -8,10 +8,17 @@ const db = require('./database');
 
 const TRANSCRIPTS_DIR = path.join(__dirname, '..', '..', 'transcripts');
 
+// 2.0.9: INSERT IGNORE — re-indexing a file that is already indexed
+// must be a no-op. The old ON DUPLICATE KEY UPDATE reset closed_at to
+// CURRENT_TIMESTAMP on every re-index, and backfillTranscripts() runs on
+// every list-page load, so every row's Closed at silently became the last
+// page-load time (all rows sharing one identical timestamp) and the
+// closed_at DESC sort was meaningless. The original close time is the
+// truth; a re-index must not touch it.
 async function indexTranscript({ guildId, ticketId, userId, closedBy, filePath }) {
   if (!db.isEnabled() || !filePath) return false;
   await db.query(
-    'INSERT INTO ticket_transcripts (guild_id, ticket_id, user_id, closed_by, file_path) VALUES (?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE closed_at = CURRENT_TIMESTAMP',
+    'INSERT IGNORE INTO ticket_transcripts (guild_id, ticket_id, user_id, closed_by, file_path) VALUES (?, ?, ?, ?, ?)',
     [guildId, ticketId ?? null, userId ?? null, closedBy ?? null, filePath],
   );
   return true;

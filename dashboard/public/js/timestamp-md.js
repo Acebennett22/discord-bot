@@ -9,6 +9,14 @@
 // injected through a poll option or question.
 // Loaded after /app.js (defer order: head scripts run first), so attaching
 // to window.AceBot here is safe.
+//
+// 2.0.9 adds the same viewer-local rendering for server timestamps that
+// are not Discord markdown: elements with [data-unix-ts] carry a Unix
+// epoch in the attribute and a short UTC fallback as their text content
+// (the Transcripts tab's Closed at column). The script replaces the
+// fallback with the viewer's local short date/time; if the script never
+// runs, the compact UTC text still reads fine — unlike the raw
+// `Date.toString()` the column used to show.
 (function () {
   'use strict';
 
@@ -66,9 +74,31 @@
     });
   }
 
+  // Short viewer-local date/time ("Dec 8, 2026, 10:23 AM") for
+  // `[data-unix-ts]` elements (2.0.9, Transcripts tab Closed at). The
+  // attribute holds Unix seconds; the element's existing text is a short
+  // UTC fallback that stays put when the value is missing or invalid, so
+  // a bad value degrades to readable UTC instead of a blank cell.
+  // Idempotent: re-rendering the same epoch produces the same text.
+  function formatShort(date) {
+    return new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }).format(date);
+  }
+
+  function renderUnixTimestamps(root) {
+    const scope = root || document;
+    scope.querySelectorAll('[data-unix-ts]').forEach((el) => {
+      const unix = Number(el.getAttribute('data-unix-ts'));
+      if (!Number.isFinite(unix) || unix <= 0) return;
+      const date = new Date(unix * 1000);
+      if (Number.isNaN(date.getTime())) return;
+      el.textContent = formatShort(date);
+    });
+  }
+
   window.AceBot = window.AceBot || {};
   window.AceBot.formatDiscordTimestamp = formatDiscordTimestamp;
   window.AceBot.renderTimestampMarkdown = renderTimestampMarkdown;
+  window.AceBot.renderUnixTimestamps = renderUnixTimestamps;
 
   // Self-run (2.0.6): render on DOMContentLoaded so the conversion does
   // not depend on the settings page's init path reaching the call — a
@@ -79,7 +109,8 @@
   // second run finds no `<t:...>` left to convert — so the call in
   // settings.js is harmless duplication; either call alone is enough.
   if (typeof document !== 'undefined') {
-    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => renderTimestampMarkdown(document));
-    else renderTimestampMarkdown(document);
+    const renderAll = () => { renderTimestampMarkdown(document); renderUnixTimestamps(document); };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', renderAll);
+    else renderAll();
   }
 })();

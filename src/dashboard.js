@@ -67,7 +67,7 @@ app.use(express.json());
 // the policy can reference it and the inline <script> tags in the views
 // can carry it. Inline styles stay 'unsafe-inline' (the views use style
 // attributes throughout); inline event handlers are not used.
-app.use((req, res, next) => { res.locals.cspNonce = crypto.randomBytes(16).toString('hex'); next(); });
+app.use((req, res, next) => { res.locals.cspNonce = crypto.randomBytes(16).toString('hex'); res.locals.version = require('../package.json').version; next(); });
 app.use(helmet({
   contentSecurityPolicy: {
     directives: {
@@ -3178,11 +3178,35 @@ app.post('/api/staff/backup-now', requireStaffWrite, async (req, res) => {
 // Viewing/downloading is staff-only (requireStaff), like the rest of Staff.
 const { backfillTranscripts } = require('./utils/transcripts');
 
+// Compact UTC fallback for a transcript's closed_at ("Dec 8, 2026, 3:23 PM
+// UTC"). The browser replaces it with the viewer's local time (see
+// timestamp-md.js [data-unix-ts]); this text is what shows if JS is off or
+// the script is stale. MySQL returns TIMESTAMP as a Date; strings are
+// handled too in case the driver config ever changes.
+const TRANSCRIPT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+function transcriptClosedDate(value) {
+  const d = value instanceof Date ? value : new Date(typeof value === 'string' ? value.replace(' ', 'T') + 'Z' : value);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+function transcriptClosedUnix(value) {
+  const d = transcriptClosedDate(value);
+  return d ? Math.floor(d.getTime() / 1000) : null;
+}
+function transcriptClosedShortUtc(value) {
+  const d = transcriptClosedDate(value);
+  if (!d) return '—';
+  let h = d.getUTCHours();
+  const ampm = h >= 12 ? 'PM' : 'AM';
+  h = h % 12 || 12;
+  return `${TRANSCRIPT_MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}, ${d.getUTCFullYear()}, ${h}:${String(d.getUTCMinutes()).padStart(2, '0')} ${ampm} UTC`;
+}
+
 app.get('/staff/transcripts', requireStaff, async (req, res) => {
   const guilds = await botGuilds();
   const guildId = req.query.guild || '';
   const q = (req.query.q || '').trim();
   let rows = [];
+  let capped = false;
   if (db.isEnabled()) {
     await backfillTranscripts().catch(() => {});
     const where = [];
@@ -3193,10 +3217,54 @@ app.get('/staff/transcripts', requireStaff, async (req, res) => {
       else { where.push('user_id LIKE ?'); params.push(`%${q}%`); }
     }
     rows = await db.query(
-      `SELECT * FROM ticket_transcripts ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY closed_at DESC LIMIT 100`,
+      `SELECT * FROM ticket_transcripts ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY closed_at DESC, id DESC LIMIT 100`,
       params) || [];
+    capped = rows.length >= 100;
+    // Dedupe by ticket per server, newest first (2.0.9): a ticket closed,
+    // reopened and closed again writes a second transcript file, so the
+    // index holds two rows for one ticket. Rows arrive closed_at DESC, so
+    // the first occurrence of each (guild, ticket) is the latest close.
+    // ticket_id NULL is never deduped — it means "unknown ticket", not
+    // the same ticket.
+    const seen = new Set();
+    rows = rows.filter((t) => {
+      if (t.ticket_id == null) return true;
+      const key = `${t.guild_id}:${t.ticket_id}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
   }
-  res.render('staff', { user: req.session.user, section: 'transcripts', data: { transcripts: rows, guilds, guildId, q }, isStaff: true, inviteUrl: inviteUrl(), saved: req.query.saved === '1' });
+  // Server names: the filter dropdown already lists them (botGuilds), so
+  // map guild_id -> name here; unknown guilds fall back to the plain ID.
+  const guildName = new Map(guilds.map((g) => [String(g.id), g.name]));
+  // Resolve the opener / closer IDs to "Name (id)" labels with the same
+  // guild-aware resolver the staff list and birthdays tabs use (server
+  // nickname first, then global name, then username). IDs are grouped by
+  // guild and de-duplicated inside the resolver, so one page render costs
+  // one REST lookup per distinct member. A failed lookup never breaks the
+  // page: unresolvable IDs fall back to the plain numeric ID.
+  const idsByGuild = new Map();
+  for (const t of rows) {
+    if (!idsByGuild.has(String(t.guild_id))) idsByGuild.set(String(t.guild_id), new Set());
+    if (t.user_id) idsByGuild.get(String(t.guild_id)).add(String(t.user_id));
+    if (t.closed_by) idsByGuild.get(String(t.guild_id)).add(String(t.closed_by));
+  }
+  const labels = new Map();
+  for (const [gid, ids] of idsByGuild) {
+    try {
+      const resolved = await resolveGuildMemberLabels(gid, [...ids]);
+      for (const [id, label] of resolved) labels.set(`${gid}:${id}`, label);
+    } catch { /* fall back to plain IDs below */ }
+  }
+  for (const t of rows) {
+    t.guild_name = guildName.get(String(t.guild_id)) || String(t.guild_id);
+    t.user_label = t.user_id ? (labels.get(`${t.guild_id}:${t.user_id}`) || String(t.user_id)) : '—';
+    t.closed_by_label = t.closed_by ? (labels.get(`${t.guild_id}:${t.closed_by}`) || String(t.closed_by)) : '—';
+    t.closed_unix = transcriptClosedUnix(t.closed_at);
+    t.closed_at_short = transcriptClosedShortUtc(t.closed_at);
+  }
+  res.render('staff', { user: req.session.user, section: 'transcripts', data: { transcripts: rows, guilds, guildId, q, capped }, isStaff: true, inviteUrl: inviteUrl(), saved: req.query.saved === '1' });
 });
 
 app.get('/staff/transcripts/:id', requireStaff, async (req, res) => {
