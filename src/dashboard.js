@@ -569,6 +569,16 @@ app.get('/version', async (req, res) => {
   res.render('version', { user: req.session.user || null, guilds: [], inviteUrl: inviteUrl(), isStaff: await staffFlag(req), version, entries: loadChangelog(), startedAt, botAvatarUrl: await getBotAvatarUrl() });
 });
 
+// Public privacy policy + terms pages (2.1.3). Static pages, same style as
+// the wiki/version pages; linked from the footer on every page.
+app.get('/privacy', (req, res) => {
+  res.render('privacy', { user: req.session.user || null, guilds: [], inviteUrl: inviteUrl(), isStaff: false });
+});
+
+app.get('/terms', (req, res) => {
+  res.render('terms', { user: req.session.user || null, guilds: [], inviteUrl: inviteUrl(), isStaff: false });
+});
+
 // Public wiki/docs page: static content from docs/content.json + the command
 // reference generated live from src/commands (see src/utils/docs.js).
 app.get('/docs', (req, res) => {
@@ -615,7 +625,16 @@ app.post('/support', async (req, res) => {
 });
 
 app.get('/', async (req, res) => {
-  if (!req.session.user) return res.render('home', { user: null, guilds: [], inviteUrl: inviteUrl(), isStaff: false, botAvatarUrl: await getBotAvatarUrl() });
+  if (!req.session.user) {
+    // Bot status (2.1.3): ask the localhost health endpoint whether the bot
+    // is online, so the landing page can show it. fetchBotHealth never
+    // throws and aborts after ~1s, so a dead bot just means no badge — the
+    // page still renders fast and nothing else on it is affected.
+    let botStatus = null;
+    const health = await fetchBotHealth(healthPort(config), { timeoutMs: 1000 });
+    if (health && health.online) botStatus = { online: true, version: health.version || null };
+    return res.render('home', { user: null, guilds: [], inviteUrl: inviteUrl(), isStaff: false, botAvatarUrl: await getBotAvatarUrl(), botStatus });
+  }
   res.redirect('/servers');
 });
 

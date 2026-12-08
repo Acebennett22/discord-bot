@@ -1,0 +1,79 @@
+<%- include('partials/header') %>
+<section class="hero">
+  <h1>Privacy Policy</h1>
+  <p>What Oracle Raven collects, what it does with it, and how to ask for it to be removed. Last updated <strong>December 8, 2026</strong>.</p>
+  <div class="actions">
+    <a class="btn ghost" href="/docs">Wiki</a>
+    <a class="btn ghost" href="/terms">Terms of Service</a>
+  </div>
+</section>
+
+<div class="card card-block" data-searchable>
+  <h2 style="margin-top:0">Who we are</h2>
+  <p>Oracle Raven is a Discord bot and web dashboard operated by <strong>Blairsville Network Solutions</strong>, Blairsville, Pennsylvania, USA. When this policy says "we", it means the operator. When it says "the bot", it means Oracle Raven. The bot runs on a server we operate ourselves — your data is not hosted on a shared bot-hosting platform.</p>
+</div>
+
+<div class="card card-block" data-searchable>
+  <h2 style="margin-top:0">What the bot can see</h2>
+  <p>To do its job, the bot connects to Discord with permission to see servers and members, messages and reactions, voice states, presences, and message content. That is the normal access a moderation and utility bot needs: it has to read messages to run commands, enforce automod rules, count messages for leveling, and log moderation actions. It only sees servers it has been added to, and only the channels it has permission to read.</p>
+</div>
+
+<div class="card card-block" data-searchable>
+  <h2 style="margin-top:0">What we store</h2>
+  <p>Everything below lives in a MySQL database on the server we operate. We store Discord IDs (numbers Discord assigns to servers, channels, and users) rather than passwords or tokens — the bot never sees your Discord password.</p>
+  <ul>
+    <li><strong>Per-server settings</strong> — the configuration your server's admins choose on the dashboard or with setup commands: welcome messages, ticket panels, automod rules, log channels, role menus, and similar.</li>
+    <li><strong>Command logs</strong> — which command was used, by which user ID and username, in which server and channel, whether it worked, and when.</li>
+    <li><strong>Levels and activity</strong> — XP, level, message counts, and prestige per user per server, plus when each user was last seen.</li>
+    <li><strong>Moderation records</strong> — warnings (who warned whom and why), automod actions, verification attempts, and invite tracking.</li>
+    <li><strong>Tickets</strong> — who opened a ticket, its subject, and a transcript file containing the messages in the ticket once it closes, so staff can review it later.</li>
+    <li><strong>Modmail</strong> — direct messages sent to the bot for staff, stored so moderators can read and reply to them.</li>
+    <li><strong>Community content you create with the bot</strong> — suggestions and their votes, applications, confessions, quotes, server rules, giveaway entries, birthdays (month and day only), and bug reports sent through the dashboard.</li>
+    <li><strong>Voice records</strong> — temporary voice channel sessions and AFK voice moves, used to manage those features.</li>
+    <li><strong>Dashboard accounts</strong> — if you log in to the dashboard with Discord, we keep your Discord user ID, username, avatar, and the list of servers you manage (Discord shares this when you log in with the "identify" and "guilds" permissions). If you use a local staff account instead, we keep your username and a hashed password — never the password itself. Login sessions are stored in the database and last 30 days.</li>
+    <li><strong>Staff records</strong> — which Discord users are bot staff, and an audit log of staff actions on the dashboard.</li>
+  </ul>
+</div>
+
+<div class="card card-block" data-searchable>
+  <h2 style="margin-top:0">What we do not store</h2>
+  <ul>
+    <li><strong>Deleted and edited messages</strong> ("snipe") are kept in the bot's memory only, for a short time, and are gone when the bot restarts. They are never written to the database.</li>
+    <li><strong>AI chat history</strong> is kept in memory only (the last 10 messages in a channel) and is never written to the database. Only counts of AI usage are stored.</li>
+    <li>We do not store your Discord password, your email address, or your payment details. The bot has no payments.</li>
+  </ul>
+</div>
+
+<div class="card card-block" data-searchable>
+  <h2 style="margin-top:0">Third parties</h2>
+  <p>The bot sends data to the following services only to provide the feature you asked for. We do not sell data to anyone, and there are no ads and no tracking cookies beyond the login session cookie.</p>
+  <ul>
+    <li><strong>Discord</strong> — everything the bot does runs through Discord; Discord's own privacy policy covers what Discord collects.</li>
+    <li><strong>Twitch and YouTube</strong> — streamer names you configure for live alerts, so the bot can check whether they are live.</li>
+    <li><strong>Steam</strong> — Steam IDs you look up, so the bot can fetch public profile information.</li>
+    <li><strong>Open-Meteo</strong> — place names you ask about, so the bot can fetch a weather forecast. No account or key is used.</li>
+    <li><strong>OpenAI-compatible AI service</strong> — only in servers where the server owner has turned the AI chat feature on, only messages sent in the channel the owner designated for it (plus the last few messages for context) are sent to the AI provider to generate a reply. The AI feature is off by default.</li>
+    <li><strong>Discord webhook (optional)</strong> — if the operator configures one, bug reports from the dashboard are also posted to a Discord channel as an embed.</li>
+  </ul>
+</div>
+
+<div class="card card-block" data-searchable>
+  <h2 style="margin-top:0">How long we keep data</h2>
+  <p>Data is kept while the bot is in your server and while it is needed for the features above. We do not publish a fixed deletion schedule. The database is backed up on the host server as part of normal operation.</p>
+</div>
+
+<div class="card card-block" data-searchable>
+  <h2 style="margin-top:0">Getting your data removed</h2>
+  <p>There is no self-service delete button yet. To ask for your data (or your server's data) to be removed, send a request through the <a href="/support">Report a bug</a> page on this dashboard and say it is a privacy request — include your Discord username and, if it is about a server, the server name. We will remove what we hold for you or your server.</p>
+</div>
+
+<div class="card card-block" data-searchable>
+  <h2 style="margin-top:0">Children</h2>
+  <p>Oracle Raven is not directed at children under 13, and Discord itself requires users to be at least 13. We do not knowingly collect data from anyone under 13.</p>
+</div>
+
+<div class="card card-block" data-searchable>
+  <h2 style="margin-top:0">Changes to this policy</h2>
+  <p>If this policy changes, the "last updated" date at the top changes with it. Significant changes will also be noted in the changelog on the <a href="/version">Version page</a>.</p>
+</div>
+<%- include('partials/footer') %>

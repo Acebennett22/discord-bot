@@ -416,3 +416,8 @@ header .brand{display:inline-flex;align-items:center;gap:8px}
    Add to Server line up across the row no matter how long the names are. */
 .grid .server-card{display:flex;flex-direction:column;align-items:center}
 .grid .server-card .btn{margin-top:auto}
+
+/* Landing-page bot status (2.1.3) — only renders when the bot is confirmed
+   online; nothing shows when the status can't be determined. */
+.status-line{display:flex;align-items:center;gap:8px;margin:16px 0 0;font-size:14px;color:var(--text)}
+.status-dot{width:9px;height:9px;border-radius:50%;background:var(--green);box-shadow:0 0 8px rgba(68,209,33,.8);flex:none}
