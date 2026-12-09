@@ -467,6 +467,81 @@
       } catch (err) { AceBot.toast('Failed: ' + err.message, 'error'); }
       return;
     }
+    // Reaction roles (2.2.1): edit a mapping in place — show/hide the
+    // inline editor, save the new channel/message/emoji/role, or cancel
+    // without changing anything.
+    const rrEdit = e.target.closest('[data-edit-reaction-role]');
+    if (rrEdit) {
+      const row = document.getElementById('rr-edit-row-' + rrEdit.dataset.editReactionRole);
+      if (row) row.style.display = row.style.display === 'none' ? '' : 'none';
+      return;
+    }
+    const rrCancelEdit = e.target.closest('[data-cancel-reaction-role-edit]');
+    if (rrCancelEdit) {
+      const row = document.getElementById('rr-edit-row-' + rrCancelEdit.dataset.cancelReactionRoleEdit);
+      if (row) row.style.display = 'none';
+      return;
+    }
+    const rrSaveEdit = e.target.closest('[data-save-reaction-role-edit]');
+    if (rrSaveEdit) {
+      const id = rrSaveEdit.dataset.saveReactionRoleEdit;
+      const channelId = document.getElementById('rr-edit-channel-' + id)?.value;
+      const messageId = document.getElementById('rr-edit-message-' + id)?.value.trim();
+      const emojiCustom = document.getElementById('rr-edit-emoji-custom-' + id)?.value || '';
+      const emojiUnicode = document.getElementById('rr-edit-emoji-unicode-' + id)?.value.trim();
+      const roleId = document.getElementById('rr-edit-role-' + id)?.value;
+      if (!channelId || !messageId || !roleId) return;
+      rrSaveEdit.disabled = true;
+      try {
+        const res = await fetch(api(`/reaction-roles/${id}`), { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ channelId, messageId, emojiCustom, emojiUnicode, roleId }) });
+        const j = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(j.error || await res.text());
+        AceBot.toast(j.warning ? 'Reaction role updated — ' + j.warning : 'Reaction role updated');
+        await AceBot.refreshSection('#reaction-roles-list');
+      } catch (err) { AceBot.toast('Failed: ' + err.message, 'error'); }
+      finally { rrSaveEdit.disabled = false; }
+      return;
+    }
+    // Reaction-role embed (2.2.1): load the message's live embed and edit
+    // it in place. A message with no embed says so instead of showing a
+    // blank form.
+    const rrEditEmbed = e.target.closest('[data-edit-rr-embed]');
+    if (rrEditEmbed) {
+      const channelId = rrEditEmbed.dataset.rrChannel;
+      const messageId = rrEditEmbed.dataset.rrMessage;
+      const box = document.getElementById('rr-embed-edit-' + messageId);
+      const status = document.getElementById('rr-embed-status-' + messageId);
+      if (!box) return;
+      if (box.style.display === 'none') {
+        if (status) status.textContent = 'Loading…';
+        try {
+          const j = await AceBot.getJSON(api(`/reaction-roles/embed?channelId=${channelId}&messageId=${messageId}`));
+          const form = box.querySelector('form');
+          if (!j.hasEmbed) {
+            if (status) status.textContent = 'This message has no embed to edit.';
+            if (form) form.style.display = 'none';
+          } else {
+            if (form) {
+              form.style.display = '';
+              form.elements.title.value = j.title || '';
+              form.elements.description.value = j.description || '';
+              form.elements.color.value = j.color || '';
+            }
+            if (status) status.textContent = '';
+          }
+        } catch (err) { if (status) status.textContent = 'Could not load the embed: ' + err.message; }
+        box.style.display = '';
+      } else {
+        box.style.display = 'none';
+      }
+      return;
+    }
+    const rrCancelEmbedEdit = e.target.closest('[data-cancel-rr-embed-edit]');
+    if (rrCancelEmbedEdit) {
+      const box = document.getElementById('rr-embed-edit-' + rrCancelEmbedEdit.dataset.cancelRrEmbedEdit);
+      if (box) box.style.display = 'none';
+      return;
+    }
     // Temp VC hubs (1.16.17): removing a hub deletes its Discord channel
     // too, if the bot created it.
     const tempvcRemove = e.target.closest('[data-remove-tempvc-hub]');
@@ -802,6 +877,26 @@
     finally { if (btn) { btn.textContent = original; btn.disabled = false; } }
   }
 
+  // Edit-reaction-role-embed forms (2.2.1) live inside the reaction-roles
+  // list — one per message group. Same three fields as the Built embeds
+  // editor; the message's buttons are never touched by the save.
+  async function handleRrEmbedEditSubmit(e) {
+    const form = e.target;
+    if (!form.classList || !form.classList.contains('edit-rr-embed-form')) return;
+    e.preventDefault();
+    const fd = new FormData(form);
+    const btn = form.querySelector('button[type=submit]');
+    const original = btn ? btn.textContent : '';
+    if (btn) { btn.textContent = 'Saving…'; btn.disabled = true; }
+    try {
+      const res = await fetch(api('/reaction-roles/embed'), { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ channelId: form.dataset.rrChannel, messageId: form.dataset.rrMessage, title: fd.get('title'), description: fd.get('description'), color: fd.get('color') }) });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(j.error || 'Save failed');
+      AceBot.toast('Embed updated');
+    } catch (err) { AceBot.toast('Failed: ' + err.message, 'error'); }
+    finally { if (btn) { btn.textContent = original; btn.disabled = false; } }
+  }
+
   // Stream announcement preview (1.15.24): renders the preview route's
   // content + embed JSON as a Discord-style message. Preview only — the
   // route never sends anything, and neither does this. All text from the
@@ -872,6 +967,7 @@
   document.addEventListener('submit', handleSubmit);
   document.addEventListener('submit', handleEditSubmit);
   document.addEventListener('submit', handleEmbedEditSubmit);
+  document.addEventListener('submit', handleRrEmbedEditSubmit);
   document.addEventListener('click', handleClick);
   document.addEventListener('change', handleChange);
   initPreviews();

@@ -1753,6 +1753,45 @@ app.delete('/api/guilds/:id/reaction-roles/:mappingId', requireAuth, requireGuil
   res.json({ ok: true, messageId: mapping.message_id, messageGone: result.messageGone, warning: result.warning });
 });
 
+// Edit one reaction-role mapping in place (2.2.1): change its channel,
+// message, emoji and/or role without deleting and re-adding it. Same
+// gating and validation as the add route; the mapping being edited never
+// counts against itself in the duplicate check. On save the buttons on
+// BOTH affected messages are refreshed — the old message (when the
+// channel/message changed) and the new one. A message already gone from
+// Discord still counts as moved and is reported as a warning.
+app.patch('/api/guilds/:id/reaction-roles/:mappingId', requireAuth, requireGuildAccess, async (req, res) => {
+  if (!db.isEnabled()) return res.status(503).json({ error: 'Database unavailable.' });
+  const guildId = req.params.id;
+  const mappingId = req.params.mappingId;
+  if (!/^\d+$/.test(String(mappingId))) return res.status(400).json({ error: 'Unknown mapping.' });
+  const body = req.body || {};
+  const { channelId, messageId, roleId, emojiCustom, emojiUnicode } = body;
+  if (!channelId || !/^\d{17,20}$/.test(String(channelId))) return res.status(400).json({ error: 'Pick a text channel.' });
+  if (!messageId || !/^\d{17,20}$/.test(String(messageId))) return res.status(400).json({ error: 'Enter a message ID (17–20 digits).' });
+  if (!roleId || !/^\d{17,20}$/.test(String(roleId))) return res.status(400).json({ error: 'Pick a role.' });
+  const { resolveEmojiInput, updateMapping } = require('./utils/reactionRoles');
+  let emoji;
+  try {
+    emoji = resolveEmojiInput(emojiCustom, emojiUnicode);
+  } catch (e) {
+    return res.status(400).json({ error: e.message });
+  }
+  const { channels, roles } = await guildChannelsRoles(guildId).catch(() => ({ channels: [], roles: [] }));
+  const channel = channels.find((c) => c.id === channelId && c.type === 0);
+  if (!channel) return res.status(400).json({ error: 'That channel does not exist in this server (or is not a text channel).' });
+  const role = roles.find((r) => r.id === roleId);
+  if (!role) return res.status(400).json({ error: 'That role does not exist in this server.' });
+  if (role.id === guildId) return res.status(400).json({ error: 'The @everyone role cannot be a reaction role.' });
+  try {
+    const result = await updateMapping({ guildId, mappingId, channelId, messageId, emoji, roleId, botUserId: config.clientId }, reactionRolesDiscord());
+    await staffUtils.audit(req.session.user.id, 'reaction-role.edit', messageId, `guild=${guildId} mapping=${mappingId} channel=${channelId} emoji=${emoji} role=${roleId}`).catch(() => {});
+    res.json({ ok: true, ...result });
+  } catch (e) {
+    return res.status(e.status || 400).json({ error: e.message });
+  }
+});
+
 // Remove several reaction-role mappings at once (1.15.33). Accepts
 // { ids: [...] }; deletes every listed mapping, refreshes each affected
 // message's buttons once (grouped by message, same buildRows() path), and
@@ -1810,6 +1849,45 @@ app.post('/api/guilds/:id/reaction-roles/refresh', requireAuth, requireGuildAcce
   }
   await staffUtils.audit(req.session.user.id, 'reaction-role.refresh', messageId, `guild=${guildId} channel=${channelId} count=${mappings.length}`).catch(() => {});
   res.json({ ok: true, count: mappings.length, messageId });
+});
+
+// Read a reaction-role message's live embed for editing (2.2.1).
+// Reaction-role messages were posted by /reactionroles-setup, so they are
+// NOT in the built-embeds table — the embed is read live from Discord
+// instead of from stored data. Returns { hasEmbed: false } for a
+// plain-text message.
+app.get('/api/guilds/:id/reaction-roles/embed', requireAuth, requireGuildAccess, async (req, res) => {
+  const { channelId, messageId } = req.query || {};
+  if (!channelId || !/^\d{17,20}$/.test(String(channelId))) return res.status(400).json({ error: 'Pick a text channel.' });
+  if (!messageId || !/^\d{17,20}$/.test(String(messageId))) return res.status(400).json({ error: 'Enter a message ID (17–20 digits).' });
+  const { getReactionRoleEmbed } = require('./utils/reactionRoles');
+  try {
+    const result = await getReactionRoleEmbed({ channelId, messageId, botUserId: config.clientId }, reactionRolesDiscord());
+    res.json({ ok: true, ...result });
+  } catch (e) {
+    return res.status(e.status || 400).json({ error: e.message });
+  }
+});
+
+// Edit a reaction-role message's embed in place (2.2.1): title, description
+// and color, the same three fields as the Built embeds editor. Only the
+// embed is replaced — the message's buttons (components) are never
+// touched, so the panel keeps working as a reaction-role message.
+app.patch('/api/guilds/:id/reaction-roles/embed', requireAuth, requireGuildAccess, async (req, res) => {
+  const guildId = req.params.id;
+  const { channelId, messageId, title, description, color } = req.body || {};
+  if (!channelId || !/^\d{17,20}$/.test(String(channelId))) return res.status(400).json({ error: 'Pick a text channel.' });
+  if (!messageId || !/^\d{17,20}$/.test(String(messageId))) return res.status(400).json({ error: 'Enter a message ID (17–20 digits).' });
+  const { updateReactionRoleEmbed } = require('./utils/reactionRoles');
+  try {
+    await updateReactionRoleEmbed({ channelId, messageId, title, description, color, botUserId: config.clientId }, reactionRolesDiscord());
+  } catch (e) {
+    if (e.status) return res.status(e.status).json({ error: e.message });
+    const detail = e.response?.data?.message || e.message || 'unknown error';
+    return res.status(502).json({ error: `Discord refused the embed update (${detail}).` });
+  }
+  await staffUtils.audit(req.session.user.id, 'reaction-role.embed-edit', messageId, `guild=${guildId} channel=${channelId}`).catch(() => {});
+  res.json({ ok: true, messageId, channelId });
 });
 
 // --- Temp VC hubs API (1.16.17) ----------------------------------------------

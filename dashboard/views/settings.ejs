@@ -630,13 +630,50 @@
       <% rrGroups.forEach(g => { %>
       <% const groupRows = reactionRoleMappings.filter(m => m.channel_id === g.channel_id && m.message_id === g.message_id); %>
       <p><strong>#<%= channels.find(c => c.id === g.channel_id)?.name || g.channel_id %></strong> · message <code><%= g.message_id %></code> · <%= groupRows.length %> role(s)
-      <button class="btn btn-sm" type="button" data-refresh-reaction-roles data-rr-channel="<%= g.channel_id %>" data-rr-message="<%= g.message_id %>">Refresh buttons</button></p>
-      <% groupRows.forEach(m => { %>
+      <button class="btn btn-sm" type="button" data-refresh-reaction-roles data-rr-channel="<%= g.channel_id %>" data-rr-message="<%= g.message_id %>">Refresh buttons</button>
+      <button class="btn btn-sm" type="button" data-edit-rr-embed data-rr-channel="<%= g.channel_id %>" data-rr-message="<%= g.message_id %>">Edit embed</button></p>
+      <div id="rr-embed-edit-<%= g.message_id %>" style="display:none">
+        <p class="muted" id="rr-embed-status-<%= g.message_id %>"></p>
+        <form class="edit-rr-embed-form" data-rr-channel="<%= g.channel_id %>" data-rr-message="<%= g.message_id %>"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <label>Title</label>
+          <input type="text" name="title" maxlength="256">
+          <label>Description</label>
+          <textarea name="description" rows="3" maxlength="4096"></textarea>
+          <label>Color (hex, e.g. #5865f2)</label>
+          <input type="text" name="color" maxlength="7" placeholder="#5865f2">
+          <br><button class="btn" type="submit">Save changes</button>
+          <button class="btn btn-sm ghost" type="button" data-cancel-rr-embed-edit="<%= g.message_id %>">Cancel</button>
+        </form>
+      </div>
+      <% groupRows.forEach(m => { const mIsCustom = /^<a?:\w+:\d+>$/.test(m.emoji || ''); %>
         <div class="card card-block" style="margin-bottom:8px">
           <label><input type="checkbox" class="rr-select" value="<%= m.id %>"></label>
           #<%= channels.find(c => c.id === m.channel_id)?.name || m.channel_id %> · <%= roles.find(r => r.id === m.role_id)?.name || m.role_id %> · <%= m.emoji %>
+          <button class="btn btn-sm" type="button" data-edit-reaction-role="<%= m.id %>">Edit</button>
           <button class="btn btn-sm" type="button" data-remove-reaction-role="<%= m.id %>">Remove</button><br>
           <span class="muted">Requirements: <%= m.required_role_id ? `needs <@&${m.required_role_id}> · ` : '' %><%= (m.min_days_in_server !== null && m.min_days_in_server !== undefined) ? `${m.min_days_in_server}d+ in server · ` : '' %><%= (m.min_level !== null && m.min_level !== undefined) ? `level ${m.min_level}+` : '' %><%= (!m.required_role_id && m.min_days_in_server === null && m.min_level === null) ? 'none' : '' %></span>
+          <div id="rr-edit-row-<%= m.id %>" style="display:none">
+            <label>Channel (where the message lives)</label>
+            <select id="rr-edit-channel-<%= m.id %>">
+              <% channels.filter(c => c.type === 0).forEach(c => { %><option value="<%= c.id %>" <%= m.channel_id === c.id ? 'selected' : '' %>>#<%= c.name %></option><% }); %>
+            </select>
+            <label>Message ID</label>
+            <input type="text" id="rr-edit-message-<%= m.id %>" value="<%= m.message_id %>" pattern="\d{17,20}" inputmode="numeric">
+            <label>Emoji — pick one of this server's custom emoji</label>
+            <select id="rr-edit-emoji-custom-<%= m.id %>">
+              <option value="">— pick a custom emoji —</option>
+              <% emojis.forEach(e => { const val = `<${e.animated ? 'a' : ''}:${e.name}:${e.id}>`; %><option value="&lt;<%= e.animated ? 'a' : '' %>:<%= e.name %>:<%= e.id %>&gt;" <%= mIsCustom && m.emoji === val ? 'selected' : '' %>>:<%= e.name %>:<%= e.animated ? ' (animated)' : '' %></option><% }); %>
+            </select>
+            <label>…or type a Unicode emoji</label>
+            <input type="text" id="rr-edit-emoji-unicode-<%= m.id %>" value="<%= mIsCustom ? '' : m.emoji %>" placeholder="🎮" maxlength="10">
+            <p class="muted">Fill in one of the two — if both are filled, the custom emoji wins.</p>
+            <label>Role to grant</label>
+            <select id="rr-edit-role-<%= m.id %>">
+              <% roles.filter(r => r.id !== guild.id).forEach(r => { %><option value="<%= r.id %>" <%= m.role_id === r.id ? 'selected' : '' %>><%= r.name %></option><% }); %>
+            </select>
+            <br><button class="btn btn-sm" type="button" data-save-reaction-role-edit="<%= m.id %>">Save changes</button>
+            <button class="btn btn-sm ghost" type="button" data-cancel-reaction-role-edit="<%= m.id %>">Cancel</button>
+          </div>
         </div>
       <% }); %>
       <% }); %>

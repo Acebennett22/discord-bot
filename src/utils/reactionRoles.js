@@ -142,7 +142,7 @@ function validateEmojiAgainstGuild(emoji, guildEmojis) {
   const m = /^<a?:\w+:(\d+)>$/.exec(emoji);
   if (!m) return;
   if (!(guildEmojis || []).some((e) => String(e.id) === m[1])) {
-    throw new Error('That custom emoji is not in this server.');
+    fail(400, 'That custom emoji is not in this server.');
   }
 }
 
@@ -164,9 +164,11 @@ function batchContext(discord, guildId) {
   };
 }
 
-// Read-only checks shared by the single add and the bulk add. Throws a
-// user-facing Error (with .status: 400 validation) when anything is wrong.
-async function validateMappingForInsert({ guildId, channelId, messageId, emoji, botUserId }, ctx) {
+// Read-only checks shared by the single add, the bulk add, and the edit.
+// Throws a user-facing Error (with .status: 400 validation) when anything
+// is wrong. `excludeId` (2.2.1) is the mapping being edited — it never
+// counts against itself in the duplicate check.
+async function validateMappingForInsert({ guildId, channelId, messageId, emoji, botUserId, excludeId }, ctx) {
   const guildEmojis = await ctx.listGuildEmojis();
   validateEmojiAgainstGuild(emoji, guildEmojis);
   const message = await ctx.getMessage(channelId, messageId);
@@ -180,7 +182,7 @@ async function validateMappingForInsert({ guildId, channelId, messageId, emoji, 
   // (see insertMappingRow); only an exact (channel, message, emoji)
   // match is rejected, and the error names the matched mapping.
   const stored = await listGuildMappings(guildId);
-  const dup = stored.find((m) => m.channel_id === channelId && m.message_id === messageId && m.emoji === emoji);
+  const dup = stored.find((m) => m.channel_id === channelId && m.message_id === messageId && m.emoji === emoji && (excludeId == null || String(m.id) !== String(excludeId)));
   if (dup) {
     logDuplicateCheck({ guildId, channelId, messageId, emoji }, dup);
     fail(400, `That emoji is already mapped on this message (mapping #${dup.id}, role ${dup.role_id}).`);
@@ -437,4 +439,100 @@ async function removeMapping({ guildId, channelId, messageId, emoji }, discord) 
   return result;
 }
 
-module.exports = { emojiLabel, emojiButton, getMappings, listGuildMappings, isMessageEnabled, buildRows, resolveEmojiInput, validateEmojiAgainstGuild, addMapping, addMappingsBatch, removeMapping, removeMappingsBatch, refreshMessageButtons, roleNameResolverFromGuild, roleNameResolverFromRest };
+// Edit one mapping in place (2.2.1): move it to another channel/message,
+// change its emoji and/or role, then refresh the buttons on BOTH affected
+// messages through the same buildRows() path — the old message (when the
+// channel/message changed) and the new one. The mapping being edited never
+// counts against itself in the duplicate check. A message already gone
+// from Discord still counts as moved — the row is the source of truth —
+// and the result carries a warning naming it instead of failing.
+async function updateMapping({ guildId, mappingId, channelId, messageId, emoji, roleId, botUserId }, discord) {
+  const found = await db.query('SELECT * FROM reaction_roles WHERE guild_id = ? AND id = ?', [guildId, mappingId]);
+  const existing = found?.[0];
+  if (!existing) fail(404, 'That mapping no longer exists.');
+  // Snapshot the old location BEFORE the UPDATE — the fetched row object
+  // must not be trusted after the write (a DB layer returning the same
+  // object identity would otherwise make "old" equal "new" here).
+  const oldChannelId = existing.channel_id;
+  const oldMessageId = existing.message_id;
+  const ctx = batchContext(discord, guildId);
+  await validateMappingForInsert({ guildId, channelId, messageId, emoji, botUserId, excludeId: existing.id }, ctx);
+  const { error } = await db.queryDetailed(
+    'UPDATE reaction_roles SET channel_id = ?, message_id = ?, emoji = ?, role_id = ? WHERE guild_id = ? AND id = ?',
+    [channelId, messageId, emoji, roleId, guildId, mappingId],
+  );
+  if (error) fail(500, `The mapping could not be saved — ${dbReason(error)}.`);
+  // Refresh both messages (old first, so a failure there never blocks the
+  // new one's buttons). Same tolerance as the remove path: a gone message
+  // is a warning, any other button-update failure is a warning too — the
+  // stale button clears on the message's next refresh.
+  const warnings = [];
+  const targets = [{ channelId: oldChannelId, messageId: oldMessageId, label: 'old' }];
+  if (`${channelId}:${messageId}` !== `${oldChannelId}:${oldMessageId}`) {
+    targets.push({ channelId, messageId, label: 'new' });
+  }
+  for (const t of targets) {
+    try {
+      await refreshMessageButtons(t.channelId, t.messageId, discord, guildId);
+    } catch (err) {
+      const status = err.response?.status;
+      const code = err.response?.data?.code;
+      if (status === 404 || code === 10008) warnings.push(`The ${t.label} message is already gone from Discord — its buttons could not be updated.`);
+      else {
+        const detail = err.response?.data?.message || err.message || 'unknown error';
+        warnings.push(`The ${t.label} message's buttons could not be updated (${detail}) — they will refresh next time the message is re-applied.`);
+      }
+    }
+  }
+  return { messageId, channelId, oldMessageId, warning: warnings.join(' ') || undefined };
+}
+
+function embedColorToHex(color) {
+  if (typeof color !== 'number') return '';
+  return `#${color.toString(16).padStart(6, '0')}`;
+}
+
+// Fetch a reaction-role message's live embed for editing (2.2.1).
+// Reaction-role messages were posted by /reactionroles-setup, so they are
+// NOT in the built-embeds table — the embed is read live from Discord
+// instead. Returns { hasEmbed: false } for a plain-text message, or the
+// embed's title, description and color. Throws a user-facing Error when
+// the message is gone or wasn't posted by the bot.
+async function getReactionRoleEmbed({ channelId, messageId, botUserId }, discord) {
+  const message = await discord.getMessage(channelId, messageId).catch(() => null);
+  if (!message) fail(404, 'That message no longer exists in Discord.');
+  if (message.author?.id !== botUserId) fail(400, "That message wasn't posted by the bot.");
+  const embed = (message.embeds || [])[0];
+  if (!embed) return { hasEmbed: false };
+  return { hasEmbed: true, title: embed.title || '', description: embed.description || '', color: embedColorToHex(embed.color) };
+}
+
+// Edit a reaction-role message's embed in place (2.2.1): overlay the new
+// title/description/color on the live embed (other embed fields — footer,
+// fields, author, thumbnail — are kept) and PATCH it back. Only the embed
+// is replaced; components (the role buttons) are never touched, so the
+// message keeps working as a reaction-role panel.
+async function updateReactionRoleEmbed({ channelId, messageId, title, description, color, botUserId }, discord) {
+  const message = await discord.getMessage(channelId, messageId).catch(() => null);
+  if (!message) fail(404, 'That message no longer exists in Discord.');
+  if (message.author?.id !== botUserId) fail(400, "That message wasn't posted by the bot.");
+  const embed = (message.embeds || [])[0];
+  if (!embed) fail(400, 'That message has no embed to edit.');
+  const next = { ...embed };
+  if (title !== undefined) {
+    const t = String(title).slice(0, 256);
+    if (t) next.title = t; else delete next.title;
+  }
+  if (description !== undefined) {
+    const d = String(description).slice(0, 4096);
+    if (d) next.description = d; else delete next.description;
+  }
+  if (color !== undefined && color !== '') {
+    if (!/^#[0-9a-fA-F]{6}$/.test(color)) fail(400, 'Color must be a hex code like #5865f2.');
+    next.color = parseInt(color.slice(1), 16);
+  }
+  await discord.patchMessage(channelId, messageId, { embeds: [next] });
+  return { messageId, channelId };
+}
+
+module.exports = { emojiLabel, emojiButton, getMappings, listGuildMappings, isMessageEnabled, buildRows, resolveEmojiInput, validateEmojiAgainstGuild, addMapping, addMappingsBatch, removeMapping, removeMappingsBatch, updateMapping, getReactionRoleEmbed, updateReactionRoleEmbed, refreshMessageButtons, roleNameResolverFromGuild, roleNameResolverFromRest };

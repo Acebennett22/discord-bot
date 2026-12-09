@@ -6,6 +6,14 @@ in `package.json` is the source of truth for the current release — every
 version below must match a `package.json` version, and the dashboard
 `/version` page renders from this file.
 
+## [2.2.1] - 2026-12-08
+
+### Added
+- Reaction-role editing (2.2.1). Each mapping on the dashboard Reaction Roles page now has an **Edit** button — change its channel, message, emoji, or role in place instead of deleting and re-adding, and the buttons on both the old and new messages update. Each message group also has an **Edit embed** button to change the embed's title, description, and color; the embed is read live from Discord (reaction-role embeds aren't in the Built embeds list), and an embed edit never touches the role buttons.
+
+### Deploy notes
+- Server needs `git pull` + restart BOTH the bot and the dashboard. No `npm install` and no `npm run deploy` (dashboard-only change, no new commands).
+
 ## [2.2.0] - 2026-12-08
 
 ### Added
