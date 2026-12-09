@@ -83,20 +83,21 @@ module.exports = {
     if (interaction.isModalSubmit() && (interaction.customId === 'ticket_create_modal' || interaction.customId.startsWith('ticket_create_modal:'))) {
       const panelId = interaction.customId.includes(':') ? interaction.customId.split(':')[1] : null;
       const subject = interaction.fields.getTextInputValue('subject');
-      await interaction.deferReply({ ephemeral }).catch(() => {});
+      const createEphemeral = true; // 2.2.3: the ticket-creation response is hidden.
+      await interaction.deferReply({ ephemeral: createEphemeral }).catch(() => {});
       const settings = await getGuildSettings(interaction.guildId);
       // 2.0.0 (L-05): one open ticket per user per guild — point at the
       // existing one instead of opening another channel.
       const existing = await tickets.getOpenTicketForUser(interaction.guildId, interaction.user.id);
       if (existing?.channel_id) {
-        return interaction.editReply({ephemeral, embeds: [infoEmbed('Ticket already open', `You already have an open ticket: <#${existing.channel_id}>. Please use that one instead of opening another.`)] });
+        return interaction.editReply({ephemeral: createEphemeral, embeds: [infoEmbed('Ticket already open', `You already have an open ticket: <#${existing.channel_id}>. Please use that one instead of opening another.`)] });
       }
       // Multi-panel (1.11.5): the panel's own category/staff role win.
       let panel = null;
       let channelOpts = {};
       if (panelId) {
         panel = await tickets.getPanel(interaction.guildId, panelId);
-        if (!panel) return interaction.editReply({ephemeral, embeds: [errorEmbed('Panel gone', 'That ticket panel no longer exists — ask an admin to post a new one.')] }).catch(() => {});
+        if (!panel) return interaction.editReply({ephemeral: createEphemeral, embeds: [errorEmbed('Panel gone', 'That ticket panel no longer exists — ask an admin to post a new one.')] }).catch(() => {});
         channelOpts = { categoryId: panel.category_id, supportRoleId: panel.staff_role_id };
       }
       const channel = await tickets.createTicketChannel(interaction.guild, interaction.user, subject, settings, channelOpts);
@@ -108,7 +109,7 @@ module.exports = {
       const roleMentions = await tickets.buildTicketPingMentions(interaction.guild, pingRoleIds);
       const openContent = [`<@${interaction.user.id}>`, ...roleMentions].join(' ');
       await channel.send({ content: openContent, embeds: [tickets.ticketOpenEmbed(ticket, interaction.user.tag)], components: [tickets.ticketControlRow()] });
-      return interaction.editReply({ephemeral, embeds: [successEmbed('Ticket created', `🎫 Your ticket is ready: <#${channel.id}>`)] }).catch(() => {});
+      return interaction.editReply({ephemeral: createEphemeral, embeds: [successEmbed('Ticket created', `🎫 Your ticket is ready: <#${channel.id}>`)] }).catch(() => {});
     }
 
     if (interaction.isModalSubmit() && interaction.customId === 'ticket_close_modal') {

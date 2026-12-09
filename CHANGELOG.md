@@ -6,6 +6,14 @@ in `package.json` is the source of truth for the current release — every
 version below must match a `package.json` version, and the dashboard
 `/version` page renders from this file.
 
+## [2.2.3] - 2026-12-09
+
+### Changed
+- The ticket-creation response is now hidden (2.2.3). When someone opens a ticket, the bot's reply ("Ticket created", plus the "already have an open ticket" and "panel gone" replies in the same flow) is only visible to the person who opened it. Claim, close, reopen, and add-user replies inside tickets stay visible to everyone, as set in 2.1.8's carve-out, and the ticket channel's own opening message is unchanged.
+
+### Deploy notes
+- Server needs `git pull` + restart BOTH the bot and the dashboard. No `npm install` and no `npm run deploy` (no new commands).
+
 ## [2.2.2] - 2026-12-08
 
 ### Changed
