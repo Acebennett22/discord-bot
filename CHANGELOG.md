@@ -6,6 +6,14 @@ in `package.json` is the source of truth for the current release — every
 version below must match a `package.json` version, and the dashboard
 `/version` page renders from this file.
 
+## [2.2.2] - 2026-12-08
+
+### Changed
+- Warns now log to a file instead of the console (2.2.2). Warn-level entries are appended as plain-text lines to `logs/bot-warnings.log` (same `[timestamp] WARN message` format the console had) instead of printing to the screen session, so the every-5-minutes Twitch stream-check warns stop spamming the console. The file rotates past 5 MB (old content moves to `bot-warnings.log.1`). Errors still print to the console, and warns still land in the dashboard error log, so the Staff Errors page and the error watch are unaffected.
+
+### Deploy notes
+- Server needs `git pull` + restart BOTH the bot and the dashboard. No `npm install` and no `npm run deploy` (no new commands).
+
 ## [2.2.1] - 2026-12-08
 
 ### Added

@@ -3,6 +3,10 @@
 // entry is ALSO written to logs/bot-errors.log (JSON lines, survives DB
 // outages) AND queued in memory for backfill: the queue is retried every
 // 60s and after every successful insert, so nothing is lost.
+// Warns (2.2.2) are ALSO appended as plain-text lines to
+// logs/bot-warnings.log (rotated past 5 MB) instead of the console, so the
+// bot's screen session is not spammed by the every-5-minutes Twitch
+// stream-check warns. Errors still print to the console.
 // Secrets are redacted before storage or file write, in two layers:
 //  1. `redact()` on the `context` object: any field whose name matches
 //     token/password/secret/key/api key/auth is replaced with [REDACTED].
@@ -17,6 +21,14 @@ const db = require('./database');
 
 const LOG_DIR = path.join(__dirname, '..', '..', 'logs');
 const LOG_FILE = path.join(LOG_DIR, 'bot-errors.log');
+// Warns (2.2.2): warn-level entries go here as plain-text lines instead of
+// the console, so the bot's screen session is not spammed by the
+// every-5-minutes Twitch stream-check warns. Errors still print to the
+// console. Rotates past 5 MB: the current file becomes bot-warnings.log.1
+// (overwriting any previous .1) and a fresh file starts.
+const WARN_LOG_FILE = path.join(LOG_DIR, 'bot-warnings.log');
+const WARN_LOG_FILE_OLD = path.join(LOG_DIR, 'bot-warnings.log.1');
+const MAX_WARN_LOG_BYTES = 5 * 1024 * 1024;
 // Purge marker: when the dashboard purges the error logs, it stamps this
 // file with the purge instant (epoch ms). The bot and the dashboard run as
 // SEPARATE processes with separate in-memory retry queues, so a dashboard
@@ -111,6 +123,23 @@ function writeFile(entry) {
   try {
     fs.mkdirSync(LOG_DIR, { recursive: true });
     fs.appendFileSync(LOG_FILE, JSON.stringify(entry) + '\n');
+  } catch {}
+}
+
+// Warns (2.2.2): append one plain-text line to logs/bot-warnings.log, in
+// the same human-readable format the console used to print:
+// `[<iso timestamp>] WARN <message>`. A failed write must never throw out
+// of log() — swallowed exactly like writeFile.
+function writeWarnFile(entry) {
+  try {
+    fs.mkdirSync(LOG_DIR, { recursive: true });
+    const line = `[${entry.created_at}] WARN ${entry.message}\n`;
+    let size = 0;
+    try { size = fs.statSync(WARN_LOG_FILE).size; } catch {}
+    if (size + Buffer.byteLength(line) > MAX_WARN_LOG_BYTES) {
+      try { fs.renameSync(WARN_LOG_FILE, WARN_LOG_FILE_OLD); } catch {}
+    }
+    fs.appendFileSync(WARN_LOG_FILE, line);
   } catch {}
 }
 
@@ -241,7 +270,7 @@ async function log({ level = 'error', shardId, guildId, commandName, userId, mes
     retryQueue.push(entry);
   }
   if (level === 'error') console.error(`[${entry.created_at}] ERROR ${entry.command_name ? `/${entry.command_name} ` : ''}${entry.message}`);
-  else if (level === 'warn') console.warn(`[${entry.created_at}] WARN ${entry.message}`);
+  else if (level === 'warn') writeWarnFile(entry);
   return entry;
 }
 
