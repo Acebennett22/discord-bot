@@ -218,7 +218,8 @@
     "An admin runs /ticket setup in the channel where the ticket panel should live.",
     "Members click the panel button to open a private ticket channel.",
     "Support staff use /ticket claim to take it, /ticket add and /ticket remove to manage who can see it, and /ticket close to close it (a transcript is saved).",
-    "Ticket category, log channel, and support role are set on the dashboard Tickets tab (or with /utility setup)."
+    "Ticket category, log channel, and support role are set on the dashboard Tickets tab (or with /utility setup).",
+    "Closed tickets are saved as transcripts. Server admins can view and download them on the dashboard Transcripts tab \u2014 it only ever shows your own server's closed tickets."
    ],
    "title": "Tickets"
   },

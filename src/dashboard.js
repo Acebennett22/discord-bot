@@ -753,7 +753,7 @@ app.get('/servers', requireAuth, async (req, res) => {
 });
 
 // --- Per-server settings pages (one per module) --------------------------------
-const MODULES = ['general', 'identity', 'moderation', 'logs', 'tickets', 'serverstats', 'streams', 'music', 'leveling', 'reactionroles', 'gameservers', 'commands', 'applications', 'invites', 'welcome', 'automod', 'suggestions', 'economy', 'starboard', 'customcommands', 'faq', 'scheduled', 'roles', 'verification', 'counting', 'tempvc', 'birthdays', 'analytics', 'giveaways', 'ai', 'modmail', 'games', 'emojis', 'media', 'threads', 'confessions', 'events', 'embeds', 'embed-creator', 'polls', 'announcements'];
+const MODULES = ['general', 'identity', 'moderation', 'logs', 'tickets', 'transcripts', 'serverstats', 'streams', 'music', 'leveling', 'reactionroles', 'gameservers', 'commands', 'applications', 'invites', 'welcome', 'automod', 'suggestions', 'economy', 'starboard', 'customcommands', 'faq', 'scheduled', 'roles', 'verification', 'counting', 'tempvc', 'birthdays', 'analytics', 'giveaways', 'ai', 'modmail', 'games', 'emojis', 'media', 'threads', 'confessions', 'events', 'embeds', 'embed-creator', 'polls', 'announcements'];
 
 app.get('/guilds/:id', requireAuth, requireGuildAccess, (req, res) => res.redirect(`/guilds/${req.params.id}/general`));
 
@@ -806,6 +806,10 @@ app.get('/guilds/:id/:module', requireAuth, requireGuildAccess, async (req, res)
   let streakStats = [];
   let pendingConfessions = [];
   let ticketPanels = [];
+  // 2.2.4: per-server closed-ticket transcripts tab.
+  let transcripts = [];
+  let transcriptQuery = '';
+  let transcriptsCapped = false;
   let inviteRoleRules = [];
   let prestigeLeaderboard = [];
   let countdowns = [];
@@ -1113,6 +1117,16 @@ app.get('/guilds/:id/:module', requireAuth, requireGuildAccess, async (req, res)
       const { getRatingStats } = require('./utils/ticketRatings');
       ticketRatingStats = await getRatingStats(id);
     }
+    // Transcripts (2.2.4): this server's closed tickets only. The helper
+    // is declared with the staff transcripts routes below (function
+    // declarations hoist; it only runs at request time). guildId is always
+    // the guild from the URL — already vetted by requireGuildAccess — so
+    // the list can never show another server's transcripts. Backfill runs
+    // inside the helper, same as the staff page.
+    if (module === 'transcripts') {
+      transcriptQuery = (req.query.q || '').trim();
+      ({ rows: transcripts, capped: transcriptsCapped } = await listTranscripts({ guildId: id, q: transcriptQuery }));
+    }
     if (module === 'invites') {
       const { getInviteRewards } = require('./utils/inviteRewards');
       inviteRewardList = await getInviteRewards(id);
@@ -1153,6 +1167,7 @@ app.get('/guilds/:id/:module', requireAuth, requireGuildAccess, async (req, res)
     threadOverrides, pendingConfessions, tempRoles, xpShopItems,
     commandToggles: db.isEnabled() ? (await db.query('SELECT command_name, enabled FROM command_toggles WHERE guild_id = ?', [id]) || []) : [],
     tempvcHubs, logChannels, logChannelsEffective, logChannelTypes,
+    transcripts, transcriptQuery, transcriptsCapped,
   });
 });
 
@@ -3481,11 +3496,15 @@ app.post('/api/staff/backup-now', requireStaffWrite, async (req, res) => {
   res.json({ ok: true, filename: result.filename, sizeBytes: result.sizeBytes });
 });
 
-// --- Ticket transcripts (staff) ------------------------------------------------
+// --- Ticket transcripts --------------------------------------------------------
 // Transcripts are HTML files in transcripts/ (written on ticket close);
-// ticket_transcripts indexes them. The list page backfills the index from
+// ticket_transcripts indexes them. The list pages backfill the index from
 // any files on disk that aren't indexed yet, so old transcripts show up too.
-// Viewing/downloading is staff-only (requireStaff), like the rest of Staff.
+// Staff see every server's transcripts (/staff/transcripts, requireStaff);
+// since 2.2.4 a server's own admins (Manage Guild, via requireGuildAccess)
+// also get a Transcripts tab scoped to their server only — every guild
+// query below carries the URL's guild_id, so a transcript ID from another
+// server 404s instead of leaking.
 const { backfillTranscripts } = require('./utils/transcripts');
 
 // Compact UTC fallback for a transcript's closed_at ("Dec 8, 2026, 3:23 PM
@@ -3511,10 +3530,12 @@ function transcriptClosedShortUtc(value) {
   return `${TRANSCRIPT_MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}, ${d.getUTCFullYear()}, ${h}:${String(d.getUTCMinutes()).padStart(2, '0')} ${ampm} UTC`;
 }
 
-app.get('/staff/transcripts', requireStaff, async (req, res) => {
-  const guilds = await botGuilds();
-  const guildId = req.query.guild || '';
-  const q = (req.query.q || '').trim();
+// Shared transcript list for the staff page (guildId '' = all servers) and
+// the per-server Transcripts tab (guildId = the URL's guild, always set).
+// Newest first, capped at 100, optional search by ticket/user/closer ID.
+// Rows come back decorated with user_label / closed_by_label /
+// closed_unix / closed_at_short for the templates.
+async function listTranscripts({ guildId = '', q = '' } = {}) {
   let rows = [];
   let capped = false;
   if (db.isEnabled()) {
@@ -3545,9 +3566,6 @@ app.get('/staff/transcripts', requireStaff, async (req, res) => {
       return true;
     });
   }
-  // Server names: the filter dropdown already lists them (botGuilds), so
-  // map guild_id -> name here; unknown guilds fall back to the plain ID.
-  const guildName = new Map(guilds.map((g) => [String(g.id), g.name]));
   // Resolve the opener / closer IDs to "Name (id)" labels with the same
   // guild-aware resolver the staff list and birthdays tabs use (server
   // nickname first, then global name, then username). IDs are grouped by
@@ -3568,31 +3586,37 @@ app.get('/staff/transcripts', requireStaff, async (req, res) => {
     } catch { /* fall back to plain IDs below */ }
   }
   for (const t of rows) {
-    t.guild_name = guildName.get(String(t.guild_id)) || String(t.guild_id);
     t.user_label = t.user_id ? (labels.get(`${t.guild_id}:${t.user_id}`) || String(t.user_id)) : '—';
     t.closed_by_label = t.closed_by ? (labels.get(`${t.guild_id}:${t.closed_by}`) || String(t.closed_by)) : '—';
     t.closed_unix = transcriptClosedUnix(t.closed_at);
     t.closed_at_short = transcriptClosedShortUtc(t.closed_at);
   }
+  return { rows, capped };
+}
+
+app.get('/staff/transcripts', requireStaff, async (req, res) => {
+  const guilds = await botGuilds();
+  const guildId = req.query.guild || '';
+  const q = (req.query.q || '').trim();
+  const { rows, capped } = await listTranscripts({ guildId, q });
+  // Server names: the filter dropdown already lists them (botGuilds), so
+  // map guild_id -> name here; unknown guilds fall back to the plain ID.
+  const guildName = new Map(guilds.map((g) => [String(g.id), g.name]));
+  for (const t of rows) t.guild_name = guildName.get(String(t.guild_id)) || String(t.guild_id);
   res.render('staff', { user: req.session.user, section: 'transcripts', data: { transcripts: rows, guilds, guildId, q, capped }, isStaff: true, inviteUrl: inviteUrl(), saved: req.query.saved === '1' });
 });
 
-app.get('/staff/transcripts/:id', requireStaff, async (req, res) => {
-  if (!db.isEnabled()) return res.status(503).send('Database unavailable.');
-  const rows = await db.query('SELECT * FROM ticket_transcripts WHERE id = ?', [req.params.id]);
-  const row = rows?.[0];
-  if (!row) return res.status(404).send('Transcript not found.');
-  const fsLocal = require('fs');
-  if (!fsLocal.existsSync(row.file_path)) return res.status(404).send('Transcript file is gone from disk.');
+// One transcript row -> response, shared by the staff routes and the
+// per-server routes. Callers are responsible for scoping the row lookup:
+// staff may fetch any ID; the guild routes add AND guild_id = ? so an ID
+// belonging to another server is indistinguishable from a missing one.
+function sendTranscriptView(res, row) {
+  if (!require('fs').existsSync(row.file_path)) return res.status(404).send('Transcript file is gone from disk.');
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
-  res.send(fsLocal.readFileSync(row.file_path, 'utf8'));
-});
+  res.send(require('fs').readFileSync(row.file_path, 'utf8'));
+}
 
-app.get('/staff/transcripts/:id/download', requireStaff, async (req, res) => {
-  if (!db.isEnabled()) return res.status(503).send('Database unavailable.');
-  const rows = await db.query('SELECT * FROM ticket_transcripts WHERE id = ?', [req.params.id]);
-  const row = rows?.[0];
-  if (!row) return res.status(404).send('Transcript not found.');
+async function sendTranscriptDownload(res, row) {
   if (!require('fs').existsSync(row.file_path)) return res.status(404).send('Transcript file is gone from disk.');
   // Download filename uses the opener's name (2.0.10): "Name-ticket-7.html"
   // instead of the on-disk "guild-user-timestamp.html". The name comes
@@ -3609,6 +3633,43 @@ app.get('/staff/transcripts/:id/download', requireStaff, async (req, res) => {
   const safe = safeFilenamePart(opener, row.user_id);
   const ticketPart = row.ticket_id != null ? `ticket-${row.ticket_id}` : `transcript-${row.id}`;
   res.download(row.file_path, `${safe}-${ticketPart}.html`);
+}
+
+app.get('/staff/transcripts/:id', requireStaff, async (req, res) => {
+  if (!db.isEnabled()) return res.status(503).send('Database unavailable.');
+  const rows = await db.query('SELECT * FROM ticket_transcripts WHERE id = ?', [req.params.id]);
+  const row = rows?.[0];
+  if (!row) return res.status(404).send('Transcript not found.');
+  sendTranscriptView(res, row);
+});
+
+app.get('/staff/transcripts/:id/download', requireStaff, async (req, res) => {
+  if (!db.isEnabled()) return res.status(503).send('Database unavailable.');
+  const rows = await db.query('SELECT * FROM ticket_transcripts WHERE id = ?', [req.params.id]);
+  const row = rows?.[0];
+  if (!row) return res.status(404).send('Transcript not found.');
+  await sendTranscriptDownload(res, row);
+});
+
+// Per-server view/download (2.2.4): same auth + guild-access check as the
+// rest of the server settings (requireAuth + requireGuildAccess = member
+// with Manage Guild), and the lookup is scoped to the URL's guild — a
+// transcript ID from another server 404s even for an admin of some other
+// server. The list itself is the 'transcripts' settings module above.
+app.get('/guilds/:id/transcripts/:transcriptId', requireAuth, requireGuildAccess, async (req, res) => {
+  if (!db.isEnabled()) return res.status(503).send('Database unavailable.');
+  const rows = await db.query('SELECT * FROM ticket_transcripts WHERE id = ? AND guild_id = ?', [req.params.transcriptId, req.params.id]);
+  const row = rows?.[0];
+  if (!row) return res.status(404).send('Transcript not found.');
+  sendTranscriptView(res, row);
+});
+
+app.get('/guilds/:id/transcripts/:transcriptId/download', requireAuth, requireGuildAccess, async (req, res) => {
+  if (!db.isEnabled()) return res.status(503).send('Database unavailable.');
+  const rows = await db.query('SELECT * FROM ticket_transcripts WHERE id = ? AND guild_id = ?', [req.params.transcriptId, req.params.id]);
+  const row = rows?.[0];
+  if (!row) return res.status(404).send('Transcript not found.');
+  await sendTranscriptDownload(res, row);
 });
 
 // --- Bug reports (staff, 2.1.0) ------------------------------------------------

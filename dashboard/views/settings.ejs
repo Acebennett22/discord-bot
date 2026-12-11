@@ -6,7 +6,7 @@
       <strong><%= guild.name %></strong>
     </div>
     <nav aria-label="Settings sections">
-      <% const MODS = [['general','⚙️ General'],['identity','🎭 Bot Identity'],['moderation','🛡️ Moderation'],['logs','📋 Log Channels'],['tickets','🎫 Tickets'],['serverstats','📊 Server Stats'],['streams','📺 Streams'],['music','🎵 Music'],['leveling','🏆 Leveling'],['reactionroles','🎭 Reaction Roles'],['gameservers','🖥️ Game Servers'],['applications','📝 Applications'],['commands','⌨️ Commands'],['invites','📨 Invites'],['welcome','👋 Welcome'],['automod','🤖 Automod'],['suggestions','💡 Suggestions'],['economy','🪙 Economy'],['starboard','⭐ Starboard'],['customcommands','⌨️ Custom Commands'],['faq','💬 FAQ'],['scheduled','⏰ Scheduled'],['roles','🎭 Roles'],['verification','✅ Verification'],['counting','🔢 Counting'],['tempvc','🔊 Temp VC'],['birthdays','🎂 Birthdays'],['analytics','📈 Analytics'],['giveaways','🎉 Giveaways'],['ai','💬 AI Chat'],['modmail','📬 Modmail'],['games','🎲 Games'],['emojis','😀 Emojis'],['media','🧵 Media'],['threads','🧵 Threads'],['confessions','🤫 Confessions'],['events','📅 Events'],['embeds','🧩 Embeds'],['embed-creator','📝 Embed Creator'],['polls','📊 Polls'],['announcements','📣 Announcements']]; %>
+      <% const MODS = [['general','⚙️ General'],['identity','🎭 Bot Identity'],['moderation','🛡️ Moderation'],['logs','📋 Log Channels'],['tickets','🎫 Tickets'],['transcripts','📄 Transcripts'],['serverstats','📊 Server Stats'],['streams','📺 Streams'],['music','🎵 Music'],['leveling','🏆 Leveling'],['reactionroles','🎭 Reaction Roles'],['gameservers','🖥️ Game Servers'],['applications','📝 Applications'],['commands','⌨️ Commands'],['invites','📨 Invites'],['welcome','👋 Welcome'],['automod','🤖 Automod'],['suggestions','💡 Suggestions'],['economy','🪙 Economy'],['starboard','⭐ Starboard'],['customcommands','⌨️ Custom Commands'],['faq','💬 FAQ'],['scheduled','⏰ Scheduled'],['roles','🎭 Roles'],['verification','✅ Verification'],['counting','🔢 Counting'],['tempvc','🔊 Temp VC'],['birthdays','🎂 Birthdays'],['analytics','📈 Analytics'],['giveaways','🎉 Giveaways'],['ai','💬 AI Chat'],['modmail','📬 Modmail'],['games','🎲 Games'],['emojis','😀 Emojis'],['media','🧵 Media'],['threads','🧵 Threads'],['confessions','🤫 Confessions'],['events','📅 Events'],['embeds','🧩 Embeds'],['embed-creator','📝 Embed Creator'],['polls','📊 Polls'],['announcements','📣 Announcements']]; %>
       <label for="module-picker">Settings section</label>
       <select id="module-picker" aria-label="Settings section">
         <% MODS.forEach(([m, label]) => { %>
@@ -353,6 +353,26 @@
       <p><strong>Average:</strong> <%= ticketRatingStats.average.toFixed(2) %> / 5 from <strong><%= ticketRatingStats.count %></strong> rating<%= ticketRatingStats.count === 1 ? '' : 's' %></p>
       <table><tr><th>Rating</th><th>User</th><th>Comment</th><th>When</th></tr>
       <% ticketRatingStats.recent.forEach(r => { %><tr><td><%= '⭐'.repeat(r.rating) %></td><td>&lt;@<%= r.user_id %>&gt;</td><td><%= (r.comment || '—').slice(0, 200) %></td><td><%= r.created_at %></td></tr><% }); %></table>
+    <% } %>
+    <% } %>
+
+    <% if (module === 'transcripts') { %>
+    <h1>📄 Transcripts</h1>
+    <p class="muted">Closed tickets in this server. When a ticket closes, its channel is deleted and a transcript is saved — view or download it here. Only this server's transcripts are listed, and only members with Manage Server can open this page.</p>
+    <form method="get" action="/guilds/<%= guild.id %>/transcripts" class="transcripts-filters">
+      <div class="f-search"><label>Search (ticket ID or user ID)</label><input type="text" name="q" value="<%= transcriptQuery || '' %>" placeholder="e.g. 12 or a user ID"></div>
+      <div><button class="btn" type="submit">Search</button></div>
+    </form>
+    <% if (!transcripts.length) { %><p class="muted">No transcripts found. Closed tickets will show up here.</p><% } else { %>
+    <p class="muted"><%= transcripts.length %> transcript<%= transcripts.length === 1 ? '' : 's' %><% if (transcriptsCapped) { %> — showing the first 100<% } %></p>
+    <div class="table-scroll"><table class="transcripts-table"><colgroup><col class="c-ticket"><col class="c-user"><col class="c-closedby"><col class="c-when"><col class="c-actions"></colgroup><tr><th>Ticket</th><th>User</th><th>Closed by</th><th>Closed at</th><th></th></tr>
+    <% transcripts.forEach(t => { %><tr>
+      <td>#<%= t.ticket_id ?? '—' %></td>
+      <td class="t-name" title="<%= t.user_label %>"><%= t.user_label %></td>
+      <td class="t-name" title="<%= t.closed_by_label %>"><%= t.closed_by_label %></td>
+      <td class="when"<% if (t.closed_unix) { %> data-unix-ts="<%= t.closed_unix %>"<% } %>><%= t.closed_at_short %></td>
+      <td class="t-actions"><a class="btn btn-sm" href="/guilds/<%= guild.id %>/transcripts/<%= t.id %>" target="_blank" rel="noopener">View</a><a class="btn green btn-sm" href="/guilds/<%= guild.id %>/transcripts/<%= t.id %>/download">Download</a></td>
+    </tr><% }); %></table></div>
     <% } %>
     <% } %>
 

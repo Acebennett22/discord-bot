@@ -339,7 +339,7 @@
 
     <% if (section === 'transcripts') { %>
       <h1>📄 Ticket transcripts</h1>
-      <p class="muted">Transcripts generated when tickets close. Staff only — the files live in <code>transcripts/</code> on the host and are indexed in <code>ticket_transcripts</code> (older files are backfilled automatically when this page loads).</p>
+      <p class="muted">Transcripts generated when tickets close, across every server. A server's own admins can see just their server's transcripts on their dashboard Transcripts tab; this page is the staff view of all of them. The files live in <code>transcripts/</code> on the host and are indexed in <code>ticket_transcripts</code> (older files are backfilled automatically when this page loads).</p>
       <form method="get" action="/staff/transcripts" class="transcripts-filters">
         <div class="f-server"><label>Server</label><select name="guild">
           <option value="">— all servers —</option>

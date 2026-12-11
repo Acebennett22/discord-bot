@@ -6,6 +6,14 @@ in `package.json` is the source of truth for the current release — every
 version below must match a `package.json` version, and the dashboard
 `/version` page renders from this file.
 
+## [2.2.4] - 2026-12-11
+
+### Added
+- Per-server Transcripts tab (2.2.4). A server's admins can now view and download their own server's closed-ticket transcripts from the dashboard Transcripts tab (next to Tickets), with search by ticket or user ID, newest first. Before this, transcripts were only on the staff page, so a server admin who isn't dashboard staff had no way to see their closed tickets. The tab only ever lists the server you're managing, and opening a transcript link from another server returns "not found" — no cross-server access. The staff Transcripts page is unchanged and still shows every server.
+
+### Deploy notes
+- Server needs `git pull` + restart BOTH the bot and the dashboard. No `npm install` and no `npm run deploy` (dashboard-only change, no new commands).
+
 ## [2.2.3] - 2026-12-09
 
 ### Changed
