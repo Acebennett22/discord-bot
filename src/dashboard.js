@@ -90,7 +90,19 @@ app.use(helmet({
 // explicit opt-out to use a keyGenerator that does not fall back to req.ip.
 const socketKeyGenerator = (req) => clientSocketAddress(req) || 'unknown';
 const rateLimitValidate = { keyGeneratorIpFallback: false };
-app.use(rateLimit({ windowMs: 15 * 60_000, limit: 300, keyGenerator: socketKeyGenerator, validate: rateLimitValidate }));
+// 2.2.5: the socket address behind Cloudflare is a shared edge IP, so
+// every visitor through that edge shared one 300-request bucket and
+// normal use (plus the error-log watch) tripped it. Raise the ceiling
+// and don't count static assets. Key stays the socket address —
+// CF-Connecting-IP is spoofable by anyone hitting the origin directly,
+// so it is not trusted here. Login/setup limiters below stay tight.
+app.use(rateLimit({
+  windowMs: 15 * 60_000,
+  limit: 1500,
+  keyGenerator: socketKeyGenerator,
+  validate: rateLimitValidate,
+  skip: (req) => /\.(css|js|png|jpe?g|gif|svg|webp|ico|woff2?)$/i.test(req.path),
+}));
 // Tight per-route limiters (L-03): 10 login attempts / 15 min. The local
 // login limiter is keyed per username as well, so one attacker's failures
 // cannot lock out a different user behind the same proxy address — and

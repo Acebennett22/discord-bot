@@ -6,6 +6,14 @@ in `package.json` is the source of truth for the current release — every
 version below must match a `package.json` version, and the dashboard
 `/version` page renders from this file.
 
+## [2.2.5] - 2026-12-13
+
+### Fixed
+- Dashboard rate limit no longer trips under normal use (2.2.5). The general limiter allowed 300 requests per 15 minutes keyed on the connection address — behind Cloudflare that address is a shared edge server, so every visitor through it (plus the error-log watch) shared one bucket and hit "Too many requests" regularly. The ceiling is now 1500 per 15 minutes and static assets (CSS/JS/images/fonts) don't count. Login and setup limiters are unchanged and stay tight.
+
+### Deploy notes
+- Server needs `git pull` + restart BOTH the bot and the dashboard. No `npm install` and no `npm run deploy` (dashboard-only change, no new commands).
+
 ## [2.2.4] - 2026-12-11
 
 ### Added
