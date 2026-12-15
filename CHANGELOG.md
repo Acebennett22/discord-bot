@@ -6,6 +6,14 @@ in `package.json` is the source of truth for the current release — every
 version below must match a `package.json` version, and the dashboard
 `/version` page renders from this file.
 
+## [2.2.11] - 2026-12-14
+
+### Added
+- PixxieBot-inspired /evil set (2.2.11): curse, hex, sacrifice, laugh, plot, minion — original villainous-fun content in src/utils/evilContent.js, public replies.
+
+### Deploy notes
+- Server needs `git pull` + restart BOTH the bot and the dashboard, then `npm run deploy` once (new/changed slash commands). No `npm install`.
+
 ## [2.2.10] - 2026-12-14
 
 ### Added
