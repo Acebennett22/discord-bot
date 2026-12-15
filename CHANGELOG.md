@@ -6,6 +6,14 @@ in `package.json` is the source of truth for the current release — every
 version below must match a `package.json` version, and the dashboard
 `/version` page renders from this file.
 
+## [2.2.13] - 2026-12-14
+
+### Added
+- Animations batch 1 (2.2.13): shared src/utils/animate.js (nekos.best GIF fetch with text fallback, progress bars, rate-limit-safe edit animation — max 3 edits ~1s apart). /fun roast/pickup/truthordare/nickname/interact, all /evil and /bitchy commands, and /kinky actions now reveal with an animated intro frame and a mapped nekos.best GIF (angry/blowkiss/think/smug/spin/stare/shoot/laugh/salute/lurk/wave/clap). Public replies unchanged.
+
+### Deploy notes
+- Server needs `git pull` + restart BOTH the bot and the dashboard. No `npm run deploy` (no slash-command changes), no `npm install`.
+
 ## [2.2.12] - 2026-12-14
 
 ### Added

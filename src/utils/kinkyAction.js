@@ -4,6 +4,7 @@ const { SlashCommandBuilder } = require('discord.js');
 const { infoEmbed, errorEmbed } = require('./embeds');
 const { ACTIONS, SELF_LINES, pick } = require('./kinkyContent');
 const { isOptedOut } = require('./kinkyOptout');
+const { fetchGif, animateReply } = require('./animate');
 
 function kinkyCommand(name, description, { targetRequired = true } = {}) {
   const action = ACTIONS[name];
@@ -21,18 +22,16 @@ function kinkyCommand(name, description, { targetRequired = true } = {}) {
       if (target.id !== interaction.user.id && await isOptedOut(interaction.guildId, target.id)) {
         return interaction.reply({ ephemeral: true, embeds: [errorEmbed('Opted out', `${target} has opted out of /kinky commands. Consent is not optional.`)] });
       }
-      let url = null;
-      try {
-        const res = await fetch(`https://nekos.best/api/v2/${action.gif}`, { signal: AbortSignal.timeout(8000) });
-        if (res.ok) url = (await res.json())?.results?.[0]?.url || null;
-      } catch { /* text fallback below */ }
+      const gifPromise = fetchGif(action.gif);
       const self = target.id === interaction.user.id;
       const line = self && Math.random() < 0.5
         ? pick(SELF_LINES)
         : pick(action.lines).replaceAll('{a}', `${interaction.user}`).replaceAll('{t}', self ? 'themselves' : `${target}`);
       const embed = infoEmbed(`${action.emoji} ${name}`, line).setColor(0xd6336c);
+      const intro = infoEmbed(`${action.emoji} ${name}…`, '🔥 ▰▰▰▱▱▱▱▱▱▱').setColor(0xd6336c);
+      const url = await gifPromise;
       if (url) embed.setImage(url);
-      return interaction.reply({ embeds: [embed] });
+      return animateReply(interaction, [intro, embed]);
     },
   };
 }
