@@ -6,6 +6,14 @@ in `package.json` is the source of truth for the current release — every
 version below must match a `package.json` version, and the dashboard
 `/version` page renders from this file.
 
+## [2.2.12] - 2026-12-14
+
+### Added
+- PixxieBot-inspired /bitchy set (2.2.12): shade, read, clapback, sideeye, bye — original sassy content in src/utils/bitchyContent.js (no slurs, no protected-class targeting), public replies.
+
+### Deploy notes
+- Server needs `git pull` + restart BOTH the bot and the dashboard, then `npm run deploy` once (new/changed slash commands). No `npm install`.
+
 ## [2.2.11] - 2026-12-14
 
 ### Added

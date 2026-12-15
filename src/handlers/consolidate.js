@@ -29,6 +29,7 @@ const PARENT_MAP = {
   applications: 'application',
   automod: 'automod',
   birthdays: 'birthday',
+  bitchy: 'bitchy',
   casino: 'casino',
   changelog: null, // changelog-refresh (standalone top-level — /tools is at Discord's 25-subcommand cap)
   dnd: null, // dnd (standalone, has subcommands + groups)
@@ -89,6 +90,7 @@ const PARENT_DESCRIPTIONS = {
   application: 'Manage server applications and submissions.',
   automod: 'Configure automatic moderation and filters.',
   birthday: 'Set birthdays and birthday announcements.',
+  bitchy: 'Sassy comebacks — shade, reads, clapbacks.',
   casino: 'Casino games — slots, blackjack, roulette and more.',
   counting: 'Counting game and bump settings.',
   custom: 'Create custom auto-response commands.',
