@@ -272,6 +272,48 @@ const DND_INITIATIVE_CREATE = `CREATE TABLE IF NOT EXISTS dnd_initiative (
   INDEX idx_dnd_initiative_channel (guild_id, channel_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`;
 
+// PixxieBot-inspired games (2.2.7) + love/profile (2.2.8) tables.
+const PIXXIE_TABLES = [
+  `CREATE TABLE IF NOT EXISTS hangry_stats (
+    guild_id VARCHAR(32) NOT NULL, user_id VARCHAR(32) NOT NULL,
+    wins INT UNSIGNED NOT NULL DEFAULT 0, games INT UNSIGNED NOT NULL DEFAULT 0,
+    PRIMARY KEY (guild_id, user_id), INDEX idx_hangry_guild (guild_id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+  `CREATE TABLE IF NOT EXISTS guess_games (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    guild_id VARCHAR(32) NOT NULL, channel_id VARCHAR(32) NOT NULL,
+    secret INT NOT NULL, min_value INT NOT NULL DEFAULT 1, max_value INT NOT NULL DEFAULT 100,
+    active TINYINT(1) NOT NULL DEFAULT 1,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id), INDEX idx_guess_channel (guild_id, channel_id, active)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+  `CREATE TABLE IF NOT EXISTS guess_stats (
+    guild_id VARCHAR(32) NOT NULL, user_id VARCHAR(32) NOT NULL,
+    wins INT UNSIGNED NOT NULL DEFAULT 0,
+    PRIMARY KEY (guild_id, user_id), INDEX idx_guess_stats_guild (guild_id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+  `CREATE TABLE IF NOT EXISTS sentence_games (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    guild_id VARCHAR(32) NOT NULL, channel_id VARCHAR(32) NOT NULL,
+    output_channel_id VARCHAR(32) NULL, words JSON NULL, last_user_id VARCHAR(32) NULL,
+    active TINYINT(1) NOT NULL DEFAULT 1,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id), INDEX idx_sentence_channel (guild_id, channel_id, active)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+  `CREATE TABLE IF NOT EXISTS marriages (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    guild_id VARCHAR(32) NOT NULL, user_id VARCHAR(32) NOT NULL, partner_id VARCHAR(32) NOT NULL,
+    status ENUM('pending','married') NOT NULL DEFAULT 'pending',
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id), INDEX idx_marriages_guild (guild_id), INDEX idx_marriages_user (guild_id, user_id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+  `CREATE TABLE IF NOT EXISTS reputation (
+    guild_id VARCHAR(32) NOT NULL, user_id VARCHAR(32) NOT NULL,
+    points INT NOT NULL DEFAULT 0, last_given_at TIMESTAMP NULL,
+    PRIMARY KEY (guild_id, user_id), INDEX idx_rep_guild (guild_id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+];
+
 async function runMigrations(dbName) {
   if (!pool) return;
   for (const [table, column, definition] of MISSING_COLUMNS) {
@@ -338,6 +380,9 @@ async function runMigrations(dbName) {
     await pool.execute(DND_INITIATIVE_CREATE);
   } catch (err) {
     console.warn('[db] Migration: could not ensure dnd_initiative table:', err.message);
+  }
+  for (const sql of PIXXIE_TABLES) {
+    try { await pool.execute(sql); } catch (err) { console.warn('[db] Migration: could not ensure pixxie table:', err.message); }
   }
   await ensureHeistsRefundedStatus(dbName);
   for (const [table, indexName, definition] of MISSING_INDEXES) {

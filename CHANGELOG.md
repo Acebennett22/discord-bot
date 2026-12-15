@@ -6,6 +6,14 @@ in `package.json` is the source of truth for the current release — every
 version below must match a `package.json` version, and the dashboard
 `/version` page renders from this file.
 
+## [2.2.7] - 2026-12-14
+
+### Added
+- PixxieBot-inspired party games (2.2.7). New /games parent: hangrygames battle royale with per-server win stats, hangry-leaderboard, guess-setup (Guess The Number channel game with higher/lower reactions and auto-restart), sentence-setup (Make A Sentence one-word turns), and catfight deathbattle. New hangry_stats/guess_games/guess_stats/sentence_games tables auto-created.
+
+### Deploy notes
+- Server needs `git pull` + restart BOTH the bot and the dashboard, then `npm run deploy` once (new/changed slash commands). No `npm install`.
+
 ## [2.2.6] - 2026-12-14
 
 ### Added

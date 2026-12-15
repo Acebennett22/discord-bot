@@ -38,6 +38,7 @@ const PARENT_MAP = {
   emojis: 'emoji',
   faq: 'faq',
   fun: 'fun',
+  games: 'games',
   gameservers: 'gameserver',
   giveaways: null, // giveaway
   invites: 'invite',
@@ -91,6 +92,7 @@ const PARENT_DESCRIPTIONS = {
   emoji: 'Manage server emoji.',
   faq: 'Frequently asked questions and answers.',
   fun: 'Fun commands, games, and social actions.',
+  games: 'Party games — Hangry Games, guessing, sentences.',
   gameserver: 'Check game server status and manage servers.',
   invite: 'Invite tracking, rewards, and leaderboards.',
   level: 'Levels, XP, ranks, and prestige.',
