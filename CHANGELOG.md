@@ -6,6 +6,14 @@ in `package.json` is the source of truth for the current release — every
 version below must match a `package.json` version, and the dashboard
 `/version` page renders from this file.
 
+## [2.2.10] - 2026-12-14
+
+### Added
+- PixxieBot-inspired /kinky set (2.2.10): spank, whip, tie, tease, striptease, lapdance, deepkiss, bite — playful adult interactions with GIFs (nekos.best suggestive categories, text fallback), hard NSFW-channel-only gate with ephemeral refusal elsewhere, adults-only framing, and consent controls: /kinky optout (out/in/status) backed by a per-server kinky_optouts table; opted-out targets are refused. Original content in src/utils/kinkyContent.js.
+
+### Deploy notes
+- Server needs `git pull` + restart BOTH the bot and the dashboard, then `npm run deploy` once (new/changed slash commands). No `npm install`.
+
 ## [2.2.9] - 2026-12-14
 
 ### Added

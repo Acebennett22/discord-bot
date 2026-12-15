@@ -307,6 +307,11 @@ const PIXXIE_TABLES = [
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (id), INDEX idx_marriages_guild (guild_id), INDEX idx_marriages_user (guild_id, user_id)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+  `CREATE TABLE IF NOT EXISTS kinky_optouts (
+    guild_id VARCHAR(32) NOT NULL, user_id VARCHAR(32) NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (guild_id, user_id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
   `CREATE TABLE IF NOT EXISTS reputation (
     guild_id VARCHAR(32) NOT NULL, user_id VARCHAR(32) NOT NULL,
     points INT NOT NULL DEFAULT 0, last_given_at TIMESTAMP NULL,

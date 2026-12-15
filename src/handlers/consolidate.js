@@ -43,6 +43,7 @@ const PARENT_MAP = {
   gameservers: 'gameserver',
   giveaways: null, // giveaway
   invites: 'invite',
+  kinky: 'kinky',
   leveling: 'level',
   love: 'love',
   media: null, // mediathreads
@@ -98,6 +99,7 @@ const PARENT_DESCRIPTIONS = {
   games: 'Party games — Hangry Games, guessing, sentences.',
   gameserver: 'Check game server status and manage servers.',
   invite: 'Invite tracking, rewards, and leaderboards.',
+  kinky: 'Playful adult interactions (NSFW channels, consent first).',
   level: 'Levels, XP, ranks, and prestige.',
   love: 'Marriage, reputation, and fun profiles.',
   mod: 'Moderation tools for staff.',
