@@ -6,6 +6,14 @@ in `package.json` is the source of truth for the current release — every
 version below must match a `package.json` version, and the dashboard
 `/version` page renders from this file.
 
+## [2.2.8] - 2026-12-14
+
+### Added
+- PixxieBot-inspired marriage, reputation, profiles (2.2.8). New /love parent: marry propose/accept/decline/divorce/status/list, reputation give (daily cooldown)/view/leaderboard, and profile with marriage, rep, Hangry/Guess wins and earned badges. New marriages/reputation tables auto-created, per-server.
+
+### Deploy notes
+- Server needs `git pull` + restart BOTH the bot and the dashboard, then `npm run deploy` once (new/changed slash commands). No `npm install`.
+
 ## [2.2.7] - 2026-12-14
 
 ### Added

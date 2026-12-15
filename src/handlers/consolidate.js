@@ -43,6 +43,7 @@ const PARENT_MAP = {
   giveaways: null, // giveaway
   invites: 'invite',
   leveling: 'level',
+  love: 'love',
   media: null, // mediathreads
   moderation: 'mod',
   modmail: 'modmail',
@@ -96,6 +97,7 @@ const PARENT_DESCRIPTIONS = {
   gameserver: 'Check game server status and manage servers.',
   invite: 'Invite tracking, rewards, and leaderboards.',
   level: 'Levels, XP, ranks, and prestige.',
+  love: 'Marriage, reputation, and fun profiles.',
   mod: 'Moderation tools for staff.',
   modmail: 'Modmail setup and ticket management.',
   music: 'Play music and manage the queue.',
