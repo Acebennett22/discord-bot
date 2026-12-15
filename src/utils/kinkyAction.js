@@ -5,6 +5,7 @@ const { infoEmbed, errorEmbed } = require('./embeds');
 const { ACTIONS, SELF_LINES, pick } = require('./kinkyContent');
 const { isOptedOut } = require('./kinkyOptout');
 const { fetchGif, animateReply } = require('./animate');
+const { scheduleNsfwDelete } = require('./nsfwAutoDelete');
 
 function kinkyCommand(name, description, { targetRequired = true } = {}) {
   const action = ACTIONS[name];
@@ -31,7 +32,9 @@ function kinkyCommand(name, description, { targetRequired = true } = {}) {
       const intro = infoEmbed(`${action.emoji} ${name}…`, '🔥 ▰▰▰▱▱▱▱▱▱▱').setColor(0xd6336c);
       const url = await gifPromise;
       if (url) embed.setImage(url);
-      return animateReply(interaction, [intro, embed]);
+      await animateReply(interaction, [intro, embed]);
+      await scheduleNsfwDelete(interaction);
+      return undefined;
     },
   };
 }

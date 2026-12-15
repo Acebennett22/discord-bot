@@ -96,6 +96,8 @@ const DEFAULTS = {
   // 2.1.8: ephemeral command replies — on by default (less spam), staff
   // can turn it off in General settings.
   ephemeralCommands: true,
+  // 2.2.16: /kinky replies auto-delete after this many minutes. 0 = never.
+  nsfwDeleteMinutes: 0,
 };
 
 const DEFAULT_WELCOME_MESSAGE = 'Welcome to {server}, {user}! You are member #{membercount}.';
@@ -141,6 +143,7 @@ const COLUMNS = [
   'prefix',
   'changelog_channel_id', 'last_changelog_version',
   'ephemeral_commands',
+  'nsfw_delete_minutes',
 ];
 
 async function getGuildSettings(guildId) {
@@ -253,6 +256,7 @@ async function getGuildSettings(guildId) {
         // 2.1.8: !== 0 so a NULL column on an existing row (pre-migration)
         // reads as the default true, same as the other default-on flags.
         ephemeralCommands: r.ephemeral_commands !== 0,
+        nsfwDeleteMinutes: Math.max(0, Math.floor(Number(r.nsfw_delete_minutes) || 0)),
       };
     }
   }
@@ -350,6 +354,7 @@ async function setGuildSettings(guildId, patch) {
     next.changelogChannelId || null,
     next.lastChangelogVersion || null,
     next.ephemeralCommands ? 1 : 0,
+    Math.min(10080, Math.max(0, Math.floor(Number(next.nsfwDeleteMinutes) || 0))),
   ];
   // COLUMNS.length columns, values.length params — keep them in sync.
   if (values.length !== COLUMNS.length) throw new Error(`guildSettings column/param mismatch: ${COLUMNS.length} columns, ${values.length} values`);

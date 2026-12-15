@@ -1381,6 +1381,8 @@ app.post('/api/guilds/:id/settings', requireAuth, requireGuildAccess, async (req
   if ('afkAutocreateEnabled' in body) patch.afkAutocreateEnabled = body.afkAutocreateEnabled === true || body.afkAutocreateEnabled === 'true';
   // 2.1.8: ephemeral command replies toggle (General settings).
   if ('ephemeralCommands' in body) patch.ephemeralCommands = body.ephemeralCommands === true || body.ephemeralCommands === 'true';
+  // 2.2.16: NSFW auto-delete minutes (0 = never).
+  if ('nsfwDeleteMinutes' in body) setInt('nsfwDeleteMinutes', body.nsfwDeleteMinutes, 0, 10080);
   if ('afkChannelId' in body) {
     const v = body.afkChannelId;
     if (v === '' || channels.some((c) => c.id === v && c.type === 2)) patch.afkChannelId = v || '';

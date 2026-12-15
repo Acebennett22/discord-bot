@@ -83,6 +83,8 @@ const MISSING_COLUMNS = [
   // 2.1.8: ephemeral command replies toggle (General settings). NULL on
   // existing rows reads as the default true (see guildSettings.js).
   ['guild_settings', 'ephemeral_commands', 'TINYINT(1) NULL'],
+  // 2.2.16: NSFW auto-delete minutes (0 = never, the default).
+  ['guild_settings', 'nsfw_delete_minutes', 'INT NOT NULL DEFAULT 0'],
   // 2.0.0 (H-02): scheduler retry/dead-letter + atomic claim columns.
   ['scheduled_messages', 'attempts', 'INT UNSIGNED NOT NULL DEFAULT 0'],
   ['scheduled_messages', 'last_error', 'VARCHAR(500) NULL'],

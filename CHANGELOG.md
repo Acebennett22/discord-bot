@@ -6,6 +6,14 @@ in `package.json` is the source of truth for the current release — every
 version below must match a `package.json` version, and the dashboard
 `/version` page renders from this file.
 
+## [2.2.16] - 2026-12-14
+
+### Added
+- NSFW auto-delete (2.2.16): per-guild guild_settings.nsfw_delete_minutes, default 0 = never delete. Admins (Manage Server) set it with /kinky autodelete <minutes> (0-10080, omit to view current) or the dashboard General settings field. When > 0, /kinky replies delete themselves after that many minutes (in-memory timer; bot restart cancels pending deletions; the slash invocation itself cannot be deleted, only the bot reply).
+
+### Deploy notes
+- Server needs `git pull` + restart BOTH the bot and the dashboard, then `npm run deploy` once (new /kinky autodelete subcommand). No `npm install`.
+
 ## [2.2.15] - 2026-12-14
 
 ### Added
