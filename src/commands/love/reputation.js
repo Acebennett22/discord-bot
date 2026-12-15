@@ -1,6 +1,7 @@
 const { SlashCommandBuilder } = require('discord.js');
 const { infoEmbed, successEmbed, errorEmbed } = require('../../utils/embeds');
 const db = require('../../utils/database');
+const { animateReply, revealReply, fetchGif } = require('../../utils/animate');
 module.exports = {
   data: new SlashCommandBuilder().setName('reputation').setDescription('Give and view reputation points.')
     .addSubcommand((s) => s.setName('give').setDescription('Give +1 rep (once per day)')
@@ -21,15 +22,22 @@ module.exports = {
       }
       await db.query('INSERT INTO reputation (guild_id, user_id, points, last_given_at) VALUES (?, ?, 0, NOW()) ON DUPLICATE KEY UPDATE last_given_at = NOW()', [interaction.guildId, interaction.user.id]);
       await db.query('INSERT INTO reputation (guild_id, user_id, points) VALUES (?, ?, 1) ON DUPLICATE KEY UPDATE points = points + 1', [interaction.guildId, target.id]);
-      return interaction.reply({ embeds: [successEmbed('⭐ Reputation', `${interaction.user} gave +1 rep to ${target}!`)] });
+      const repEmbed = successEmbed('⭐ Reputation', `${interaction.user} gave +1 rep to ${target}!`);
+      const repUrl = await fetchGif('happy');
+      if (repUrl) repEmbed.setImage(repUrl);
+      return animateReply(interaction, [
+        infoEmbed('✨', '⭐ charging… ▰▰▱▱▱▱▱▱▱▱'),
+        infoEmbed('✨⭐✨', '🌟 sparkle incoming…'),
+        repEmbed,
+      ]);
     }
     if (sub === 'view') {
       const target = interaction.options.getUser('user') || interaction.user;
       const rows = await db.query('SELECT points FROM reputation WHERE guild_id = ? AND user_id = ?', [interaction.guildId, target.id]).catch(() => []);
-      return interaction.reply({ embeds: [infoEmbed('⭐ Reputation', `${target} has **${rows?.[0]?.points || 0}** rep.`)] });
+      return revealReply(interaction, { intro: { title: '⭐ Counting stars…', text: '✨ ▰▰▰▱▱▱▱▱▱▱' }, embed: infoEmbed('⭐ Reputation', `${target} has **${rows?.[0]?.points || 0}** rep.`), gif: 'happy' });
     }
     const rows = await db.query('SELECT user_id, points FROM reputation WHERE guild_id = ? ORDER BY points DESC LIMIT 10', [interaction.guildId]).catch(() => []);
     const lines = (rows || []).filter((r) => r.points > 0).map((r, i) => `${i + 1}. <@${r.user_id}> — **${r.points}**`);
-    return interaction.reply({ embeds: [infoEmbed('⭐ Reputation leaderboard', lines.join('\n') || 'No rep given yet.')] });
+    return revealReply(interaction, { intro: { title: '⭐ Counting stars…', text: '✨ ▰▰▰▱▱▱▱▱▱▱' }, embed: infoEmbed('⭐ Reputation leaderboard', lines.join('\n') || 'No rep given yet.'), gif: 'clap' });
   },
 };

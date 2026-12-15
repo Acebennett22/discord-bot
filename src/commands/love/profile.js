@@ -1,6 +1,7 @@
 const { SlashCommandBuilder } = require('discord.js');
 const { infoEmbed } = require('../../utils/embeds');
 const db = require('../../utils/database');
+const { animateReply } = require('../../utils/animate');
 module.exports = {
   data: new SlashCommandBuilder().setName('profile').setDescription('Fun profile: marriage, rep, game wins, badges.')
     .addUserOption((o) => o.setName('user').setDescription('Member (default you)')),
@@ -26,6 +27,9 @@ module.exports = {
       if (guess >= 5) badges.push('🔢 Mind Reader');
     }
     fields.push({ name: '🏅 Badges', value: badges.join(' • ') || 'None yet — play some games!' });
-    return interaction.reply({ embeds: [infoEmbed(`👤 ${target.username}'s profile`, null, fields).setThumbnail(target.displayAvatarURL())] });
+    return animateReply(interaction, [
+      infoEmbed(`👤 ${target.username}'s profile`, '🏅 Polishing badges… ▰▰▰▱▱▱▱▱▱▱').setThumbnail(target.displayAvatarURL()),
+      infoEmbed(`👤 ${target.username}'s profile`, null, fields).setThumbnail(target.displayAvatarURL()),
+    ]);
   },
 };

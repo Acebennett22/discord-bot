@@ -6,6 +6,14 @@ in `package.json` is the source of truth for the current release — every
 version below must match a `package.json` version, and the dashboard
 `/version` page renders from this file.
 
+## [2.2.15] - 2026-12-14
+
+### Added
+- Animations batch 3 — love + facts (2.2.15): marry propose/accept play heart frames with blowkiss/kiss GIFs, decline/divorce broken-heart reveal, reputation give sparkles, profile badge-polish reveal; all /facts commands loading->reveal (drag dance GIF, fact think GIF, cat/dog/history/iss/inspace themed intros). Errors stay ephemeral; public replies unchanged.
+
+### Deploy notes
+- Server needs `git pull` + restart BOTH the bot and the dashboard. No `npm run deploy` (no slash-command changes), no `npm install`.
+
 ## [2.2.14] - 2026-12-14
 
 ### Added

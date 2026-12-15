@@ -1,5 +1,6 @@
 const { SlashCommandBuilder } = require('discord.js');
 const { infoEmbed, errorEmbed } = require('../../utils/embeds');
+const { revealReply } = require('../../utils/animate');
 const { getJson } = require('../../utils/factsApi');
 module.exports = {
   data: new SlashCommandBuilder().setName('history').setDescription('On this day in history.')
@@ -14,6 +15,6 @@ module.exports = {
     if (!events?.length) return interaction.reply({ ephemeral: true, embeds: [errorEmbed('History unavailable', 'Could not fetch history right now.')] });
     const picks = [...events].sort(() => Math.random() - 0.5).slice(0, 5)
       .sort((a, b) => Number(a.year) - Number(b.year));
-    return interaction.reply({ embeds: [infoEmbed(`📚 On this day — ${data.date}`, picks.map((e) => `**${e.year}** — ${e.text}`).join('\n\n').slice(0, 4000))] });
+    return revealReply(interaction, { intro: { title: '📚 Dusting off the archives…', text: '🕰️ ▰▰▰▱▱▱▱▱▱▱' }, embed: infoEmbed(`📚 On this day — ${data.date}`, picks.map((e) => `**${e.year}** — ${e.text}`).join('\n\n').slice(0, 4000)) });
   },
 };
