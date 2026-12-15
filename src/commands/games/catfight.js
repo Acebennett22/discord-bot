@@ -1,5 +1,6 @@
 const { SlashCommandBuilder } = require('discord.js');
 const { infoEmbed } = require('../../utils/embeds');
+const { animateReply, progressBar, fetchGif } = require('../../utils/animate');
 const MOVES = ['throws a pillow at', 'bonks', 'tickle-attacks', 'steals the snacks of', 'dabs on', 'splashes water on', 'out-stares', 'roasts', 'yeets a plushie at', 'dance-battles'];
 module.exports = {
   data: new SlashCommandBuilder().setName('catfight').setDescription('Deathbattle between two members.')
@@ -8,13 +9,28 @@ module.exports = {
   async execute(interaction) {
     const a = interaction.options.getUser('user');
     const b = interaction.options.getUser('user2') || interaction.user;
-    let hpA = 100; let hpB = 100; const lines = [];
-    while (hpA > 0 && hpB > 0 && lines.length < 12) {
+    let hpA = 100; let hpB = 100; const events = [];
+    while (hpA > 0 && hpB > 0 && events.length < 12) {
       const dmg = 8 + Math.floor(Math.random() * 25);
-      if (Math.random() < 0.5) { hpB -= dmg; lines.push(`${a} ${MOVES[Math.floor(Math.random() * MOVES.length)]} ${b} for **${dmg}** damage! (${Math.max(hpB, 0)} HP left)`); }
-      else { hpA -= dmg; lines.push(`${b} ${MOVES[Math.floor(Math.random() * MOVES.length)]} ${a} for **${dmg}** damage! (${Math.max(hpA, 0)} HP left)`); }
+      if (Math.random() < 0.5) { hpB -= dmg; events.push({ line: `${a} ${MOVES[Math.floor(Math.random() * MOVES.length)]} ${b} for **${dmg}** damage!`, hpA, hpB }); }
+      else { hpA -= dmg; events.push({ line: `${b} ${MOVES[Math.floor(Math.random() * MOVES.length)]} ${a} for **${dmg}** damage!`, hpA, hpB }); }
     }
     const winner = hpA > hpB ? a : b;
-    return interaction.reply({ embeds: [infoEmbed('⚔️ Catfight deathbattle', lines.join('\n')).addFields({ name: '🏆 Winner', value: `${winner} wins!` })] });
+    const hpField = (e) => ({
+      name: '❤️ HP',
+      value: `${a} ${progressBar(Math.max(e.hpA, 0))} ${Math.max(e.hpA, 0)}\n${b} ${progressBar(Math.max(e.hpB, 0))} ${Math.max(e.hpB, 0)}`,
+    });
+    // Animated: reveal the fight in 3 chunks with HP bars, then the winner.
+    const chunks = [events.slice(0, 4), events.slice(0, 8), events];
+    const frames = chunks.map((chunk, i) => infoEmbed(
+      `⚔️ Catfight deathbattle ${'💥'.repeat(i + 1)}`,
+      chunk.map((e) => e.line).join('\n'),
+      [hpField(chunk[chunk.length - 1])],
+    ));
+    const final = infoEmbed('⚔️ Catfight deathbattle', events.map((e) => e.line).join('\n'), [hpField(events[events.length - 1])])
+      .addFields({ name: '🏆 Winner', value: `${winner} wins!` });
+    const url = await fetchGif('punch');
+    if (url) final.setImage(url);
+    return animateReply(interaction, [...frames.slice(0, 2), final]);
   },
 };

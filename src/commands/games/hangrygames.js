@@ -1,6 +1,7 @@
 const { SlashCommandBuilder } = require('discord.js');
 const { infoEmbed, errorEmbed } = require('../../utils/embeds');
 const { simulateHangry, recordHangryWin, recordHangryGame } = require('../../utils/games');
+const { animateReply, progressBar } = require('../../utils/animate');
 module.exports = {
   data: new SlashCommandBuilder().setName('hangrygames').setDescription('Simulate a battle royale for the last burger.')
     .addStringOption((o) => o.setName('players').setDescription('Mention players (default: 12 random members)').setMaxLength(1000))
@@ -25,12 +26,20 @@ module.exports = {
     const winnerMember = members.find((m) => m.displayName === winner);
     await recordHangryGame(interaction.guildId, members.map((m) => m.id));
     if (winnerMember) await recordHangryWin(interaction.guildId, winnerMember.id);
-    const fields = rounds.slice(0, 10).map((r) => ({
+    const shown = rounds.slice(0, 10);
+    const roundFields = (list) => list.map((r) => ({
       name: `Round ${r.round} (${r.remaining} left)`,
       value: r.lines.join('\n').slice(0, 1024),
     }));
-    return interaction.reply({ embeds: [infoEmbed('🍔 The Hangry Games', `${members.length} tributes entered. Winner takes ${prize}!`, fields)
-      .setColor(0xffa500)
-      .addFields({ name: '🏆 Winner', value: winnerMember ? `${winnerMember} wins ${prize}!` : `**${winner}** wins ${prize}!` })] });
+    const frame = (list, extra) => infoEmbed('🍔 The Hangry Games',
+      `${members.length} tributes entered. Winner takes ${prize}!\n${progressBar(members.length - (list[list.length - 1]?.remaining ?? members.length), members.length - 1)} ${list[list.length - 1]?.remaining ?? members.length} left`,
+      roundFields(list)).setColor(0xffa500).addFields(extra || []);
+    const half = Math.max(1, Math.ceil(shown.length / 2));
+    const frames = [
+      frame([], [{ name: '🎺 The tributes enter…', value: members.map((m) => `${m}`).join(' ').slice(0, 1024) }]),
+      frame(shown.slice(0, half)),
+      frame(shown, [{ name: '🏆 Winner', value: winnerMember ? `${winnerMember} wins ${prize}!` : `**${winner}** wins ${prize}!` }]),
+    ];
+    return animateReply(interaction, frames);
   },
 };

@@ -1,6 +1,7 @@
 const { SlashCommandBuilder, PermissionFlagsBits, ChannelType } = require('discord.js');
 const { successEmbed, errorEmbed } = require('../../utils/embeds');
 const db = require('../../utils/database');
+const { animateMessage } = require('../../utils/animate');
 module.exports = {
   data: new SlashCommandBuilder().setName('guess-setup').setDescription('Start Guess The Number in a channel.')
     .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
@@ -16,7 +17,12 @@ module.exports = {
     const secret = min + Math.floor(Math.random() * (max - min + 1));
     await db.query('UPDATE guess_games SET active = 0 WHERE guild_id = ? AND channel_id = ?', [interaction.guildId, channel.id]);
     await db.query('INSERT INTO guess_games (guild_id, channel_id, secret, min_value, max_value, active) VALUES (?, ?, ?, ?, ?, 1)', [interaction.guildId, channel.id, secret, min, max]);
-    await channel.send({ embeds: [successEmbed('🔢 Guess The Number', `I picked a number between **${min}** and **${max}**. Type your guess! ⬆️ means higher, ⬇️ means lower.`)] }).catch(() => {});
-    return interaction.reply({ ephemeral: true, embeds: [successEmbed('Game started', `Guess The Number is running in ${channel}.`)] });
+    const announcement = await channel.send({ embeds: [successEmbed('🔢 Guess The Number', '🎲 Picking a number… ▰▰▱▱▱▱▱▱▱▱')] }).catch(() => null);
+    await interaction.reply({ ephemeral: true, embeds: [successEmbed('Game started', `Guess The Number is running in ${channel}.`)] });
+    await animateMessage(announcement, [
+      successEmbed('🔢 Guess The Number', '🎲 Picking a number… ▰▰▰▰▰▱▱▱▱▱'),
+      successEmbed('🔢 Guess The Number', `I picked a number between **${min}** and **${max}**. Type your guess! ⬆️ means higher, ⬇️ means lower.`),
+    ]);
+    return undefined;
   },
 };

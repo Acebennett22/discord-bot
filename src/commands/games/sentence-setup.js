@@ -1,6 +1,7 @@
 const { SlashCommandBuilder, PermissionFlagsBits, ChannelType } = require('discord.js');
 const { successEmbed, errorEmbed } = require('../../utils/embeds');
 const db = require('../../utils/database');
+const { animateMessage } = require('../../utils/animate');
 module.exports = {
   data: new SlashCommandBuilder().setName('sentence-setup').setDescription('Start Make A Sentence in a channel.')
     .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
@@ -12,7 +13,11 @@ module.exports = {
     const output = interaction.options.getChannel('output');
     await db.query('UPDATE sentence_games SET active = 0 WHERE guild_id = ? AND channel_id = ?', [interaction.guildId, channel.id]);
     await db.query('INSERT INTO sentence_games (guild_id, channel_id, output_channel_id, words, active) VALUES (?, ?, ?, ?, 1)', [interaction.guildId, channel.id, output?.id || null, '[]']);
-    await channel.send({ embeds: [successEmbed('📝 Make A Sentence', 'Take turns posting **one word** each. End a word with `.` `?` or `!` to finish the sentence!')] }).catch(() => {});
-    return interaction.reply({ ephemeral: true, embeds: [successEmbed('Game started', `Make A Sentence is running in ${channel}.`)] });
+    const announcement = await channel.send({ embeds: [successEmbed('📝 Make A Sentence', '✏️ Sharpening pencils… ▰▰▱▱▱▱▱▱▱▱')] }).catch(() => null);
+    await interaction.reply({ ephemeral: true, embeds: [successEmbed('Game started', `Make A Sentence is running in ${channel}.`)] });
+    await animateMessage(announcement, [
+      successEmbed('📝 Make A Sentence', 'Take turns posting **one word** each. End a word with `.` `?` or `!` to finish the sentence!'),
+    ]);
+    return undefined;
   },
 };

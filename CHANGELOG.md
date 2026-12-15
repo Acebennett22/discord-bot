@@ -6,6 +6,14 @@ in `package.json` is the source of truth for the current release — every
 version below must match a `package.json` version, and the dashboard
 `/version` page renders from this file.
 
+## [2.2.14] - 2026-12-14
+
+### Added
+- Animations batch 2 — games (2.2.14): /games hangrygames reveals rounds in animated frames with a survivors progress bar; catfight plays out in chunks with HP bars and a punch GIF; guess-setup/sentence-setup announcements animate in; correct guesses celebrate with confetti edits and close guesses get an auto-deleting warmth-bar hint; hangry leaderboard reveal with GIF. Edit animations capped at 3 edits ~1s apart.
+
+### Deploy notes
+- Server needs `git pull` + restart BOTH the bot and the dashboard. No `npm run deploy` (no slash-command changes), no `npm install`.
+
 ## [2.2.13] - 2026-12-14
 
 ### Added

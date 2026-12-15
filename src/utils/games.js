@@ -2,6 +2,7 @@
 // Make A Sentence. All state per-guild in MySQL; graceful no-DB fallback.
 const db = require('./database');
 const { infoEmbed, successEmbed } = require('./embeds');
+const { animateMessage, progressBar } = require('./animate');
 
 const ELIMINATIONS = [
   '{killer} bonked {victim} with a stale baguette.',
@@ -60,9 +61,26 @@ async function handleGameMessage(message) {
       await db.query('INSERT INTO guess_stats (guild_id, user_id, wins) VALUES (?, ?, 1) ON DUPLICATE KEY UPDATE wins = wins + 1', [message.guildId, message.author.id]).catch(() => {});
       const next = game.min_value + Math.floor(Math.random() * (game.max_value - game.min_value + 1));
       await db.query('INSERT INTO guess_games (guild_id, channel_id, secret, min_value, max_value, active) VALUES (?, ?, ?, ?, ?, 1)', [message.guildId, message.channelId, next, game.min_value, game.max_value]).catch(() => {});
-      await message.reply({ embeds: [successEmbed('🎉 Correct!', `${message.author} guessed **${guess}**! A new number between **${game.min_value}** and **${game.max_value}** has been picked.`)] }).catch(() => {});
+      const celebration = await message.reply({ embeds: [successEmbed('🎉 Correct!', `🎊 ${message.author} guessed **${guess}**!`)] }).catch(() => null);
+      await animateMessage(celebration, [
+        successEmbed('🎉 Correct!', `✨🎊✨ ${message.author} guessed **${guess}**! ✨🎊✨`),
+        successEmbed('🎉 Correct!', `${message.author} guessed **${guess}**! A new number between **${game.min_value}** and **${game.max_value}** has been picked.`),
+      ]);
     } else {
       await message.react(guess < game.secret ? '⬆️' : '⬇️').catch(() => {});
+      // Animated warmth hint for close guesses (auto-deletes; far guesses
+      // keep the quiet reaction-only hint so the channel does not flood).
+      const range = Math.max(1, game.max_value - game.min_value);
+      const distance = Math.abs(game.secret - guess);
+      if (distance <= Math.max(2, Math.round(range * 0.1))) {
+        const warmth = Math.round((1 - distance / range) * 100);
+        const arrow = guess < game.secret ? '⬆️ higher' : '⬇️ lower';
+        const hint = await message.reply({ embeds: [infoEmbed('🔥 Getting warmer…', `${arrow} — warmth ${progressBar(warmth)} ${warmth}%`)] }).catch(() => null);
+        await animateMessage(hint, [
+          infoEmbed('🔥🔥 Getting warmer…', `${arrow} — warmth ${progressBar(warmth)} ${warmth}%`),
+        ]);
+        setTimeout(() => hint?.delete().catch(() => {}), 6000);
+      }
     }
     return;
   }
