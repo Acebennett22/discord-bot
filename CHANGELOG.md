@@ -6,6 +6,20 @@ in `package.json` is the source of truth for the current release — every
 version below must match a `package.json` version, and the dashboard
 `/version` page renders from this file.
 
+## [2.2.17] - 2026-12-14
+
+### Fixed
+- D&D character table creation failed on MySQL: `int` is a reserved word, so
+  the ability-score columns (`str`, `dex`, `con`, `int`, `wis`, `cha`) are
+  now backtick-quoted in the CREATE TABLE (migration + sql/schema.sql), the
+  character INSERT, and the character UPDATE sets. Other tables checked —
+  no other reserved column names.
+
+### Deploy notes
+- Server needs `git pull` + restart BOTH the bot and the dashboard. No
+  `npm run deploy` (no slash-command changes), no `npm install`. The
+  dnd_characters table self-creates on boot.
+
 ## [2.2.16] - 2026-12-14
 
 ### Added

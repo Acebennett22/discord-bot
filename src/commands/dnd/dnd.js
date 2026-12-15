@@ -216,7 +216,7 @@ module.exports = {
         const scores = {};
         for (const a of ABILITIES) scores[a] = interaction.options.getInteger(a) ?? 10;
         const { error: insertError } = await db.queryDetailed(
-          'INSERT INTO dnd_characters (guild_id, user_id, name, class, level, race, hp_current, hp_max, ac, str, dex, con, int, wis, cha, proficient_skills) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          'INSERT INTO dnd_characters (guild_id, user_id, name, class, level, race, hp_current, hp_max, ac, `str`, `dex`, `con`, `int`, `wis`, `cha`, proficient_skills) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
           [interaction.guildId, interaction.user.id, name, cls, level, race, hp, hp, ac, scores.str, scores.dex, scores.con, scores.int, scores.wis, scores.cha, skills.length ? skills.join(',') : null],
         );
         if (insertError) return interaction.reply({ ephemeral, embeds: [errorEmbed('Could not save that character', insertError.sqlMessage || insertError.message)] });
@@ -238,7 +238,7 @@ module.exports = {
         }
         const sets = [];
         const params = [];
-        const push = (col, value) => { if (value !== null && value !== undefined) { sets.push(`${col} = ?`); params.push(value); } };
+        const push = (col, value) => { if (value !== null && value !== undefined) { sets.push(`\`${col}\` = ?`); params.push(value); } };
         push('name', interaction.options.getString('name'));
         push('class', interaction.options.getString('class'));
         push('level', interaction.options.getInteger('level'));
