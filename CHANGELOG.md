@@ -6,6 +6,14 @@ in `package.json` is the source of truth for the current release — every
 version below must match a `package.json` version, and the dashboard
 `/version` page renders from this file.
 
+## [2.2.9] - 2026-12-14
+
+### Added
+- PixxieBot-inspired facts and animals (2.2.9). New /facts parent: history (on this day, optional month/day), iss position, inspace astronaut list, drag queen, random fact, cat and dog pictures — all free no-key APIs with graceful errors.
+
+### Deploy notes
+- Server needs `git pull` + restart BOTH the bot and the dashboard, then `npm run deploy` once (new/changed slash commands). No `npm install`.
+
 ## [2.2.8] - 2026-12-14
 
 ### Added
