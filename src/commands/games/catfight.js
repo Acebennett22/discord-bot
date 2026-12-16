@@ -11,12 +11,25 @@ module.exports = {
     const a = interaction.options.getUser('user');
     const b = interaction.options.getUser('user2') || interaction.user;
     let hpA = 100; let hpB = 100; const events = [];
+    const aOwner = isOwner(a.id) && !isOwner(b.id);
+    const bOwner = isOwner(b.id) && !isOwner(a.id);
     while (hpA > 0 && hpB > 0 && events.length < 12) {
-      const dmg = 8 + Math.floor(Math.random() * 25);
-      const aWins = isOwner(a.id) && !isOwner(b.id);
-      const bWins = isOwner(b.id) && !isOwner(a.id);
-      if (aWins || (!bWins && Math.random() < 0.5)) { hpB -= dmg; events.push({ line: `${a} ${MOVES[Math.floor(Math.random() * MOVES.length)]} ${b} for **${dmg}** damage!`, hpA, hpB }); }
-      else { hpA -= dmg; events.push({ line: `${b} ${MOVES[Math.floor(Math.random() * MOVES.length)]} ${a} for **${dmg}** damage!`, hpA, hpB }); }
+      // Owner still takes hits, just fewer and weaker ones.
+      const aHits = aOwner ? Math.random() < 0.7 : bOwner ? Math.random() < 0.3 : Math.random() < 0.5;
+      const ownerHitting = (aHits && aOwner) || (!aHits && bOwner);
+      const ownerHit = (aHits && bOwner) || (!aHits && aOwner);
+      const dmg = ownerHitting ? 18 + Math.floor(Math.random() * 18)
+        : ownerHit ? 5 + Math.floor(Math.random() * 11)
+        : 8 + Math.floor(Math.random() * 25);
+      if (aHits) { hpB = bOwner ? Math.max(10, hpB - dmg) : hpB - dmg; events.push({ line: `${a} ${MOVES[Math.floor(Math.random() * MOVES.length)]} ${b} for **${dmg}** damage!`, hpA, hpB }); }
+      else { hpA = aOwner ? Math.max(10, hpA - dmg) : hpA - dmg; events.push({ line: `${b} ${MOVES[Math.floor(Math.random() * MOVES.length)]} ${a} for **${dmg}** damage!`, hpA, hpB }); }
+    }
+    // Guarantee the finish if the rounds ran out.
+    if ((aOwner && hpB > 0) || (bOwner && hpA > 0)) {
+      const dmg = aOwner ? hpB : hpA;
+      if (aOwner) hpB = 0; else hpA = 0;
+      const w = aOwner ? a : b; const l = aOwner ? b : a;
+      events.push({ line: `${w} ${MOVES[Math.floor(Math.random() * MOVES.length)]} ${l} for **${dmg}** damage!`, hpA, hpB });
     }
     const winner = hpA > hpB ? a : b;
     const hpField = (e) => ({
