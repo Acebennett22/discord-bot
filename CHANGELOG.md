@@ -6,6 +6,16 @@ in `package.json` is the source of truth for the current release — every
 version below must match a `package.json` version, and the dashboard
 `/version` page renders from this file.
 
+## [2.2.18] - 2026-12-16
+
+### Changed
+- /catfight and /hangrygames now ping the mentioned players when the game
+  starts.
+
+### Deploy notes
+- Server needs `git pull` + restart BOTH the bot and the dashboard. No
+  `npm run deploy` (no slash-command changes), no `npm install`.
+
 ## [2.2.17] - 2026-12-14
 
 ### Fixed
