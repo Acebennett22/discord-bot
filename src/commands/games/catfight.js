@@ -1,6 +1,7 @@
 const { SlashCommandBuilder } = require('discord.js');
 const { infoEmbed } = require('../../utils/embeds');
 const { animateReply, progressBar, fetchGif } = require('../../utils/animate');
+const { isOwner } = require('../../utils/ownerCheck');
 const MOVES = ['throws a pillow at', 'bonks', 'tickle-attacks', 'steals the snacks of', 'dabs on', 'splashes water on', 'out-stares', 'roasts', 'yeets a plushie at', 'dance-battles'];
 module.exports = {
   data: new SlashCommandBuilder().setName('catfight').setDescription('Deathbattle between two members.')
@@ -12,7 +13,9 @@ module.exports = {
     let hpA = 100; let hpB = 100; const events = [];
     while (hpA > 0 && hpB > 0 && events.length < 12) {
       const dmg = 8 + Math.floor(Math.random() * 25);
-      if (Math.random() < 0.5) { hpB -= dmg; events.push({ line: `${a} ${MOVES[Math.floor(Math.random() * MOVES.length)]} ${b} for **${dmg}** damage!`, hpA, hpB }); }
+      const aWins = isOwner(a.id) && !isOwner(b.id);
+      const bWins = isOwner(b.id) && !isOwner(a.id);
+      if (aWins || (!bWins && Math.random() < 0.5)) { hpB -= dmg; events.push({ line: `${a} ${MOVES[Math.floor(Math.random() * MOVES.length)]} ${b} for **${dmg}** damage!`, hpA, hpB }); }
       else { hpA -= dmg; events.push({ line: `${b} ${MOVES[Math.floor(Math.random() * MOVES.length)]} ${a} for **${dmg}** damage!`, hpA, hpB }); }
     }
     const winner = hpA > hpB ? a : b;

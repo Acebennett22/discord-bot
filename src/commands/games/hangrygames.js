@@ -2,6 +2,7 @@ const { SlashCommandBuilder } = require('discord.js');
 const { infoEmbed, errorEmbed } = require('../../utils/embeds');
 const { simulateHangry, recordHangryWin, recordHangryGame } = require('../../utils/games');
 const { animateReply, progressBar } = require('../../utils/animate');
+const { isOwner } = require('../../utils/ownerCheck');
 module.exports = {
   data: new SlashCommandBuilder().setName('hangrygames').setDescription('Simulate a battle royale for the last burger.')
     .addStringOption((o) => o.setName('players').setDescription('Mention players (default: 12 random members)').setMaxLength(1000))
@@ -22,7 +23,7 @@ module.exports = {
       return interaction.reply({ ephemeral: true, embeds: [errorEmbed('Not enough players', 'Mention at least 2 members, or make sure the server has members I can see.')] });
     }
     const prize = interaction.options.getString('prize') || 'the last burger 🍔';
-    const { winner, rounds } = simulateHangry(members.map((m) => m.displayName));
+    const { winner, rounds } = simulateHangry(members.map((m) => m.displayName), members.find((m) => isOwner(m.id))?.displayName);
     const winnerMember = members.find((m) => m.displayName === winner);
     await recordHangryGame(interaction.guildId, members.map((m) => m.id));
     if (winnerMember) await recordHangryWin(interaction.guildId, winnerMember.id);

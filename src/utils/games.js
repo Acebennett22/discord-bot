@@ -21,7 +21,7 @@ const ELIMINATIONS = [
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
-function simulateHangry(names) {
+function simulateHangry(names, protectedName) {
   const alive = shuffle([...names]);
   const rounds = [];
   let round = 1;
@@ -29,7 +29,9 @@ function simulateHangry(names) {
     const lines = [];
     const deaths = Math.max(1, Math.floor(alive.length / 3));
     for (let i = 0; i < deaths && alive.length > 1; i++) {
-      const victim = alive.splice(Math.floor(Math.random() * alive.length), 1)[0];
+      const pool = alive.filter((n) => n !== protectedName);
+      const victim = pool[Math.floor(Math.random() * pool.length)];
+      alive.splice(alive.indexOf(victim), 1);
       const killer = pick(alive);
       lines.push(pick(ELIMINATIONS).replaceAll('{killer}', `**${killer}**`).replaceAll('{victim}', victim));
     }
