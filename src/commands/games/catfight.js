@@ -13,23 +13,47 @@ module.exports = {
     let hpA = 100; let hpB = 100; const events = [];
     const aOwner = isOwner(a.id) && !isOwner(b.id);
     const bOwner = isOwner(b.id) && !isOwner(a.id);
-    while (hpA > 0 && hpB > 0 && events.length < 12) {
-      // Owner still takes hits, just fewer and weaker ones.
-      const aHits = aOwner ? Math.random() < 0.7 : bOwner ? Math.random() < 0.3 : Math.random() < 0.5;
-      const ownerHitting = (aHits && aOwner) || (!aHits && bOwner);
-      const ownerHit = (aHits && bOwner) || (!aHits && aOwner);
-      const dmg = ownerHitting ? 18 + Math.floor(Math.random() * 18)
-        : ownerHit ? 5 + Math.floor(Math.random() * 11)
-        : 8 + Math.floor(Math.random() * 25);
-      if (aHits) { hpB = bOwner ? Math.max(15, hpB - dmg) : hpB - dmg; events.push({ line: `${a} ${MOVES[Math.floor(Math.random() * MOVES.length)]} ${b} for **${dmg}** damage!`, hpA, hpB }); }
-      else { hpA = aOwner ? Math.max(15, hpA - dmg) : hpA - dmg; events.push({ line: `${b} ${MOVES[Math.floor(Math.random() * MOVES.length)]} ${a} for **${dmg}** damage!`, hpA, hpB }); }
-    }
-    // Guarantee the finish if the rounds ran out.
-    if ((aOwner && hpB > 0) || (bOwner && hpA > 0)) {
-      const dmg = aOwner ? hpB : hpA;
-      if (aOwner) hpB = 0; else hpA = 0;
-      const w = aOwner ? a : b; const l = aOwner ? b : a;
-      events.push({ line: `${w} ${MOVES[Math.floor(Math.random() * MOVES.length)]} ${l} for **${dmg}** damage!`, hpA, hpB });
+    if (aOwner || bOwner) {
+      // Owner always wins, but takes real damage getting there: final HP is a
+      // random 15-45, and every damage number matches the HP actually lost
+      // (no hits bouncing off a floor).
+      const owner = aOwner ? a : b;
+      const foe = aOwner ? b : a;
+      const ownerFinalHp = 15 + Math.floor(Math.random() * 31);
+      const splitDamage = (total, min, max) => {
+        const hits = [];
+        let left = total;
+        while (left > 0) {
+          let dmg = left <= max ? left : min + Math.floor(Math.random() * (max - min + 1));
+          if (left - dmg > 0 && left - dmg < min) dmg = left - min;
+          hits.push(dmg);
+          left -= dmg;
+        }
+        return hits;
+      };
+      const ownerHits = splitDamage(100, 18, 35);
+      const foeHits = splitDamage(100 - ownerFinalHp, 8, 20);
+      // Interleave the hits, with the owner's killing blow last.
+      const plan = [
+        ...ownerHits.slice(0, -1).map((dmg) => ({ byOwner: true, dmg })),
+        ...foeHits.map((dmg) => ({ byOwner: false, dmg })),
+      ].sort(() => Math.random() - 0.5);
+      plan.push({ byOwner: true, dmg: ownerHits[ownerHits.length - 1] });
+      for (const hit of plan) {
+        if (hit.byOwner) {
+          if (aOwner) hpB -= hit.dmg; else hpA -= hit.dmg;
+          events.push({ line: `${owner} ${MOVES[Math.floor(Math.random() * MOVES.length)]} ${foe} for **${hit.dmg}** damage!`, hpA, hpB });
+        } else {
+          if (aOwner) hpA -= hit.dmg; else hpB -= hit.dmg;
+          events.push({ line: `${foe} ${MOVES[Math.floor(Math.random() * MOVES.length)]} ${owner} for **${hit.dmg}** damage!`, hpA, hpB });
+        }
+      }
+    } else {
+      while (hpA > 0 && hpB > 0 && events.length < 12) {
+        const dmg = 8 + Math.floor(Math.random() * 25);
+        if (Math.random() < 0.5) { hpB -= dmg; events.push({ line: `${a} ${MOVES[Math.floor(Math.random() * MOVES.length)]} ${b} for **${dmg}** damage!`, hpA, hpB }); }
+        else { hpA -= dmg; events.push({ line: `${b} ${MOVES[Math.floor(Math.random() * MOVES.length)]} ${a} for **${dmg}** damage!`, hpA, hpB }); }
+      }
     }
     const winner = hpA > hpB ? a : b;
     const hpField = (e) => ({
