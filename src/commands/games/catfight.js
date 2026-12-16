@@ -21,8 +21,8 @@ module.exports = {
       const dmg = ownerHitting ? 18 + Math.floor(Math.random() * 18)
         : ownerHit ? 5 + Math.floor(Math.random() * 11)
         : 8 + Math.floor(Math.random() * 25);
-      if (aHits) { hpB = bOwner ? Math.max(10, hpB - dmg) : hpB - dmg; events.push({ line: `${a} ${MOVES[Math.floor(Math.random() * MOVES.length)]} ${b} for **${dmg}** damage!`, hpA, hpB }); }
-      else { hpA = aOwner ? Math.max(10, hpA - dmg) : hpA - dmg; events.push({ line: `${b} ${MOVES[Math.floor(Math.random() * MOVES.length)]} ${a} for **${dmg}** damage!`, hpA, hpB }); }
+      if (aHits) { hpB = bOwner ? Math.max(15, hpB - dmg) : hpB - dmg; events.push({ line: `${a} ${MOVES[Math.floor(Math.random() * MOVES.length)]} ${b} for **${dmg}** damage!`, hpA, hpB }); }
+      else { hpA = aOwner ? Math.max(15, hpA - dmg) : hpA - dmg; events.push({ line: `${b} ${MOVES[Math.floor(Math.random() * MOVES.length)]} ${a} for **${dmg}** damage!`, hpA, hpB }); }
     }
     // Guarantee the finish if the rounds ran out.
     if ((aOwner && hpB > 0) || (bOwner && hpA > 0)) {
