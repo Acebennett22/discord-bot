@@ -41,6 +41,6 @@ module.exports = {
       frame(shown.slice(0, half)),
       frame(shown, [{ name: '🏆 Winner', value: winnerMember ? `${winnerMember} wins ${prize}!` : `**${winner}** wins ${prize}!` }]),
     ];
-    return animateReply(interaction, frames);
+    return animateReply(interaction, frames, { content: members.map((m) => `${m}`).join(' ').slice(0, 1900), allowedMentions: { users: members.map((m) => m.id) } });
   },
 };

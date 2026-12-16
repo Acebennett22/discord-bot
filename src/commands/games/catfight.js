@@ -71,6 +71,6 @@ module.exports = {
       .addFields({ name: '🏆 Winner', value: `${winner} wins!` });
     const url = await fetchGif('punch');
     if (url) final.setImage(url);
-    return animateReply(interaction, [...frames.slice(0, 2), final]);
+    return animateReply(interaction, [...frames.slice(0, 2), final], { content: `${a} ${b}`, allowedMentions: { users: [a.id, b.id] } });
   },
 };

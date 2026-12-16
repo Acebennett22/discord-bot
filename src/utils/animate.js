@@ -27,10 +27,10 @@ function progressBar(value, max = 100, width = 10) {
 
 // Reply with frames[0], then edit through the rest (~1s apart, max 3 edits).
 // frames: array of payloads ({ embeds: [...] }) or embed builders.
-async function animateReply(interaction, frames, { delay = FRAME_MS } = {}) {
+async function animateReply(interaction, frames, { delay = FRAME_MS, content, allowedMentions } = {}) {
   const payloads = frames.slice(0, MAX_EDITS + 1)
     .map((f) => (f && f.embeds ? f : { embeds: [f] }));
-  await interaction.reply(payloads[0]);
+  await interaction.reply({ ...payloads[0], ...(content ? { content } : {}), ...(allowedMentions ? { allowedMentions } : {}) });
   for (const payload of payloads.slice(1)) {
     await sleep(delay);
     try { await interaction.editReply(payload); } catch { break; }
