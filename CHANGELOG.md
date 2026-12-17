@@ -6,6 +6,18 @@ in `package.json` is the source of truth for the current release — every
 version below must match a `package.json` version, and the dashboard
 `/version` page renders from this file.
 
+## [2.2.23] - 2026-12-17
+
+### Fixed
+- Audited the other commands for the same "Unknown interaction" fault:
+  /hug, /kiss, /steam, /linksteam, and the facts commands (/cat, /dog,
+  /history, /inspace, /iss) now defer before their external API calls.
+  revealReply is defer-aware too.
+
+### Deploy notes
+- Server needs `git pull` + restart BOTH the bot and the dashboard. No
+  `npm run deploy` (no slash-command changes), no `npm install`.
+
 ## [2.2.22] - 2026-12-17
 
 ### Fixed

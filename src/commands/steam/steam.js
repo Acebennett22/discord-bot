@@ -14,16 +14,17 @@ module.exports = {
   async execute(interaction) {
     const ephemeral = await ephemeralReplies(interaction.guildId);
     if (!steam.apiKey()) return interaction.reply({ephemeral, embeds: [errorEmbed('Steam not configured', 'No Steam API key is set in config.json (`steam.apiKey`). Get one free at steamcommunity.com/dev/apikey.')] });
+    await interaction.deferReply({ ephemeral }).catch(() => {});
     let steamId = null;
     const user = interaction.options.getUser('user');
     const input = interaction.options.getString('steam');
     if (input) steamId = await steam.resolveSteamId(input).catch(() => null);
     else steamId = await steam.getLinkedSteamId(user?.id || interaction.user.id);
     if (!steamId) {
-      return interaction.reply({ephemeral, embeds: [errorEmbed('No Steam profile', user ? `${user.tag} has not linked a Steam profile (use /linksteam).` : 'You have not linked a Steam profile yet — use /linksteam, or pass a Steam ID/vanity to this command.')] });
+      return interaction.editReply({ embeds: [errorEmbed('No Steam profile', user ? `${user.tag} has not linked a Steam profile (use /linksteam).` : 'You have not linked a Steam profile yet — use /linksteam, or pass a Steam ID/vanity to this command.')] });
     }
     const profile = await steam.getPlayerSummary(steamId).catch(() => null);
-    if (!profile) return interaction.reply({ephemeral, embeds: [errorEmbed('Profile not found', 'Steam returned no profile for that ID.')] });
+    if (!profile) return interaction.editReply({ embeds: [errorEmbed('Profile not found', 'Steam returned no profile for that ID.')] });
     const embed = infoEmbed(`🎮 ${profile.personaname}`, [
       `**Status:** ${PERSONA[profile.personastate] || 'Unknown'}`,
       profile.gameextrainfo ? `**Currently playing:** ${profile.gameextrainfo}` : null,
@@ -31,6 +32,6 @@ module.exports = {
       `**Profile:** https://steamcommunity.com/profiles/${profile.steamid}`,
     ].filter(Boolean).join('\n'));
     if (profile.avatarfull) embed.setThumbnail(profile.avatarfull);
-    return interaction.reply({ephemeral,  embeds: [embed] });
+    return interaction.editReply({  embeds: [embed] });
   },
 };

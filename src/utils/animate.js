@@ -57,7 +57,8 @@ async function revealReply(interaction, { intro, embed, gif, color } = {}) {
   const gifPromise = fetchGif(gif);
   const introEmbed = infoEmbed(intro?.title || '✨', intro?.text || '…');
   if (color) introEmbed.setColor(color);
-  await interaction.reply({ embeds: [introEmbed] });
+  if (interaction.deferred || interaction.replied) await interaction.editReply({ embeds: [introEmbed] });
+  else await interaction.reply({ embeds: [introEmbed] });
   const [url] = await Promise.all([gifPromise, sleep(900)]);
   if (url) embed.setImage(url);
   try { await interaction.editReply({ embeds: [embed] }); } catch { /* reply stands */ }
