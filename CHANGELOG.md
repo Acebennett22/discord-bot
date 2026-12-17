@@ -10,8 +10,10 @@ version below must match a `package.json` version, and the dashboard
 
 ### Added
 - Startup bot logs: on ready, the bot posts shard launching/finishing
-  embeds and the application-command reload messages to each server's
-  master log channel (servers with no master log channel get nothing).
+  embeds and the application-command reload messages to the single
+  channel set as `botLogChannelId` in config.json (unset = nothing
+  posted). Every error-level log entry also posts there and pings the
+  bot owner (`ownerId`).
 
 ### Deploy notes
 - Server needs `git pull` + restart BOTH the bot and the dashboard. No

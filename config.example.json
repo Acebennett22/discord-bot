@@ -12,6 +12,7 @@
   "guildId": "",
   "welcomeChannelId": "",
   "ownerId": "",
+  "botLogChannelId": "",
   "embedColor": "#5865F2",
   "music": {
     "maxQueueSize": 25

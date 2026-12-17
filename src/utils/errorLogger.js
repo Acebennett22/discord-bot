@@ -101,6 +101,8 @@ function scrubText(value) {
 }
 
 let currentShardId = null;
+let errorListener = null; // botLogs.notifyError, registered on ready
+function setErrorListener(fn) { errorListener = fn; }
 const retryQueue = []; // entries awaiting DB backfill
 
 function setShardId(id) { currentShardId = id; }
@@ -269,6 +271,7 @@ async function log({ level = 'error', shardId, guildId, commandName, userId, mes
   } else if (retryQueue.length < MAX_QUEUE) {
     retryQueue.push(entry);
   }
+  if (entry.level === 'error' && errorListener) errorListener(entry).catch(() => {});
   if (level === 'error') console.error(`[${entry.created_at}] ERROR ${entry.command_name ? `/${entry.command_name} ` : ''}${entry.message}`);
   else if (level === 'warn') writeWarnFile(entry);
   return entry;
@@ -278,4 +281,4 @@ function logError(message, context) { return log({ level: 'error', message, cont
 function logWarn(message, context) { return log({ level: 'warn', message, context }); }
 function logInfo(message, context) { return log({ level: 'info', message, context }); }
 
-module.exports = { log, logError, logWarn, logInfo, setShardId, flushQueue, retryQueue, purgeErrorLogs, scrubText };
+module.exports = { log, logError, logWarn, logInfo, setShardId, setErrorListener, flushQueue, retryQueue, purgeErrorLogs, scrubText };

@@ -1,9 +1,24 @@
-// Startup bot-log announcements (2.2.21): shard launch/finish and command
-// reload embeds, posted to each guild's master log channel on ready.
+// Bot-log announcements (2.2.21): shard launch/finish + command reload
+// embeds on startup, and an owner ping on every error-level log entry.
+// Both go ONLY to the single channel set in config.botLogChannelId —
+// unset means nothing is posted anywhere.
 const { EmbedBuilder } = require('discord.js');
-const { getLogChannels } = require('./logChannels');
+const config = require('./config');
+
+let clientRef = null;
+
+async function logChannel() {
+  const id = config.botLogChannelId;
+  if (!id || !clientRef) return null;
+  const channel = clientRef.channels.cache.get(id)
+    || await clientRef.channels.fetch(id).catch(() => null);
+  return channel?.isTextBased() ? channel : null;
+}
 
 async function announceStartup(client) {
+  clientRef = client;
+  const channel = await logChannel();
+  if (!channel) return;
   const shardId = client.shard?.ids?.[0] ?? 0;
   const shardCount = client.shard?.count ?? 1;
   const commandCount = client.commands?.size ?? 0;
@@ -21,13 +36,25 @@ async function announceStartup(client) {
     { embeds: [shardEmbed('Finishing shard', 'A shard just finished', 'Ready')] },
     { content: `Successfully reloaded ${commandCount} application (/) commands.` },
   ];
-  for (const guild of client.guilds.cache.values()) {
-    const { master } = await getLogChannels(guild.id).catch(() => ({ master: null }));
-    if (!master) continue;
-    const channel = guild.channels.cache.get(master) || await guild.channels.fetch(master).catch(() => null);
-    if (!channel?.isTextBased()) continue;
-    for (const msg of messages) await channel.send(msg).catch(() => {});
-  }
+  for (const msg of messages) await channel.send(msg).catch(() => {});
 }
 
-module.exports = { announceStartup };
+// Called by errorLogger for every error-level entry.
+async function notifyError(entry) {
+  const channel = await logChannel();
+  if (!channel) return;
+  const embed = new EmbedBuilder()
+    .setTitle('🚨 Bot error')
+    .setDescription(String(entry.message || 'Unknown error').slice(0, 2000))
+    .setColor(0xed4245)
+    .setTimestamp(new Date(entry.created_at || Date.now()));
+  if (entry.command_name) embed.addFields({ name: 'Command', value: `/${entry.command_name}`, inline: true });
+  if (entry.guild_id) embed.addFields({ name: 'Server ID', value: String(entry.guild_id), inline: true });
+  await channel.send({
+    content: config.ownerId ? `<@${config.ownerId}>` : undefined,
+    embeds: [embed],
+    allowedMentions: config.ownerId ? { users: [config.ownerId] } : { parse: [] },
+  }).catch(() => {});
+}
+
+module.exports = { announceStartup, notifyError };
