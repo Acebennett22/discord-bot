@@ -33,8 +33,8 @@ async function checkThreads(client) {
       const lastAt = lastMessage?.first()?.createdTimestamp || thread.createdTimestamp;
       if (Date.now() - lastAt < minutes * 60_000) continue;
       // Skip pinned threads.
-      const pinned = await thread.messages.fetchPinned().catch(() => null);
-      if (pinned?.size) continue;
+      const pinned = await thread.messages.fetchPins().catch(() => null);
+      if (pinned?.items?.length) continue;
       // Skip threads with recent staff activity (last message from staff
       // within the window = someone is still working it).
       const lastMsg = lastMessage?.first();
