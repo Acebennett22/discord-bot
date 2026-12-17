@@ -981,6 +981,153 @@
   // uses), instead of the raw `<t:1234567890:F>` text.
   if (window.AceBot && window.AceBot.renderTimestampMarkdown) window.AceBot.renderTimestampMarkdown(document);
 
+  // --- Full embed editor (2.2.28): Embeds page. Load any bot message by
+  // channel + message ID, edit the full creator-form field set, save in
+  // place (buttons on the message are never touched). Sent-embed list
+  // Edit buttons load straight into this editor; Copy ID copies the ID.
+  function initEmbedEditor() {
+    const loadForm = document.getElementById('embed-editor-load');
+    const form = document.getElementById('embed-editor-form');
+    if (!loadForm || !form) return;
+    const status = document.getElementById('embed-editor-status');
+    const fieldsBox = document.getElementById('embed-editor-fields');
+    const MAX_FIELDS = 25;
+    let loaded = null; // { channelId, messageId }
+
+    function addFieldRow(name, value, inline) {
+      if (fieldsBox.querySelectorAll('.embed-field').length >= MAX_FIELDS) {
+        AceBot.toast(`At most ${MAX_FIELDS} fields`, 'error');
+        return;
+      }
+      const row = document.createElement('div');
+      row.className = 'embed-field card card-block';
+      row.style.margin = '0 0 8px';
+      row.innerHTML = '<input type="text" data-f-name maxlength="256" placeholder="Field name" value="">'
+        + '<textarea data-f-value rows="2" maxlength="1024" placeholder="Field value"></textarea>'
+        + '<label class="toggle" style="margin:6px 0"><input type="checkbox" data-f-inline><span class="track"></span><span>Inline</span></label>'
+        + '<button class="btn ghost" type="button" data-remove-field>Remove field</button>';
+      row.querySelector('[data-f-name]').value = name || '';
+      row.querySelector('[data-f-value]').value = value || '';
+      row.querySelector('[data-f-inline]').checked = Boolean(inline);
+      fieldsBox.appendChild(row);
+    }
+    function fieldValues() {
+      const out = [];
+      fieldsBox.querySelectorAll('.embed-field').forEach((row) => {
+        out.push({
+          name: row.querySelector('[data-f-name]').value,
+          value: row.querySelector('[data-f-value]').value,
+          inline: row.querySelector('[data-f-inline]').checked,
+        });
+      });
+      return out;
+    }
+    const colorInput = form.querySelector('input[type="color"][name="color"]');
+    const colorHex = form.querySelector('input[name="colorHex"]');
+    if (colorInput && colorHex) {
+      colorInput.addEventListener('input', () => { colorHex.value = colorInput.value.toUpperCase(); });
+      colorHex.addEventListener('input', () => {
+        if (/^#?[0-9a-fA-F]{6}$/.test(colorHex.value)) colorInput.value = colorHex.value.startsWith('#') ? colorHex.value : '#' + colorHex.value;
+      });
+    }
+    document.getElementById('embed-editor-add-field').addEventListener('click', () => addFieldRow());
+    fieldsBox.addEventListener('click', (e) => {
+      if (e.target.closest('[data-remove-field]')) e.target.closest('.embed-field').remove();
+    });
+    document.getElementById('embed-editor-cancel').addEventListener('click', () => {
+      form.style.display = 'none';
+      loaded = null;
+      if (status) status.textContent = '';
+    });
+
+    async function loadEmbed(channelId, messageId) {
+      if (status) status.textContent = 'Loading…';
+      try {
+        const j = await AceBot.getJSON(api(`/embeds/message?channelId=${encodeURIComponent(channelId)}&messageId=${encodeURIComponent(messageId)}`));
+        const f = j.form || {};
+        for (const name of ['content', 'title', 'description', 'authorName', 'authorIcon', 'footerText', 'footerIcon', 'thumbnail', 'image']) {
+          if (form.elements[name]) form.elements[name].value = f[name] || '';
+        }
+        const color = /^#[0-9a-fA-F]{6}$/.test(f.color || '') ? f.color : '#5865F2';
+        if (colorInput) colorInput.value = color;
+        if (colorHex) colorHex.value = color.toUpperCase();
+        fieldsBox.innerHTML = '';
+        (f.fields || []).forEach((field) => addFieldRow(field.name, field.value, field.inline));
+        loaded = { channelId, messageId };
+        form.style.display = '';
+        if (status) status.textContent = j.hasEmbed
+          ? `Loaded embed from #${j.channelName} (message ${messageId})${j.embedCount > 1 ? ` — this message has ${j.embedCount} embeds; only the first is edited, the rest are kept.` : ''}`
+          : `That message has no embed yet — saving will add one (message ${messageId}).`;
+        form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      } catch (err) {
+        loaded = null;
+        form.style.display = 'none';
+        if (status) status.textContent = '❌ ' + err.message;
+        AceBot.toast('Failed: ' + err.message, 'error');
+      }
+    }
+
+    loadForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const fd = new FormData(loadForm);
+      loadEmbed(String(fd.get('channelId') || ''), String(fd.get('messageId') || '').trim());
+    });
+    // Sent-embed list: Edit loads into the editor, Copy ID copies.
+    document.addEventListener('click', (e) => {
+      const editBtn = e.target.closest('[data-edit-sent-embed]');
+      if (editBtn) {
+        const channelSel = document.getElementById('embed-editor-channel');
+        const messageInput = document.getElementById('embed-editor-message');
+        if (channelSel) channelSel.value = editBtn.dataset.eeChannel;
+        if (messageInput) messageInput.value = editBtn.dataset.eeMessage;
+        loadEmbed(editBtn.dataset.eeChannel, editBtn.dataset.eeMessage);
+        return;
+      }
+      const copyBtn = e.target.closest('[data-copy-message-id]');
+      if (copyBtn) {
+        const id = copyBtn.dataset.copyMessageId;
+        if (navigator.clipboard?.writeText) {
+          navigator.clipboard.writeText(id).then(
+            () => AceBot.toast('Message ID copied: ' + id),
+            () => AceBot.toast('Copy failed — message ID: ' + id, 'error'),
+          );
+        } else {
+          AceBot.toast('Message ID: ' + id);
+        }
+      }
+    });
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!loaded) return;
+      const fd = new FormData(form);
+      const btn = form.querySelector('button[type=submit]');
+      if (btn) btn.disabled = true;
+      try {
+        const res = await fetch(api('/embeds/message'), {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            channelId: loaded.channelId, messageId: loaded.messageId,
+            content: fd.get('content'), title: fd.get('title'), description: fd.get('description'),
+            color: fd.get('color'), authorName: fd.get('authorName'), authorIcon: fd.get('authorIcon'),
+            footerText: fd.get('footerText'), footerIcon: fd.get('footerIcon'),
+            thumbnail: fd.get('thumbnail'), image: fd.get('image'), fields: fieldValues(),
+          }),
+        });
+        const j = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(j.error || 'Save failed');
+        AceBot.toast('Embed updated');
+        if (status) status.textContent = `✅ Saved — message ${loaded.messageId} updated in place.`;
+      } catch (err) {
+        AceBot.toast('Failed: ' + err.message, 'error');
+        if (status) status.textContent = '❌ ' + err.message;
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    });
+  }
+  initEmbedEditor();
+
   // --- Embed Creator (1.15.31): shared composer, per-server page. ---
   // Same form + live preview as the staff page; the guild is fixed
   // (this page) and the channel select is server-rendered.

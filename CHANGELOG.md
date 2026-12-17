@@ -6,6 +6,29 @@ in `package.json` is the source of truth for the current release — every
 version below must match a `package.json` version, and the dashboard
 `/version` page renders from this file.
 
+## [2.2.28] - 2026-12-17
+
+### Added
+- Full embed editor on the dashboard Embeds page: every Embed Creator /
+  /embed create send is now tracked and listed (title, channel, message
+  ID, date) with Edit / Copy ID / Delete, and any bot message can be
+  loaded by channel + message ID and edited in place (content, title,
+  description, color, author, footer, thumbnail, image, fields) —
+  buttons on the message (e.g. reaction roles) are never touched.
+- Embed Creator now shows the message ID after sending.
+
+### Fixed
+- Reaction Roles "Edit embed" always failed with "Unknown mapping":
+  PATCH /reaction-roles/embed was shadowed by the
+  PATCH /reaction-roles/:mappingId route registered before it.
+- Built-embed edit failures from Discord are now reported instead of
+  being swallowed and shown as success.
+
+### Deploy notes
+- Server needs `git pull` + restart BOTH the bot and the dashboard. No
+  `npm run deploy`, no `npm install`. The embeds table self-heals on
+  startup.
+
 ## [2.2.27] - 2026-12-17
 
 ### Added

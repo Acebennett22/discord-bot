@@ -124,6 +124,23 @@ const AUTORESPONDERS_CREATE = `CREATE TABLE IF NOT EXISTS autoresponders (
   INDEX idx_autoresponders_guild (guild_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`;
 
+// The embeds table (2.2.28 self-heal) — tracked sent embeds (/embed create
+// + dashboard Embed Creator) for the dashboard Embeds editor. Same shape as
+// sql/schema.sql; existing installs get it here on startup.
+const EMBEDS_CREATE = `CREATE TABLE IF NOT EXISTS embeds (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  guild_id VARCHAR(32) NOT NULL,
+  message_id VARCHAR(32) NULL,
+  channel_id VARCHAR(32) NOT NULL,
+  embed_json JSON NOT NULL,
+  created_by VARCHAR(32) NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  INDEX idx_embeds_guild (guild_id, channel_id),
+  INDEX idx_embeds_message (guild_id, message_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`;
+
 // The sticky_messages table (1.15.15) — same self-heal as autoresponders:
 // CREATE TABLE IF NOT EXISTS in sql/schema.sql only runs on fresh installs
 // (the wizard), so existing installs get the table here on startup.
@@ -345,6 +362,11 @@ async function runMigrations(dbName) {
     await pool.execute(AUTORESPONDERS_CREATE);
   } catch (err) {
     console.warn('[db] Migration: could not ensure autoresponders table:', err.message);
+  }
+  try {
+    await pool.execute(EMBEDS_CREATE);
+  } catch (err) {
+    console.warn('[db] Migration: could not ensure embeds table:', err.message);
   }
   try {
     await pool.execute(STICKY_MESSAGES_CREATE);

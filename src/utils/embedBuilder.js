@@ -105,4 +105,41 @@ function buildEmbed(input) {
   return { content: content || undefined, embeds: [embed] };
 }
 
-module.exports = { buildEmbed, LIMITS, DEFAULT_COLOR };
+// --- Full embed editor (2.2.28) -------------------------------------------
+// Convert a live Discord embed object (REST shape) into the creator-form
+// shape buildEmbed() accepts, so any bot message can be loaded into the
+// editor. Unknown embed parts (url, timestamp) are NOT in the form; the
+// save path re-attaches them via mergeEditedEmbed().
+function discordEmbedToForm(embed) {
+  const e = embed && typeof embed === 'object' ? embed : {};
+  return {
+    title: e.title || '',
+    description: e.description || '',
+    color: typeof e.color === 'number' ? `#${e.color.toString(16).padStart(6, '0')}` : '#5865F2',
+    authorName: e.author?.name || '',
+    authorIcon: e.author?.icon_url || '',
+    footerText: e.footer?.text || '',
+    footerIcon: e.footer?.icon_url || '',
+    thumbnail: e.thumbnail?.url || '',
+    image: e.image?.url || '',
+    fields: Array.isArray(e.fields)
+      ? e.fields.slice(0, LIMITS.fields).map((f) => ({ name: f.name || '', value: f.value || '', inline: Boolean(f.inline) }))
+      : [],
+  };
+}
+
+// Build the PATCH payload for editing a live message: the form wins for
+// every editable part, the original embed's url/timestamp (and author url)
+// survive, and components are never included — omitting them leaves the
+// message's buttons (e.g. reaction roles) untouched.
+function mergeEditedEmbed(existingEmbed, input) {
+  const payload = buildEmbed(input);
+  const embed = payload.embeds[0];
+  const old = existingEmbed && typeof existingEmbed === 'object' ? existingEmbed : {};
+  if (old.url) embed.url = old.url;
+  if (old.timestamp) embed.timestamp = old.timestamp;
+  if (embed.author && old.author?.url) embed.author.url = old.author.url;
+  return { content: payload.content ?? '', embeds: [embed] };
+}
+
+module.exports = { buildEmbed, discordEmbedToForm, mergeEditedEmbed, LIMITS, DEFAULT_COLOR };

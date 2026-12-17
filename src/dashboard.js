@@ -1597,8 +1597,101 @@ app.post('/api/guilds/:id/inviterewards/:invites/remove', requireAuth, requireGu
   res.json({ ok: true });
 });
 
-// --- Built embeds API (1.7.8) ----------------------------------------------------
-// Edit (form) or delete a built embed — updates the stored JSON and the
+// --- Built / sent embeds API (1.7.8, full editor 2.2.28) ----------------------
+// The Embeds page lists every tracked sent embed (/embed create + dashboard
+// Embed Creator sends, stored in the embeds table) and can edit ANY bot
+// message by channel + message ID: the embed is loaded live from Discord,
+// edited in the creator-form shape, and PATCHed back in place. Components
+// are never sent in the PATCH, so reaction-role buttons survive an edit.
+
+// Creator-form shape from a request body, for tracking + editing.
+function embedFormFromBody(body) {
+  const b = body || {};
+  return {
+    content: b.content || '', title: b.title || '', description: b.description || '',
+    color: b.color || '#5865F2', authorName: b.authorName || '', authorIcon: b.authorIcon || '',
+    footerText: b.footerText || '', footerIcon: b.footerIcon || '',
+    thumbnail: b.thumbnail || '', image: b.image || '',
+    fields: Array.isArray(b.fields) ? b.fields : [],
+  };
+}
+
+// Track a sent embed so it shows on the Embeds page. Best-effort: a DB
+// hiccup must never turn a successful Discord send into an error.
+async function trackSentEmbed(guildId, channelId, messageId, body, actor) {
+  try {
+    const { upsertEmbedByMessage } = require('./utils/customEmbeds');
+    await upsertEmbedByMessage(guildId, channelId, messageId, embedFormFromBody(body), actor || null);
+  } catch (e) { console.warn('[dashboard] could not track sent embed:', e.message); }
+}
+
+// Validate channel + message IDs and that the channel is a text channel in
+// this guild. Returns { channel } or { error, status }.
+async function resolveEmbedTarget(guildId, channelId, messageId) {
+  if (!channelId || !/^\d{17,20}$/.test(String(channelId))) return { status: 400, error: 'Pick a text channel.' };
+  if (!messageId || !/^\d{17,20}$/.test(String(messageId))) return { status: 400, error: 'Enter a message ID (17–20 digits).' };
+  const { channels } = await guildChannelsRoles(guildId).catch(() => ({ channels: [] }));
+  const channel = channels.find((c) => c.id === String(channelId) && c.type === 0);
+  if (!channel) return { status: 400, error: 'That channel does not exist in this server (or is not a text channel).' };
+  return { channel };
+}
+
+// Fetch a bot-authored message for editing. Returns { message } or
+// { error, status } — only the bot's own messages can be edited.
+async function fetchBotMessage(channelId, messageId) {
+  const msg = await discordApi.get(`/channels/${channelId}/messages/${messageId}`, { headers: botHeaders() }).catch(() => null);
+  if (!msg?.data) return { status: 404, error: 'That message does not exist in that channel.' };
+  if (msg.data.author?.id !== config.clientId) return { status: 400, error: "That message wasn't posted by the bot — only the bot's own embeds can be edited." };
+  return { message: msg.data };
+}
+
+// Load any bot message's embed by ID (2.2.28).
+app.get('/api/guilds/:id/embeds/message', requireAuth, requireGuildAccess, async (req, res) => {
+  const { channelId, messageId } = req.query || {};
+  const target = await resolveEmbedTarget(req.params.id, channelId, messageId);
+  if (target.error) return res.status(target.status).json({ error: target.error });
+  const found = await fetchBotMessage(channelId, messageId);
+  if (found.error) return res.status(found.status).json({ error: found.error });
+  const embed = (found.message.embeds || [])[0] || null;
+  const { discordEmbedToForm } = require('./utils/embedBuilder');
+  res.json({
+    ok: true, channelId: String(channelId), channelName: target.channel.name, messageId: String(messageId),
+    hasEmbed: Boolean(embed), embedCount: (found.message.embeds || []).length,
+    form: { content: found.message.content || '', ...discordEmbedToForm(embed) },
+  });
+});
+
+// Save an edit to any bot message by ID (2.2.28). Only content + the first
+// embed are replaced; buttons/components are left exactly as they are.
+app.patch('/api/guilds/:id/embeds/message', requireAuth, requireGuildAccess, async (req, res) => {
+  const guildId = req.params.id;
+  const { channelId, messageId } = req.body || {};
+  const target = await resolveEmbedTarget(guildId, channelId, messageId);
+  if (target.error) return res.status(target.status).json({ error: target.error });
+  const found = await fetchBotMessage(channelId, messageId);
+  if (found.error) return res.status(found.status).json({ error: found.error });
+  const { mergeEditedEmbed } = require('./utils/embedBuilder');
+  let payload;
+  try {
+    payload = mergeEditedEmbed((found.message.embeds || [])[0], embedFormFromBody(req.body));
+  } catch (e) {
+    return res.status(400).json({ error: e.message });
+  }
+  // Extra embeds beyond the first are kept as-is.
+  const extra = (found.message.embeds || []).slice(1);
+  if (extra.length) payload.embeds = [...payload.embeds, ...extra];
+  try {
+    await discordApi.patch(`/channels/${channelId}/messages/${messageId}`, payload, { headers: botHeaders() });
+  } catch (e) {
+    const detail = e.response?.data?.message || e.message || 'unknown error';
+    return res.status(502).json({ error: `Discord refused the embed update (${detail}).` });
+  }
+  await trackSentEmbed(guildId, String(channelId), String(messageId), req.body, actorId(req));
+  await staffUtils.audit(actorId(req), 'embed.edit', String(messageId), `guild=${guildId} channel=${channelId}`).catch(() => {});
+  res.json({ ok: true, channelId: String(channelId), messageId: String(messageId) });
+});
+
+// Edit (form) or delete a tracked embed — updates the stored JSON and the
 // live Discord message via the REST API.
 app.post('/api/guilds/:id/embeds/:messageId/edit', requireAuth, requireGuildAccess, async (req, res) => {
   const { title, description, color } = req.body || {};
@@ -1611,10 +1704,16 @@ app.post('/api/guilds/:id/embeds/:messageId/edit', requireAuth, requireGuildAcce
   if (title !== undefined) data.title = String(title).slice(0, 256);
   if (description !== undefined) data.description = String(description).slice(0, 4096);
   if (color !== undefined && (/^#[0-9a-fA-F]{6}$/.test(color) || color === '')) data.color = color || data.color;
+  try {
+    await discordApi.patch(`/channels/${row.channel_id}/messages/${row.message_id}`, {
+      embeds: [buildEmbedFromData(data).toJSON()],
+    }, { headers: botHeaders() });
+  } catch (e) {
+    // 2.2.28: this failure used to be swallowed and reported as success.
+    const detail = e.response?.data?.message || e.message || 'unknown error';
+    return res.status(502).json({ error: `Discord refused the embed update (${detail}).` });
+  }
   await updateEmbed(row.id, req.params.id, data);
-  await discordApi.patch(`/channels/${row.channel_id}/messages/${row.message_id}`, {
-    embeds: [buildEmbedFromData(data).toJSON()],
-  }, { headers: botHeaders() }).catch(() => {});
   res.json({ ok: true });
 });
 
@@ -1624,6 +1723,7 @@ app.post('/api/guilds/:id/embeds/:messageId/delete', requireAuth, requireGuildAc
   if (!row) return res.status(404).json({ error: 'Embed not found in this server.' });
   await deleteEmbed(row.id, req.params.id);
   await discordApi.delete(`/channels/${row.channel_id}/messages/${row.message_id}`, { headers: botHeaders() }).catch(() => {});
+  await staffUtils.audit(actorId(req), 'embed.delete', String(row.message_id), `guild=${req.params.id} channel=${row.channel_id}`).catch(() => {});
   res.json({ ok: true });
 });
 
@@ -1653,7 +1753,9 @@ app.post('/api/guilds/:id/embed-creator', requireAuth, requireGuildAccess, async
   if (!channel) return res.status(400).json({ error: 'That channel does not exist in this server (or is not a text channel).' });
   try {
     const msg = await discordApi.post(`/channels/${channelId}/messages`, payload, { headers: botHeaders() });
-    await staffUtils.audit(req.session.user.id, 'embed.send', channelId, `guild=${guildId} msg=${msg.data.id} title=${payload.embeds[0].title || '(no title)'}`);
+    // 2.2.28: track the send so it lists on the Embeds page for editing.
+    await trackSentEmbed(guildId, channelId, msg.data.id, req.body, actorId(req));
+    await staffUtils.audit(actorId(req), 'embed.send', channelId, `guild=${guildId} msg=${msg.data.id} title=${payload.embeds[0].title || '(no title)'}`).catch(() => {});
     res.json({ ok: true, messageId: msg.data.id, channelId, channelName: channel.name });
   } catch (e) {
     const detail = e.response?.data?.message || e.message;
@@ -1761,6 +1863,49 @@ app.post('/api/guilds/:id/reaction-roles', requireAuth, requireGuildAccess, asyn
   }
   const saved = results.filter((r) => r.ok).length;
   res.json({ ok: true, results, saved, failed: results.length - saved });
+});
+
+// NOTE (2.2.28): the /reaction-roles/embed routes below MUST stay above
+// the /reaction-roles/:mappingId routes — Express matches in order, and
+// PATCH .../embed was captured as mappingId="embed", failing every
+// reaction-role embed save with "Unknown mapping."
+// Read a reaction-role message's live embed for editing (2.2.1).
+// Reaction-role messages were posted by /reactionroles-setup, so they are
+// NOT in the built-embeds table — the embed is read live from Discord
+// instead of from stored data. Returns { hasEmbed: false } for a
+// plain-text message.
+app.get('/api/guilds/:id/reaction-roles/embed', requireAuth, requireGuildAccess, async (req, res) => {
+  const { channelId, messageId } = req.query || {};
+  if (!channelId || !/^\d{17,20}$/.test(String(channelId))) return res.status(400).json({ error: 'Pick a text channel.' });
+  if (!messageId || !/^\d{17,20}$/.test(String(messageId))) return res.status(400).json({ error: 'Enter a message ID (17–20 digits).' });
+  const { getReactionRoleEmbed } = require('./utils/reactionRoles');
+  try {
+    const result = await getReactionRoleEmbed({ channelId, messageId, botUserId: config.clientId }, reactionRolesDiscord());
+    res.json({ ok: true, ...result });
+  } catch (e) {
+    return res.status(e.status || 400).json({ error: e.message });
+  }
+});
+
+// Edit a reaction-role message's embed in place (2.2.1): title, description
+// and color, the same three fields as the Built embeds editor. Only the
+// embed is replaced — the message's buttons (components) are never
+// touched, so the panel keeps working as a reaction-role message.
+app.patch('/api/guilds/:id/reaction-roles/embed', requireAuth, requireGuildAccess, async (req, res) => {
+  const guildId = req.params.id;
+  const { channelId, messageId, title, description, color } = req.body || {};
+  if (!channelId || !/^\d{17,20}$/.test(String(channelId))) return res.status(400).json({ error: 'Pick a text channel.' });
+  if (!messageId || !/^\d{17,20}$/.test(String(messageId))) return res.status(400).json({ error: 'Enter a message ID (17–20 digits).' });
+  const { updateReactionRoleEmbed } = require('./utils/reactionRoles');
+  try {
+    await updateReactionRoleEmbed({ channelId, messageId, title, description, color, botUserId: config.clientId }, reactionRolesDiscord());
+  } catch (e) {
+    if (e.status) return res.status(e.status).json({ error: e.message });
+    const detail = e.response?.data?.message || e.message || 'unknown error';
+    return res.status(502).json({ error: `Discord refused the embed update (${detail}).` });
+  }
+  await staffUtils.audit(req.session.user.id, 'reaction-role.embed-edit', messageId, `guild=${guildId} channel=${channelId}`).catch(() => {});
+  res.json({ ok: true, messageId, channelId });
 });
 
 // Remove one reaction-role mapping (1.15.33). Deletes the row, then refreshes
@@ -1878,45 +2023,6 @@ app.post('/api/guilds/:id/reaction-roles/refresh', requireAuth, requireGuildAcce
   }
   await staffUtils.audit(req.session.user.id, 'reaction-role.refresh', messageId, `guild=${guildId} channel=${channelId} count=${mappings.length}`).catch(() => {});
   res.json({ ok: true, count: mappings.length, messageId });
-});
-
-// Read a reaction-role message's live embed for editing (2.2.1).
-// Reaction-role messages were posted by /reactionroles-setup, so they are
-// NOT in the built-embeds table — the embed is read live from Discord
-// instead of from stored data. Returns { hasEmbed: false } for a
-// plain-text message.
-app.get('/api/guilds/:id/reaction-roles/embed', requireAuth, requireGuildAccess, async (req, res) => {
-  const { channelId, messageId } = req.query || {};
-  if (!channelId || !/^\d{17,20}$/.test(String(channelId))) return res.status(400).json({ error: 'Pick a text channel.' });
-  if (!messageId || !/^\d{17,20}$/.test(String(messageId))) return res.status(400).json({ error: 'Enter a message ID (17–20 digits).' });
-  const { getReactionRoleEmbed } = require('./utils/reactionRoles');
-  try {
-    const result = await getReactionRoleEmbed({ channelId, messageId, botUserId: config.clientId }, reactionRolesDiscord());
-    res.json({ ok: true, ...result });
-  } catch (e) {
-    return res.status(e.status || 400).json({ error: e.message });
-  }
-});
-
-// Edit a reaction-role message's embed in place (2.2.1): title, description
-// and color, the same three fields as the Built embeds editor. Only the
-// embed is replaced — the message's buttons (components) are never
-// touched, so the panel keeps working as a reaction-role message.
-app.patch('/api/guilds/:id/reaction-roles/embed', requireAuth, requireGuildAccess, async (req, res) => {
-  const guildId = req.params.id;
-  const { channelId, messageId, title, description, color } = req.body || {};
-  if (!channelId || !/^\d{17,20}$/.test(String(channelId))) return res.status(400).json({ error: 'Pick a text channel.' });
-  if (!messageId || !/^\d{17,20}$/.test(String(messageId))) return res.status(400).json({ error: 'Enter a message ID (17–20 digits).' });
-  const { updateReactionRoleEmbed } = require('./utils/reactionRoles');
-  try {
-    await updateReactionRoleEmbed({ channelId, messageId, title, description, color, botUserId: config.clientId }, reactionRolesDiscord());
-  } catch (e) {
-    if (e.status) return res.status(e.status).json({ error: e.message });
-    const detail = e.response?.data?.message || e.message || 'unknown error';
-    return res.status(502).json({ error: `Discord refused the embed update (${detail}).` });
-  }
-  await staffUtils.audit(req.session.user.id, 'reaction-role.embed-edit', messageId, `guild=${guildId} channel=${channelId}`).catch(() => {});
-  res.json({ ok: true, messageId, channelId });
 });
 
 // --- Temp VC hubs API (1.16.17) ----------------------------------------------
@@ -4160,6 +4266,7 @@ app.post('/api/staff/embed-creator', requireStaffWrite, async (req, res) => {
     // staff/admin AFTER the message was posted (user retried, duplicates,
     // no audit row). The audit is best-effort so a logging failure can
     // never turn a successful send into a 400 either.
+    await trackSentEmbed(guildId, channelId, msg.data.id, req.body, actorId(req));
     await staffUtils.audit(actorId(req), 'embed.send', channelId, `guild=${guildId} msg=${msg.data.id} title=${payload.embeds[0].title || '(no title)'}`).catch(() => {});
     res.json({ ok: true, messageId: msg.data.id, channelId, channelName: channel.name });
   } catch (e) {

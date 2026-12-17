@@ -161,7 +161,7 @@ window.AceBotEmbedCreator = (function () {
           footerText: fd.get('footerText'), footerIcon: fd.get('footerIcon'),
           thumbnail: fd.get('thumbnail'), image: fd.get('image'), fields: fieldValues(),
         });
-        if (eResult) eResult.textContent = `✅ Sent to #${r.channelName}.`;
+        if (eResult) eResult.textContent = `✅ Sent to #${r.channelName}. Message ID: ${r.messageId} — edit it anytime on the Embeds page.`;
         AceBot.toast(`Embed sent to #${r.channelName}`);
         // Sensible reset: clear the composed embed, keep server + channel
         // so another embed can go to the same place right away.

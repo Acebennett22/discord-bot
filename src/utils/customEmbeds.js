@@ -14,7 +14,16 @@ function buildEmbedFromData(data) {
     if (/^#[0-9a-fA-F]{6}$/.test(color)) embed.setColor(color);
   }
   if (data.image && /^https?:\/\//.test(data.image)) embed.setImage(data.image);
-  if (data.footer) embed.setFooter({ text: data.footer.slice(0, 2048) });
+  if (data.thumbnail && /^https?:\/\//.test(data.thumbnail)) embed.setThumbnail(data.thumbnail);
+  // 2.2.28: creator-form shape (authorName/footerText/fields) alongside the
+  // original /embed shape (footer) — tracked Embed Creator sends use these.
+  if (data.authorName) embed.setAuthor({ name: String(data.authorName).slice(0, 256), iconURL: /^https?:\/\//.test(data.authorIcon || '') ? data.authorIcon : undefined });
+  const footerText = data.footerText || data.footer;
+  if (footerText) embed.setFooter({ text: String(footerText).slice(0, 2048), iconURL: /^https?:\/\//.test(data.footerIcon || '') ? data.footerIcon : undefined });
+  if (Array.isArray(data.fields) && data.fields.length) {
+    embed.addFields(data.fields.slice(0, 25).filter((f) => f && f.name && f.value)
+      .map((f) => ({ name: String(f.name).slice(0, 256), value: String(f.value).slice(0, 1024), inline: Boolean(f.inline) })));
+  }
   embed.setTimestamp();
   return embed;
 }
@@ -63,4 +72,19 @@ async function deleteEmbed(id, guildId) {
   return (res?.affectedRows || 0) > 0;
 }
 
-module.exports = { buildEmbedFromData, saveEmbed, getEmbed, getEmbedByMessage, listEmbeds, updateEmbed, deleteEmbed };
+// 2.2.28: track a sent/edited embed by message — insert if new, refresh the
+// stored JSON + channel if this message is already tracked (creator sends,
+// edit-by-message-ID). No unique key on (guild_id, message_id) in the
+// shipped schema, so this is read-then-write.
+async function upsertEmbedByMessage(guildId, channelId, messageId, data, createdBy) {
+  if (!db.isEnabled()) return null;
+  const existing = await getEmbedByMessage(guildId, messageId).catch(() => null);
+  if (existing) {
+    await db.query('UPDATE embeds SET channel_id = ?, embed_json = ? WHERE id = ? AND guild_id = ?',
+      [channelId, JSON.stringify(data), existing.id, guildId]);
+    return existing.id;
+  }
+  return saveEmbed(guildId, channelId, messageId, data, createdBy);
+}
+
+module.exports = { buildEmbedFromData, saveEmbed, getEmbed, getEmbedByMessage, listEmbeds, updateEmbed, deleteEmbed, upsertEmbedByMessage };
