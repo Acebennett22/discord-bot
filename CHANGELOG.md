@@ -6,6 +6,20 @@ in `package.json` is the source of truth for the current release — every
 version below must match a `package.json` version, and the dashboard
 `/version` page renders from this file.
 
+## [2.2.19] - 2026-12-17
+
+### Fixed
+- /catfight could fail with "Unknown interaction" when the GIF fetch took
+  too long; it now defers the reply first.
+- Replaced deprecated MessageManager#fetchPinned() with fetchPins() in the
+  thread auto-archiver.
+- Raised the client's max event listeners so the many feature modules no
+  longer trigger MaxListenersExceededWarning on startup.
+
+### Deploy notes
+- Server needs `git pull` + restart BOTH the bot and the dashboard. No
+  `npm run deploy` (no slash-command changes), no `npm install`.
+
 ## [2.2.18] - 2026-12-16
 
 ### Changed
