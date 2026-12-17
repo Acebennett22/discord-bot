@@ -30,7 +30,9 @@ function progressBar(value, max = 100, width = 10) {
 async function animateReply(interaction, frames, { delay = FRAME_MS, content, allowedMentions } = {}) {
   const payloads = frames.slice(0, MAX_EDITS + 1)
     .map((f) => (f && f.embeds ? f : { embeds: [f] }));
-  await interaction.reply({ ...payloads[0], ...(content ? { content } : {}), ...(allowedMentions ? { allowedMentions } : {}) });
+  // Defer first so slow GIF fetches before this call can't expire the token.
+  if (!interaction.deferred && !interaction.replied) await interaction.deferReply().catch(() => {});
+  await interaction.editReply({ ...payloads[0], ...(content ? { content } : {}), ...(allowedMentions ? { allowedMentions } : {}) });
   for (const payload of payloads.slice(1)) {
     await sleep(delay);
     try { await interaction.editReply(payload); } catch { break; }

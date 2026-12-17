@@ -8,6 +8,7 @@ module.exports = {
     .addUserOption((o) => o.setName('user').setDescription('First fighter').setRequired(true))
     .addUserOption((o) => o.setName('user2').setDescription('Second fighter (defaults to you)')),
   async execute(interaction) {
+    await interaction.deferReply().catch(() => {});
     const a = interaction.options.getUser('user');
     const b = interaction.options.getUser('user2') || interaction.user;
     let hpA = 100; let hpB = 100; const events = [];
