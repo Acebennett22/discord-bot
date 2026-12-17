@@ -6,6 +6,24 @@ in `package.json` is the source of truth for the current release — every
 version below must match a `package.json` version, and the dashboard
 `/version` page renders from this file.
 
+## [2.2.27] - 2026-12-17
+
+### Added
+- Exclusive reaction roles: a mapping marked exclusive swaps instead of
+  stacking — picking one removes the member's other exclusive roles on
+  the same message (one color at a time), and clicking the current pick
+  again clears it. Existing menus are unchanged (default off).
+- `/reactionroles-setup` gains `exclusive` and `description` options, so
+  a color-picker embed can be posted in one command; `/reactionroles-add`
+  gains `exclusive` too.
+- Dashboard Reaction Roles page: exclusive checkbox on add + edit, and a
+  🎨 exclusive badge in the list.
+- `reaction_roles.exclusive` column (self-healing migration on startup).
+
+### Deploy notes
+- Server needs `git pull` + restart BOTH the bot and the dashboard, then
+  `npm run deploy` once (new command options). No `npm install`.
+
 ## [2.2.26] - 2026-12-17
 
 ### Fixed

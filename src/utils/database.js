@@ -85,6 +85,9 @@ const MISSING_COLUMNS = [
   ['guild_settings', 'ephemeral_commands', 'TINYINT(1) NULL'],
   // 2.2.16: NSFW auto-delete minutes (0 = never, the default).
   ['guild_settings', 'nsfw_delete_minutes', 'INT NOT NULL DEFAULT 0'],
+  // 2.2.27: exclusive reaction roles (picking one removes the others on
+  // the same message — e.g. a color picker). Default 0 = old toggle.
+  ['reaction_roles', 'exclusive', 'TINYINT(1) NOT NULL DEFAULT 0'],
   // 2.0.0 (H-02): scheduler retry/dead-letter + atomic claim columns.
   ['scheduled_messages', 'attempts', 'INT UNSIGNED NOT NULL DEFAULT 0'],
   ['scheduled_messages', 'last_error', 'VARCHAR(500) NULL'],

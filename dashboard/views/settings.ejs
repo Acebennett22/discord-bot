@@ -644,7 +644,7 @@
 
     <% if (module === 'reactionroles') { %>
     <h1>Reaction Roles</h1>
-    <p class="muted">Mappings live in the <code>reaction_roles</code> MySQL table. Add one below, or with <code>/reactionroles-setup</code>, <code>/reactionroles-add</code>, <code>/reactionroles-remove</code> and <code>/reactionroles-list</code> in Discord. Requirements (required role, minimum days in server, minimum leveling level) are set with <code>/reactionroles-add</code> — members who miss one get an ephemeral message naming exactly what they missed.</p>
+    <p class="muted">Mappings live in the <code>reaction_roles</code> MySQL table. Add one below, or with <code>/reactionroles-setup</code>, <code>/reactionroles-add</code>, <code>/reactionroles-remove</code> and <code>/reactionroles-list</code> in Discord. Exclusive mappings (e.g. a color picker) swap instead of stacking: picking one removes the member's other exclusive roles on that message, and clicking the current pick again clears it. Requirements (required role, minimum days in server, minimum leveling level) are set with <code>/reactionroles-add</code> — members who miss one get an ephemeral message naming exactly what they missed.</p>
     <div id="reaction-roles-list">
     <% if (reactionRoleMappings.length) { %>
       <p><label><input type="checkbox" id="rr-select-all"> Select all</label>
@@ -671,7 +671,7 @@
       <% groupRows.forEach(m => { const mIsCustom = /^<a?:\w+:\d+>$/.test(m.emoji || ''); %>
         <div class="card card-block" style="margin-bottom:8px">
           <label><input type="checkbox" class="rr-select" value="<%= m.id %>"></label>
-          #<%= channels.find(c => c.id === m.channel_id)?.name || m.channel_id %> · <%= roles.find(r => r.id === m.role_id)?.name || m.role_id %> · <%= m.emoji %>
+          #<%= channels.find(c => c.id === m.channel_id)?.name || m.channel_id %> · <%= roles.find(r => r.id === m.role_id)?.name || m.role_id %> · <%= m.emoji %><%= m.exclusive ? ' · 🎨 exclusive' : '' %>
           <button class="btn btn-sm" type="button" data-edit-reaction-role="<%= m.id %>">Edit</button>
           <button class="btn btn-sm" type="button" data-remove-reaction-role="<%= m.id %>">Remove</button><br>
           <span class="muted">Requirements: <%= m.required_role_id ? `needs <@&${m.required_role_id}> · ` : '' %><%= (m.min_days_in_server !== null && m.min_days_in_server !== undefined) ? `${m.min_days_in_server}d+ in server · ` : '' %><%= (m.min_level !== null && m.min_level !== undefined) ? `level ${m.min_level}+` : '' %><%= (!m.required_role_id && m.min_days_in_server === null && m.min_level === null) ? 'none' : '' %></span>
@@ -694,6 +694,7 @@
             <select id="rr-edit-role-<%= m.id %>">
               <% roles.filter(r => r.id !== guild.id).forEach(r => { %><option value="<%= r.id %>" <%= m.role_id === r.id ? 'selected' : '' %>><%= r.name %></option><% }); %>
             </select>
+            <label><input type="checkbox" id="rr-edit-exclusive-<%= m.id %>" <%= m.exclusive ? 'checked' : '' %>> Exclusive — picking this removes other exclusive roles on this message (e.g. colors)</label>
             <br><button class="btn btn-sm" type="button" data-save-reaction-role-edit="<%= m.id %>">Save changes</button>
             <button class="btn btn-sm ghost" type="button" data-cancel-reaction-role-edit="<%= m.id %>">Cancel</button>
           </div>
@@ -725,6 +726,7 @@
       <select name="roleId" required>
         <% roles.filter(r => r.id !== guild.id).forEach(r => { %><option value="<%= r.id %>"><%= r.name %></option><% }); %>
       </select>
+      <label><input type="checkbox" name="exclusive"> Exclusive — picking this removes other exclusive roles on this message (e.g. colors)</label>
       <button class="btn btn-sm" type="button" data-rr-remove style="display:none">Remove this row</button>
       </div>
       </div>

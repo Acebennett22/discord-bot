@@ -894,7 +894,7 @@ app.get('/guilds/:id/:module', requireAuth, requireGuildAccess, async (req, res)
     const countingRows = await db.query('SELECT * FROM counting_settings WHERE guild_id = ?', [id]) || [];
     countingSettings = countingRows[0] || null;
     birthdays = await db.query('SELECT user_id, month, day, year FROM birthdays WHERE guild_id = ? ORDER BY month, day LIMIT 50', [id]) || [];
-    reactionRoleMappings = await db.query('SELECT id, message_id, channel_id, emoji, role_id, required_role_id, min_days_in_server, min_level FROM reaction_roles WHERE guild_id = ? ORDER BY message_id', [id]) || [];
+    reactionRoleMappings = await db.query('SELECT id, message_id, channel_id, emoji, role_id, required_role_id, min_days_in_server, min_level, exclusive FROM reaction_roles WHERE guild_id = ? ORDER BY message_id', [id]) || [];
     // Analytics (1.3.4) + giveaways (1.3.1) — only queried for their tabs.
     if (module === 'analytics') {
       const analytics = require('./utils/analytics');
@@ -1699,7 +1699,7 @@ app.post('/api/guilds/:id/reaction-roles', requireAuth, requireGuildAccess, asyn
   // guild — the pickers only offer those, but the ids come from the client.
   const { channels, roles } = await guildChannelsRoles(guildId).catch(() => ({ channels: [], roles: [] }));
   const rows = rawRows.map((raw) => {
-    const { channelId, messageId, roleId, emojiCustom, emojiUnicode } = raw || {};
+    const { channelId, messageId, roleId, emojiCustom, emojiUnicode, exclusive } = raw || {};
     if (!channelId || !/^\d{17,20}$/.test(String(channelId))) return { error: 'Pick a text channel.' };
     if (!messageId || !/^\d{17,20}$/.test(String(messageId))) return { error: 'Enter a message ID (17–20 digits).' };
     if (!roleId || !/^\d{17,20}$/.test(String(roleId))) return { error: 'Pick a role.' };
@@ -1714,7 +1714,7 @@ app.post('/api/guilds/:id/reaction-roles', requireAuth, requireGuildAccess, asyn
     const role = roles.find((r) => r.id === roleId);
     if (!role) return { error: 'That role does not exist in this server.' };
     if (role.id === guildId) return { error: 'The @everyone role cannot be a reaction role.' };
-    return { channelId, messageId, roleId, emoji, channelName: channel.name, roleName: role.name };
+    return { channelId, messageId, roleId, emoji, exclusive: !!exclusive, channelName: channel.name, roleName: role.name };
   });
   const discord = reactionRolesDiscord();
   if (!isBatch) {
@@ -1722,7 +1722,7 @@ app.post('/api/guilds/:id/reaction-roles', requireAuth, requireGuildAccess, asyn
     const row = rows[0];
     if (row.error) return res.status(400).json({ error: row.error });
     try {
-      await addMapping({ guildId, channelId: row.channelId, messageId: row.messageId, emoji: row.emoji, roleId: row.roleId, botUserId: config.clientId }, discord);
+      await addMapping({ guildId, channelId: row.channelId, messageId: row.messageId, emoji: row.emoji, roleId: row.roleId, exclusive: row.exclusive, botUserId: config.clientId }, discord);
     } catch (e) {
       // 1.15.39: a failed save is recorded in the error log (Staff Errors
       // page) as well as the dashboard console — before this, the live
@@ -1795,7 +1795,7 @@ app.patch('/api/guilds/:id/reaction-roles/:mappingId', requireAuth, requireGuild
   const mappingId = req.params.mappingId;
   if (!/^\d+$/.test(String(mappingId))) return res.status(400).json({ error: 'Unknown mapping.' });
   const body = req.body || {};
-  const { channelId, messageId, roleId, emojiCustom, emojiUnicode } = body;
+  const { channelId, messageId, roleId, emojiCustom, emojiUnicode, exclusive } = body;
   if (!channelId || !/^\d{17,20}$/.test(String(channelId))) return res.status(400).json({ error: 'Pick a text channel.' });
   if (!messageId || !/^\d{17,20}$/.test(String(messageId))) return res.status(400).json({ error: 'Enter a message ID (17–20 digits).' });
   if (!roleId || !/^\d{17,20}$/.test(String(roleId))) return res.status(400).json({ error: 'Pick a role.' });
@@ -1813,7 +1813,7 @@ app.patch('/api/guilds/:id/reaction-roles/:mappingId', requireAuth, requireGuild
   if (!role) return res.status(400).json({ error: 'That role does not exist in this server.' });
   if (role.id === guildId) return res.status(400).json({ error: 'The @everyone role cannot be a reaction role.' });
   try {
-    const result = await updateMapping({ guildId, mappingId, channelId, messageId, emoji, roleId, botUserId: config.clientId }, reactionRolesDiscord());
+    const result = await updateMapping({ guildId, mappingId, channelId, messageId, emoji, roleId, exclusive: !!exclusive, botUserId: config.clientId }, reactionRolesDiscord());
     await staffUtils.audit(req.session.user.id, 'reaction-role.edit', messageId, `guild=${guildId} mapping=${mappingId} channel=${channelId} emoji=${emoji} role=${roleId}`).catch(() => {});
     res.json({ ok: true, ...result });
   } catch (e) {

@@ -268,6 +268,7 @@ CREATE TABLE IF NOT EXISTS reaction_roles (
   min_days_in_server INT NULL,
   min_level INT NULL,
   enabled TINYINT(1) NOT NULL DEFAULT 1,
+  exclusive TINYINT(1) NOT NULL DEFAULT 0,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   UNIQUE KEY uq_reaction_role (guild_id, message_id, emoji)

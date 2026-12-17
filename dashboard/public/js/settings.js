@@ -196,6 +196,7 @@
           emojiCustom: row.querySelector('[name=emojiCustom]').value,
           emojiUnicode: row.querySelector('[name=emojiUnicode]').value.trim(),
           roleId: row.querySelector('[name=roleId]').value,
+          exclusive: !!row.querySelector('[name=exclusive]')?.checked,
         }));
         if (rows.length === 1) {
           await AceBot.postJSON(api('/reaction-roles'), rows[0]);
@@ -490,10 +491,11 @@
       const emojiCustom = document.getElementById('rr-edit-emoji-custom-' + id)?.value || '';
       const emojiUnicode = document.getElementById('rr-edit-emoji-unicode-' + id)?.value.trim();
       const roleId = document.getElementById('rr-edit-role-' + id)?.value;
+      const exclusive = !!document.getElementById('rr-edit-exclusive-' + id)?.checked;
       if (!channelId || !messageId || !roleId) return;
       rrSaveEdit.disabled = true;
       try {
-        const res = await fetch(api(`/reaction-roles/${id}`), { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ channelId, messageId, emojiCustom, emojiUnicode, roleId }) });
+        const res = await fetch(api(`/reaction-roles/${id}`), { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ channelId, messageId, emojiCustom, emojiUnicode, roleId, exclusive }) });
         const j = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(j.error || await res.text());
         AceBot.toast(j.warning ? 'Reaction role updated — ' + j.warning : 'Reaction role updated');

@@ -1,10 +1,12 @@
 // Reaction-role button clicks toggle the role (one click = on, again = off).
+// Exclusive mappings (2.2.27, e.g. a color picker) instead swap: picking a
+// new one removes the member's other exclusive roles on that message.
 // Requirements (required role / min days in server / min leveling level)
 // are checked before granting — a member who misses one gets an ephemeral
 // embed naming exactly what they missed. Removing a role never checks
 // requirements.
 const { MessageFlags, Events } = require('discord.js');
-const { getMappings, isMessageEnabled } = require('../utils/reactionRoles');
+const { getMappings, isMessageEnabled, exclusiveRemovals } = require('../utils/reactionRoles');
 const { successEmbed, errorEmbed } = require('../utils/embeds');
 const { getRank } = require('../utils/leveling');
 const { ephemeralReplies } = require('../utils/ephemeral');
@@ -66,7 +68,15 @@ module.exports = {
         ephemeral,
       });
     }
+    // Exclusive pick (2.2.27): granting this role removes the member's
+    // other exclusive roles on this message first (one color at a time).
+    // Clicking the current one already toggled off above. Requirements
+    // were checked before any removal, so a refused pick changes nothing.
+    const removals = exclusiveRemovals(mappings, roleId, interaction.member.roles.cache.keys());
+    const replaced = removals.map((id) => interaction.guild.roles.cache.get(id)?.name).filter(Boolean);
+    if (removals.length) await interaction.member.roles.remove(removals).catch(() => {});
     await interaction.member.roles.add(role).catch(() => {});
-    return interaction.reply({ embeds: [successEmbed('Role added', `➕ You now have the **${role.name}** role!`)], ephemeral });
+    const note = replaced.length ? ` (replaced **${replaced.join('**, **')}**)` : '';
+    return interaction.reply({ embeds: [successEmbed('Role added', `➕ You now have the **${role.name}** role!${note}`)], ephemeral });
   },
 };

@@ -27,6 +27,23 @@ function emojiButton(emoji, roleId, roleName) {
   return btn;
 }
 
+// Exclusive mappings (2.2.27): picking one removes the member's other
+// exclusive roles mapped on the SAME message (a color picker — one color
+// at a time). Pure selection helper so the rule is unit-testable without
+// Discord/DB: given the message's mappings, the clicked role id, and the
+// member's current role ids, return the role ids to remove before
+// granting. Non-exclusive clicked mapping -> [] (old toggle behavior).
+// Only other EXCLUSIVE mappings are removed; a non-exclusive role on the
+// same message is never stripped by an exclusive pick.
+function exclusiveRemovals(mappings, clickedRoleId, memberRoleIds) {
+  const clicked = (mappings || []).find((m) => String(m.role_id) === String(clickedRoleId));
+  if (!clicked || !clicked.exclusive) return [];
+  const have = new Set([...(memberRoleIds || [])].map(String));
+  return [...new Set((mappings || [])
+    .filter((m) => m.exclusive && String(m.role_id) !== String(clickedRoleId) && have.has(String(m.role_id)))
+    .map((m) => String(m.role_id)))];
+}
+
 async function getMappings(messageId) {
   if (!db.isEnabled()) return [];
   return (await db.query('SELECT * FROM reaction_roles WHERE message_id = ?', [messageId])) || [];
@@ -45,7 +62,7 @@ async function getMappings(messageId) {
 // from the dashboard console alone.
 async function listGuildMappings(guildId) {
   if (!db.isEnabled()) return [];
-  return (await db.query('SELECT id, message_id, channel_id, emoji, role_id, required_role_id, min_days_in_server, min_level FROM reaction_roles WHERE guild_id = ? ORDER BY message_id', [guildId])) || [];
+  return (await db.query('SELECT id, message_id, channel_id, emoji, role_id, required_role_id, min_days_in_server, min_level, exclusive FROM reaction_roles WHERE guild_id = ? ORDER BY message_id', [guildId])) || [];
 }
 
 // Every duplicate rejection is logged with the exact params (emoji code
@@ -209,7 +226,7 @@ function logInsertError({ guildId, channelId, messageId, emoji, roleId }, error)
   console.error(`[reaction-roles] INSERT failed: guild=${guildId} channel=${channelId} message=${messageId} emoji=${emoji} (${points}) role=${roleId} — INSERT INTO reaction_roles (guild_id, channel_id, message_id, emoji, role_id) VALUES (?, ?, ?, ?, ?) [${guildId}, ${channelId}, ${messageId}, ${emoji}, ${roleId}] — ${dbReason(error)}`);
 }
 
-async function insertMappingRow({ guildId, channelId, messageId, emoji, roleId }) {
+async function insertMappingRow({ guildId, channelId, messageId, emoji, roleId, exclusive }) {
   // Verify the row actually persisted (1.15.37). The INSERT error is now
   // surfaced through db.queryDetailed (1.15.39) instead of swallowed by
   // db.query(): the old code could never see an INSERT failure, so its
@@ -223,8 +240,8 @@ async function insertMappingRow({ guildId, channelId, messageId, emoji, roleId }
   // migrated to utf8mb4_bin on startup (see database.js); if a save still
   // fails, the real MySQL error is logged and reported here.
   const { rows: result, error } = await db.queryDetailed(
-    'INSERT INTO reaction_roles (guild_id, channel_id, message_id, emoji, role_id) VALUES (?, ?, ?, ?, ?)',
-    [guildId, channelId, messageId, emoji, roleId],
+    'INSERT INTO reaction_roles (guild_id, channel_id, message_id, emoji, role_id, exclusive) VALUES (?, ?, ?, ?, ?, ?)',
+    [guildId, channelId, messageId, emoji, roleId, exclusive ? 1 : 0],
   );
   if (!error && result?.affectedRows === 1) return;
   if (error) logInsertError({ guildId, channelId, messageId, emoji, roleId }, error);
@@ -279,10 +296,10 @@ async function refreshMessageButtons(channelId, messageId, discord, guildId) {
 // — so a dashboard-added mapping works and looks identical to a
 // command-added one, with no bot restart (handlers read the DB per event).
 // Throws a user-facing Error (with .status: 400 validation, 502 Discord).
-async function addMapping({ guildId, channelId, messageId, emoji, roleId, botUserId }, discord) {
+async function addMapping({ guildId, channelId, messageId, emoji, roleId, exclusive, botUserId }, discord) {
   const ctx = batchContext(discord, guildId);
   await validateMappingForInsert({ guildId, channelId, messageId, emoji, botUserId }, ctx);
-  await insertMappingRow({ guildId, channelId, messageId, emoji, roleId });
+  await insertMappingRow({ guildId, channelId, messageId, emoji, roleId, exclusive });
   try {
     await refreshMessageButtons(channelId, messageId, discord, guildId);
   } catch (err) {
@@ -446,7 +463,7 @@ async function removeMapping({ guildId, channelId, messageId, emoji }, discord) 
 // counts against itself in the duplicate check. A message already gone
 // from Discord still counts as moved — the row is the source of truth —
 // and the result carries a warning naming it instead of failing.
-async function updateMapping({ guildId, mappingId, channelId, messageId, emoji, roleId, botUserId }, discord) {
+async function updateMapping({ guildId, mappingId, channelId, messageId, emoji, roleId, exclusive, botUserId }, discord) {
   const found = await db.query('SELECT * FROM reaction_roles WHERE guild_id = ? AND id = ?', [guildId, mappingId]);
   const existing = found?.[0];
   if (!existing) fail(404, 'That mapping no longer exists.');
@@ -458,8 +475,8 @@ async function updateMapping({ guildId, mappingId, channelId, messageId, emoji, 
   const ctx = batchContext(discord, guildId);
   await validateMappingForInsert({ guildId, channelId, messageId, emoji, botUserId, excludeId: existing.id }, ctx);
   const { error } = await db.queryDetailed(
-    'UPDATE reaction_roles SET channel_id = ?, message_id = ?, emoji = ?, role_id = ? WHERE guild_id = ? AND id = ?',
-    [channelId, messageId, emoji, roleId, guildId, mappingId],
+    'UPDATE reaction_roles SET channel_id = ?, message_id = ?, emoji = ?, role_id = ?, exclusive = ? WHERE guild_id = ? AND id = ?',
+    [channelId, messageId, emoji, roleId, exclusive ? 1 : 0, guildId, mappingId],
   );
   if (error) fail(500, `The mapping could not be saved — ${dbReason(error)}.`);
   // Refresh both messages (old first, so a failure there never blocks the
@@ -535,4 +552,4 @@ async function updateReactionRoleEmbed({ channelId, messageId, title, descriptio
   return { messageId, channelId };
 }
 
-module.exports = { emojiLabel, emojiButton, getMappings, listGuildMappings, isMessageEnabled, buildRows, resolveEmojiInput, validateEmojiAgainstGuild, addMapping, addMappingsBatch, removeMapping, removeMappingsBatch, updateMapping, getReactionRoleEmbed, updateReactionRoleEmbed, refreshMessageButtons, roleNameResolverFromGuild, roleNameResolverFromRest };
+module.exports = { emojiLabel, emojiButton, exclusiveRemovals, getMappings, listGuildMappings, isMessageEnabled, buildRows, resolveEmojiInput, validateEmojiAgainstGuild, addMapping, addMappingsBatch, removeMapping, removeMappingsBatch, updateMapping, getReactionRoleEmbed, updateReactionRoleEmbed, refreshMessageButtons, roleNameResolverFromGuild, roleNameResolverFromRest };
