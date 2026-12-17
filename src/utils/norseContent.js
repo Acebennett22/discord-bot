@@ -111,3 +111,49 @@ const QUIZ = [
 ];
 const LORE = [...GODS.map((g) => ({ ...g, kind: 'God' })), ...REALMS.map((r) => ({ ...r, kind: 'Realm' })), ...CREATURES.map((c) => ({ ...c, kind: 'Creature' }))];
 module.exports = { GODS, REALMS, CREATURES, RUNES, HAVAMAL, QUIZ, LORE };
+
+const BLOTS = [
+  { name: 'Dísablót / Disting', month: 2, day: 1, desc: 'Honoring the dísir — female ancestral spirits — and asking Freyja for a good year.' },
+  { name: 'Ostara / Spring Equinox', month: 3, day: 20, desc: 'Eostre and the returning light; eggs, seeds and new beginnings.' },
+  { name: 'Valborg / May Eve', month: 4, day: 30, desc: 'Bonfires to drive off winter spirits and welcome spring in earnest.' },
+  { name: 'Midsummer / Litha', month: 6, day: 21, desc: 'The longest day — Sunna at her peak, bonfires, herbs and feasting.' },
+  { name: 'Freyfaxi / First Harvest', month: 8, day: 1, desc: 'Thanking Freyr for the first grain; bread baked from the new harvest.' },
+  { name: 'Winter Nights / Vetrnætr', month: 10, day: 14, desc: 'Start of winter, honoring Freyr, the álfar and the ancestors as the veil thins.' },
+  { name: 'Álfablót', month: 11, day: 1, desc: 'Private family offering to the elves and ancestors; no outsiders admitted in the old accounts.' },
+  { name: 'Yule / Jól', month: 12, day: 21, desc: 'Midwinter, the Wild Hunt rides, Odin leads the dead; oaths sworn on the boar and the sun reborn.' },
+  { name: 'Thorri / Midwinter Blót', month: 1, day: 15, desc: 'Icelandic midwinter feast honoring Thorri and Thor, asking for winter\'s end.' },
+];
+const SAGAS = [
+  { name: 'Völsunga saga', desc: 'Sigurd the dragon-slayer, Brynhildr, the cursed gold of Andvari and the fall of the Völsung line. The Norse root of Tolkien\'s Ring.' },
+  { name: 'Egil\'s saga', desc: 'Egil Skallagrímsson — ugly, brilliant skald and berserker who versed his way out of King Eirik Bloodaxe\'s death sentence.' },
+  { name: 'Njál\'s saga', desc: 'Iceland\'s greatest saga: friendship, law and feud ending in the burning of Njáll and his family in their own house.' },
+  { name: 'Laxdæla saga', desc: 'Generations of the Laxárdalr families; Guðrún Ósvífrsdóttir, love, jealousy and the killing of Kjartan.' },
+  { name: 'Grettir\'s saga', desc: 'Grettir the Strong, outlaw for twenty years, who wrestled the draugr Glámr and was cursed to fear the dark.' },
+  { name: 'Hervarar saga', desc: 'The cursed sword Tyrfing, shieldmaiden Hervör waking her dead father in his mound to claim it, and the battle of the Goths and Huns.' },
+  { name: 'Ragnars saga', desc: 'Ragnar Lothbrok, his sons the Boneless and Snake-in-the-Eye, and his death in King Ælla\'s snake pit: "How the little pigs would grunt if they knew how the old boar suffers."' },
+  { name: 'Heimskringla', desc: 'Snorri Sturluson\'s history of Norway\'s kings, opening with the Ynglinga saga where Odin arrives as a mortal king from the east.' },
+];
+const KENNINGS = [
+  ['whale-road', 'the sea'], ['battle-sweat', 'blood'], ['spear-storm', 'battle'], ['wave-steed', 'a ship'],
+  ['sky-candle', 'the sun'], ['night-moon of the forehead', 'an eye'], ['raven-feeder', 'a warrior'],
+  ['gold-breaker', 'a generous lord'], ['sea-fire', 'gold'], ['wound-sea', 'blood'], ['shield-storm', 'battle'],
+  ['thought-ravens\' master', 'Odin'], ['serpent of the wound', 'a sword'], ['flame of the hall', 'a sword'],
+  ['steed of the waves', 'a ship'], ['earth-belt', 'the world serpent'], ['cup of the giant', 'the sea'],
+  ['fire of the sea-king', 'gold'], ['storm of shields', 'battle'], ['dew of the sword', 'blood'],
+];
+const NAME_PARTS = {
+  first: [['Björn', 'bear'], ['Sig', 'victory'], ['Ragn', 'counsel of the gods'], ['Thor', 'Thor'], ['Frey', 'Freyr'], ['As', 'god'], ['Hall', 'rock/hall'], ['Stein', 'stone'], ['Eirik', 'ever-ruler'], ['Harald', 'army-ruler'], ['Leif', 'heir'], ['Ing', 'Ing/Freyr'], ['Ulf', 'wolf'], ['Hrafn', 'raven'], ['Brand', 'sword/fire'], ['Geir', 'spear']],
+  second: [['hildr', 'battle'], ['ridr', 'rider'], ['gerdr', 'enclosure'], ['laug', 'oath/wedding'], ['fridr', 'peace/beautiful'], ['dis', 'goddess/spirit'], ['veig', 'strength'], ['borg', 'fortress'], ['rún', 'rune/secret'], ['ve', 'shrine'], ['gardr', 'yard/realm'], ['mundr', 'protection'], ['leifr', 'heir'], ['valdr', 'ruler'], ['steinn', 'stone'], ['björn', 'bear']],
+};
+const GOD_QUIZ = [
+  { q: 'In a fight, you would rather…', opts: [['Lead from the front', 'Thor'], ['Outsmart everyone', 'Odin'], ['Protect your people', 'Týr'], ['Vanish and strike later', 'Loki']] },
+  { q: 'Pick a treasure:', opts: [['A weapon no one else can lift', 'Thor'], ['Knowledge nobody else has', 'Odin'], ['Gold that brings love and luck', 'Freyja'], ['A ship that folds into a pouch', 'Freyr']] },
+  { q: 'Your ideal hall:', opts: [['Loud, feasting, heroes everywhere', 'Odin'], ['Warm, with everyone you love', 'Freyja'], ['Quiet, where disputes end fairly', 'Forseti'], ['By the sea, ships coming in', 'Njörðr']] },
+  { q: 'What do people come to you for?', opts: [['Strength when things break', 'Thor'], ['Advice and hard truths', 'Odin'], ['Healing and comfort', 'Eir'], ['A clever way out', 'Loki']] },
+  { q: 'Pick a companion:', opts: [['Two ravens', 'Odin'], ['A great wolfhound', 'Týr'], ['Cats', 'Freyja'], ['A golden boar', 'Freyr']] },
+];
+module.exports.BLOTS = BLOTS;
+module.exports.SAGAS = SAGAS;
+module.exports.KENNINGS = KENNINGS;
+module.exports.NAME_PARTS = NAME_PARTS;
+module.exports.GOD_QUIZ = GOD_QUIZ;

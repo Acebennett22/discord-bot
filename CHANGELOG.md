@@ -6,6 +6,19 @@ in `package.json` is the source of truth for the current release — every
 version below must match a `package.json` version, and the dashboard
 `/version` page renders from this file.
 
+## [2.2.25] - 2026-12-17
+
+### Added
+- More /norse: dailysetup (auto-post the Hávamál verse of the day to a
+  channel each morning, admin), blots (upcoming blot/pagan holiday
+  calendar), kenning, name (generated Norse name with meanings),
+  whichgod (5-question button quiz), yggdrasil (Nine Realms map),
+  saga (summaries), runeday, and ragnarok (survival simulation game).
+
+### Deploy notes
+- Server needs `git pull` + restart BOTH the bot and the dashboard, then
+  `npm run deploy` once (new /norse subcommands). No `npm install`.
+
 ## [2.2.24] - 2026-12-17
 
 ### Added

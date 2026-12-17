@@ -1,8 +1,9 @@
 // /norse (2.2.24): lore lookup, gods, realms, runes, casting, Hávamál
 // verses and a quiz.
-const { SlashCommandBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
+const { SlashCommandBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, PermissionFlagsBits, ChannelType } = require('discord.js');
 const { infoEmbed, errorEmbed, successEmbed } = require('../../utils/embeds');
-const { GODS, REALMS, RUNES, HAVAMAL, QUIZ, LORE } = require('../../utils/norseContent');
+const { GODS, REALMS, RUNES, HAVAMAL, QUIZ, LORE, BLOTS, SAGAS, KENNINGS, NAME_PARTS, GOD_QUIZ } = require('../../utils/norseContent');
+const { setDailyChannel, clearDailyChannel } = require('../../utils/norseDaily');
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 const find = (arr, q) => arr.find((x) => x.name.toLowerCase() === q.toLowerCase())
   || arr.find((x) => x.name.toLowerCase().includes(q.toLowerCase()));
@@ -20,11 +21,23 @@ module.exports = {
     .addSubcommand((s) => s.setName('cast').setDescription('Cast three runes — past, present, future'))
     .addSubcommand((s) => s.setName('verse').setDescription('A verse from the Hávamál'))
     .addSubcommand((s) => s.setName('daily').setDescription('Today\'s Hávamál verse (same for everyone)'))
-    .addSubcommand((s) => s.setName('quiz').setDescription('Test your Norse knowledge')),
+    .addSubcommand((s) => s.setName('quiz').setDescription('Test your Norse knowledge'))
+    .addSubcommand((s) => s.setName('dailysetup').setDescription('Auto-post the daily verse (admin)')
+      .addChannelOption((o) => o.setName('channel').setDescription('Channel for the daily verse (blank = turn off)').addChannelTypes(ChannelType.GuildText)))
+    .addSubcommand((s) => s.setName('blots').setDescription('Upcoming blot / pagan holidays'))
+    .addSubcommand((s) => s.setName('kenning').setDescription('A random kenning'))
+    .addSubcommand((s) => s.setName('name').setDescription('Generate a Norse name with its meaning'))
+    .addSubcommand((s) => s.setName('whichgod').setDescription('Which god are you?'))
+    .addSubcommand((s) => s.setName('yggdrasil').setDescription('The Nine Realms on the World Tree'))
+    .addSubcommand((s) => s.setName('saga').setDescription('A saga summary')
+      .addStringOption((o) => o.setName('name').setDescription('Which saga (blank = random)').setAutocomplete(true)))
+    .addSubcommand((s) => s.setName('runeday').setDescription('Rune of the day'))
+    .addSubcommand((s) => s.setName('ragnarok').setDescription('Simulate Ragnarök with mentioned players')
+      .addStringOption((o) => o.setName('players').setDescription('Mention players (default: 8 random members)').setMaxLength(1000))),
   async autocomplete(interaction) {
     const sub = interaction.options.getSubcommand();
     const focused = interaction.options.getFocused().toLowerCase();
-    const pool = sub === 'god' ? GODS : sub === 'realm' ? REALMS : sub === 'rune' ? RUNES : LORE;
+    const pool = sub === 'god' ? GODS : sub === 'realm' ? REALMS : sub === 'rune' ? RUNES : sub === 'saga' ? SAGAS : LORE;
     const choices = pool.filter((x) => x.name.toLowerCase().includes(focused)).slice(0, 25)
       .map((x) => ({ name: x.name, value: x.name }));
     return interaction.respond(choices).catch(() => {});
@@ -84,6 +97,116 @@ module.exports = {
         if (reason === 'time') await interaction.editReply({ components: [] }).catch(() => {});
       });
       return undefined;
+    }
+
+    if (sub === 'dailysetup') {
+      if (!interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild)) {
+        return interaction.reply({ ephemeral: true, embeds: [errorEmbed('Admins only', 'You need Manage Server to set the daily verse channel.')] });
+      }
+      const channel = interaction.options.getChannel('channel');
+      if (!channel) {
+        await clearDailyChannel(interaction.guildId);
+        return interaction.reply({ ephemeral: true, embeds: [successEmbed('Daily verse off', 'The daily Hávamál verse will no longer auto-post.')] });
+      }
+      const ok = await setDailyChannel(interaction.guildId, channel.id);
+      return interaction.reply({ ephemeral: true, embeds: [ok
+        ? successEmbed('Daily verse set', `The Hávamál verse of the day will post in ${channel} each morning.`)
+        : errorEmbed('Database unavailable', 'Daily verse setup needs MySQL.')] });
+    }
+    if (sub === 'blots') {
+      const now = new Date();
+      const upcoming = BLOTS.map((b) => {
+        let when = new Date(now.getFullYear(), b.month - 1, b.day);
+        if (when < now) when = new Date(now.getFullYear() + 1, b.month - 1, b.day);
+        return { ...b, when };
+      }).sort((a, b) => a.when - b.when);
+      return interaction.reply({ embeds: [infoEmbed('🔥 Blot calendar', upcoming.map((b) => `**${b.name}** — <t:${Math.floor(b.when.getTime() / 1000)}:D>\n${b.desc}`).join('\n\n')).setColor(0x8b5a2b)] });
+    }
+    if (sub === 'kenning') {
+      const [kenning, meaning] = pick(KENNINGS);
+      return interaction.reply({ embeds: [infoEmbed('🪶 Kenning', `**${kenning}** — ${meaning}`).setColor(0x8b5a2b)] });
+    }
+    if (sub === 'name') {
+      const [f, fm] = pick(NAME_PARTS.first);
+      const [l, lm] = pick(NAME_PARTS.second);
+      return interaction.reply({ embeds: [infoEmbed('ᚱ Norse name', `**${f}${l}**\n${f} = ${fm} · ${l} = ${lm}`).setColor(0x8b5a2b)] });
+    }
+    if (sub === 'yggdrasil') {
+      const tree = [
+        '```',
+        '          Asgard · Alfheim · Vanaheim',
+        '                    |',
+        '   Jötunheim ——  Midgard  —— Svartalfheim',
+        '                    |',
+        '        Niflheim · Helheim · Muspelheim',
+        '```',
+        'Yggdrasil, the World Tree, holds the Nine Realms. Its three roots reach to the well of Urd, the well of Mímir, and Hvergelmir. Níðhöggr gnaws below, an eagle sits above, and Ratatoskr carries insults between them.',
+      ].join('\n');
+      return interaction.reply({ embeds: [infoEmbed('🌳 Yggdrasil — the Nine Realms', tree).setColor(0x8b5a2b)] });
+    }
+    if (sub === 'saga') {
+      const entry = name ? find(SAGAS, name) : pick(SAGAS);
+      if (!entry) return interaction.reply({ ephemeral: true, embeds: [errorEmbed('Unknown saga', `No saga matching "${name}".`)] });
+      return interaction.reply({ embeds: [infoEmbed(`📖 ${entry.name}`, entry.desc).setColor(0x8b5a2b)] });
+    }
+    if (sub === 'runeday') {
+      const day = Math.floor(Date.now() / 86_400_000);
+      const rune = RUNES[day % RUNES.length];
+      return interaction.reply({ embeds: [infoEmbed(`${rune.glyph} ${rune.name} — rune of the day`, rune.meaning).setColor(0x8b5a2b)] });
+    }
+    if (sub === 'ragnarok') {
+      await interaction.deferReply().catch(() => {});
+      const mentioned = [...(interaction.options.getString('players') || '').matchAll(/<@!?(\d+)>/g)].map((m) => m[1]);
+      let members = [];
+      if (mentioned.length >= 2) {
+        for (const id of [...new Set(mentioned)].slice(0, 16)) {
+          const m = await interaction.guild.members.fetch(id).catch(() => null);
+          if (m && !m.user.bot) members.push(m);
+        }
+      } else {
+        const all = await interaction.guild.members.fetch().catch(() => null);
+        if (all) members = [...all.values()].filter((m) => !m.user.bot).sort(() => Math.random() - 0.5).slice(0, 8);
+      }
+      if (members.length < 2) return interaction.editReply({ embeds: [errorEmbed('Not enough warriors', 'Mention at least 2 members.')] });
+      const fates = ['was swallowed by Fenrir', 'fell to the fire of Surtr', 'drowned in the venom of Jörmungandr', 'was crushed by a falling star', 'burned as the sky split', 'was taken by the hound of Hel Garmr', 'fell beneath the the prow of Naglfar', 'was frozen in the last storm of Fimbulwinter'];
+      const alive = [...members];
+      const lines = ['🌑 Fimbulwinter ends. The Gjallarhorn sounds…'];
+      while (alive.length > 1) {
+        const victim = alive.splice(Math.floor(Math.random() * alive.length), 1)[0];
+        lines.push(`${victim} ${pick(fates)}.`);
+      }
+      lines.push(`🌅 **${alive[0]}** survives Ragnarök and walks the green earth anew!`);
+      return interaction.editReply({
+        content: members.map((m) => `${m}`).join(' ').slice(0, 1900),
+        embeds: [infoEmbed('⚔️ Ragnarök', lines.join('\n')).setColor(0x8b5a2b)],
+        allowedMentions: { users: members.map((m) => m.id) },
+      });
+    }
+    if (sub === 'whichgod') {
+      const scores = {};
+      let step = 0;
+      const ask = async (btn) => {
+        if (step >= GOD_QUIZ.length) {
+          const god = Object.entries(scores).sort((a, b) => b[1] - a[1])[0][0];
+          const entry = GODS.find((g) => g.name === god);
+          const payload = { embeds: [infoEmbed(`ᚱ You are ${god}`, `**${entry.title}**\n${entry.desc}`).setColor(0x8b5a2b)], components: [] };
+          return btn ? btn.update(payload) : interaction.reply(payload);
+        }
+        const item = GOD_QUIZ[step];
+        const row = new ActionRowBuilder().addComponents(item.opts.map(([label], i) => new ButtonBuilder()
+          .setCustomId(`norse-god-${step}-${i}`).setLabel(label).setStyle(ButtonStyle.Secondary)));
+        const payload = { embeds: [infoEmbed(`ᚱ Which god are you? (${step + 1}/${GOD_QUIZ.length})`, item.q).setColor(0x8b5a2b)], components: [row] };
+        if (btn) await btn.update(payload);
+        else await interaction.reply({ ...payload, fetchReply: true });
+        const msg = await interaction.fetchReply();
+        const btn2 = await msg.awaitMessageComponent({ time: 60_000, filter: (b) => b.user.id === interaction.user.id }).catch(() => null);
+        if (!btn2) return interaction.editReply({ components: [] }).catch(() => {});
+        const god = item.opts[Number(btn2.customId.split('-').pop())][1];
+        scores[god] = (scores[god] || 0) + 1;
+        step += 1;
+        return ask(btn2);
+      };
+      return ask(null);
     }
     return undefined;
   },

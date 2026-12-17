@@ -10,6 +10,7 @@ const { startBackupSchedule } = require('../../scripts/backup-db');
 const { reapplyAllIdentities } = require('../utils/botIdentity');
 const { loadGuildPrefixes } = require('../utils/guildPrefixes');
 const { announceStartup, notifyError } = require('../utils/botLogs');
+const { startNorseDaily } = require('../utils/norseDaily');
 const { setErrorListener } = require('../utils/errorLogger');
 
 // 2.0.0 (M-05): each starter runs in its own try/catch — one failing
@@ -66,6 +67,7 @@ module.exports = {
     safeStart('guild prefixes', () => loadGuildPrefixes());
     // Startup bot-log announcements to each guild's master log channel.
     safeStart('startup bot logs', () => { setErrorListener(notifyError); return announceStartup(client); });
+    safeStart('norse daily verse', () => startNorseDaily(client));
     // Daily DB backup (node-cron, default 03:00, 30-day retention).
     safeStart('backup schedule', () => startBackupSchedule());
   },
