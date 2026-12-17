@@ -6,6 +6,17 @@ in `package.json` is the source of truth for the current release — every
 version below must match a `package.json` version, and the dashboard
 `/version` page renders from this file.
 
+## [2.2.20] - 2026-12-17
+
+### Added
+- Draws: /catfight and /hangrygames each have a 10% chance of ending in a
+  draw (double KO / final two take each other out). The bot owner still
+  always wins instead of drawing.
+
+### Deploy notes
+- Server needs `git pull` + restart BOTH the bot and the dashboard. No
+  `npm run deploy` (no slash-command changes), no `npm install`.
+
 ## [2.2.19] - 2026-12-17
 
 ### Fixed

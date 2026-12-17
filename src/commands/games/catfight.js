@@ -49,6 +49,15 @@ module.exports = {
           events.push({ line: `${foe} ${MOVES[Math.floor(Math.random() * MOVES.length)]} ${owner} for **${hit.dmg}** damage!`, hpA, hpB });
         }
       }
+    } else if (Math.random() < 0.1) {
+      // Draw: both get worn down, then a simultaneous double KO.
+      while (hpA > 25 && hpB > 25 && events.length < 10) {
+        const dmg = 8 + Math.floor(Math.random() * 18);
+        if (Math.random() < 0.5) { hpB = Math.max(25, hpB - dmg); events.push({ line: `${a} ${MOVES[Math.floor(Math.random() * MOVES.length)]} ${b} for **${dmg}** damage!`, hpA, hpB }); }
+        else { hpA = Math.max(25, hpA - dmg); events.push({ line: `${b} ${MOVES[Math.floor(Math.random() * MOVES.length)]} ${a} for **${dmg}** damage!`, hpA, hpB }); }
+      }
+      hpA = 0; hpB = 0;
+      events.push({ line: `${a} and ${b} land the final blow on each other at the exact same moment — double KO!`, hpA, hpB });
     } else {
       while (hpA > 0 && hpB > 0 && events.length < 12) {
         const dmg = 8 + Math.floor(Math.random() * 25);
@@ -56,6 +65,7 @@ module.exports = {
         else { hpA -= dmg; events.push({ line: `${b} ${MOVES[Math.floor(Math.random() * MOVES.length)]} ${a} for **${dmg}** damage!`, hpA, hpB }); }
       }
     }
+    const draw = hpA <= 0 && hpB <= 0;
     const winner = hpA > hpB ? a : b;
     const hpField = (e) => ({
       name: '❤️ HP',
@@ -69,7 +79,7 @@ module.exports = {
       [hpField(chunk[chunk.length - 1])],
     ));
     const final = infoEmbed('⚔️ Catfight deathbattle', events.map((e) => e.line).join('\n'), [hpField(events[events.length - 1])])
-      .addFields({ name: '🏆 Winner', value: `${winner} wins!` });
+      .addFields(draw ? { name: '🤝 Draw', value: `${a} and ${b} draw!` } : { name: '🏆 Winner', value: `${winner} wins!` });
     const url = await fetchGif('punch');
     if (url) final.setImage(url);
     return animateReply(interaction, [...frames.slice(0, 2), final], { content: `${a} ${b}`, allowedMentions: { users: [a.id, b.id] } });

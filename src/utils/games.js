@@ -25,7 +25,8 @@ function simulateHangry(names, protectedName) {
   const alive = shuffle([...names]);
   const rounds = [];
   let round = 1;
-  while (alive.length > 1) {
+  const draw = !protectedName && Math.random() < 0.1;
+  while (alive.length > (draw ? 2 : 1)) {
     const lines = [];
     const deaths = Math.max(1, Math.floor(alive.length / 3));
     for (let i = 0; i < deaths && alive.length > 1; i++) {
@@ -36,6 +37,10 @@ function simulateHangry(names, protectedName) {
       lines.push(pick(ELIMINATIONS).replaceAll('{killer}', `**${killer}**`).replaceAll('{victim}', victim));
     }
     rounds.push({ round: round++, lines, remaining: alive.length });
+  }
+  if (draw) {
+    rounds.push({ round, lines: [`**${alive[0]}** and **${alive[1]}** take each other out at the exact same moment!`], remaining: 0 });
+    return { winner: null, draw: [...alive], rounds };
   }
   return { winner: alive[0], rounds };
 }

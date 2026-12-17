@@ -23,7 +23,7 @@ module.exports = {
       return interaction.reply({ ephemeral: true, embeds: [errorEmbed('Not enough players', 'Mention at least 2 members, or make sure the server has members I can see.')] });
     }
     const prize = interaction.options.getString('prize') || 'the last burger 🍔';
-    const { winner, rounds } = simulateHangry(members.map((m) => m.displayName), members.find((m) => isOwner(m.id))?.displayName);
+    const { winner, draw, rounds } = simulateHangry(members.map((m) => m.displayName), members.find((m) => isOwner(m.id))?.displayName);
     const winnerMember = members.find((m) => m.displayName === winner);
     await recordHangryGame(interaction.guildId, members.map((m) => m.id));
     if (winnerMember) await recordHangryWin(interaction.guildId, winnerMember.id);
@@ -39,7 +39,7 @@ module.exports = {
     const frames = [
       frame([], [{ name: '🎺 The tributes enter…', value: members.map((m) => `${m}`).join(' ').slice(0, 1024) }]),
       frame(shown.slice(0, half)),
-      frame(shown, [{ name: '🏆 Winner', value: winnerMember ? `${winnerMember} wins ${prize}!` : `**${winner}** wins ${prize}!` }]),
+      frame(shown, [draw ? { name: '🤝 Draw', value: `**${draw[0]}** and **${draw[1]}** draw — nobody gets ${prize}!` } : { name: '🏆 Winner', value: winnerMember ? `${winnerMember} wins ${prize}!` : `**${winner}** wins ${prize}!` }]),
     ];
     return animateReply(interaction, frames, { content: members.map((m) => `${m}`).join(' ').slice(0, 1900), allowedMentions: { users: members.map((m) => m.id) } });
   },
