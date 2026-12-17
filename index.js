@@ -48,6 +48,7 @@ const client = new Client({
   partials: [Partials.Message, Partials.Reaction, Partials.User, Partials.Channel],
 });
 
+client.setMaxListeners(30); // many feature modules listen to the same events
 client.commands = new Collection();
 client.config = config;
 
