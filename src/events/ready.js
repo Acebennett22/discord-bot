@@ -9,6 +9,7 @@ const { initInviteTracker } = require('../utils/inviteTracker');
 const { startBackupSchedule } = require('../../scripts/backup-db');
 const { reapplyAllIdentities } = require('../utils/botIdentity');
 const { loadGuildPrefixes } = require('../utils/guildPrefixes');
+const { announceStartup } = require('../utils/botLogs');
 
 // 2.0.0 (M-05): each starter runs in its own try/catch — one failing
 // subsystem (e.g. an invalid backups.time) must not skip the rest of
@@ -62,6 +63,8 @@ module.exports = {
     // memory at startup. Config only for now — slash commands are
     // unchanged and the bot does not respond to prefix commands yet.
     safeStart('guild prefixes', () => loadGuildPrefixes());
+    // Startup bot-log announcements to each guild's master log channel.
+    safeStart('startup bot logs', () => announceStartup(client));
     // Daily DB backup (node-cron, default 03:00, 30-day retention).
     safeStart('backup schedule', () => startBackupSchedule());
   },

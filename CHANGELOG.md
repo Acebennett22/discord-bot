@@ -6,6 +6,17 @@ in `package.json` is the source of truth for the current release — every
 version below must match a `package.json` version, and the dashboard
 `/version` page renders from this file.
 
+## [2.2.21] - 2026-12-17
+
+### Added
+- Startup bot logs: on ready, the bot posts shard launching/finishing
+  embeds and the application-command reload messages to each server's
+  master log channel (servers with no master log channel get nothing).
+
+### Deploy notes
+- Server needs `git pull` + restart BOTH the bot and the dashboard. No
+  `npm run deploy` (no slash-command changes), no `npm install`.
+
 ## [2.2.20] - 2026-12-17
 
 ### Added
