@@ -6,6 +6,17 @@ in `package.json` is the source of truth for the current release — every
 version below must match a `package.json` version, and the dashboard
 `/version` page renders from this file.
 
+## [2.2.26] - 2026-12-17
+
+### Fixed
+- Twitch stream checks 400'd every 5 minutes when the stored streamer
+  value was a full twitch.tv URL: logins are now normalized to the bare
+  username before Helix calls (single + batch).
+
+### Deploy notes
+- Server needs `git pull` + restart BOTH the bot and the dashboard. No
+  `npm run deploy`, no `npm install`.
+
 ## [2.2.25] - 2026-12-17
 
 ### Added

@@ -45,7 +45,15 @@ async function twitchAccessToken() {
   return twitchToken;
 }
 
-async function checkTwitch(login, { bypassCache = false } = {}) {
+// Stored values may be full URLs (https://www.twitch.tv/name) — Helix
+// user_login needs the bare login, a URL 400s every check.
+function normalizeTwitchLogin(value) {
+  return String(value || '').trim().replace(/^@/, '')
+    .replace(/^https?:\/\/(www\.)?twitch\.tv\//i, '').split(/[/?#]/)[0].toLowerCase();
+}
+
+async function checkTwitch(rawLogin, { bypassCache = false } = {}) {
+  const login = normalizeTwitchLogin(rawLogin);
   const key = `twitch:${login}`;
   if (!bypassCache) {
     const hit = cached(key);
@@ -75,7 +83,8 @@ async function checkTwitch(login, { bypassCache = false } = {}) {
 // streamer. Returns Map<login, result>; logins with no cached/live data
 // map to { live: false }. On-demand callers pass bypassCache so a stale
 // cached { live: false } never reports "Offline" after a go-live (L-33).
-async function checkTwitchBatch(logins, { bypassCache = false } = {}) {
+async function checkTwitchBatch(rawLogins, { bypassCache = false } = {}) {
+  const logins = rawLogins.map(normalizeTwitchLogin).filter(Boolean);
   const results = new Map();
   const missing = [];
   for (const login of logins) {
@@ -284,7 +293,7 @@ async function checkAllStreams(client) {
     let status;
     try {
       status = row.platform === 'twitch'
-        ? (twitchResults.get(row.channel_id_or_name) ?? await checker(row.channel_id_or_name))
+        ? (twitchResults.get(normalizeTwitchLogin(row.channel_id_or_name)) ?? await checker(row.channel_id_or_name))
         : await checker(row.channel_id_or_name);
     } catch (err) {
       await errorLogger.log({ level: 'warn', guildId: row.guild_id, commandName: 'stream-check', message: `${row.platform} check failed for ${row.channel_id_or_name}: ${err.message}`, stack: err.stack });
