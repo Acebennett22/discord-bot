@@ -23,7 +23,7 @@ module.exports = {
       await db.query('INSERT INTO reputation (guild_id, user_id, points, last_given_at) VALUES (?, ?, 0, NOW()) ON DUPLICATE KEY UPDATE last_given_at = NOW()', [interaction.guildId, interaction.user.id]);
       await db.query('INSERT INTO reputation (guild_id, user_id, points) VALUES (?, ?, 1) ON DUPLICATE KEY UPDATE points = points + 1', [interaction.guildId, target.id]);
       const repEmbed = successEmbed('⭐ Reputation', `${interaction.user} gave +1 rep to ${target}!`);
-      const repUrl = await fetchGif('happy');
+      await interaction.deferReply().catch(() => {}); const repUrl = await fetchGif('happy');
       if (repUrl) repEmbed.setImage(repUrl);
       return animateReply(interaction, [
         infoEmbed('✨', '⭐ charging… ▰▰▱▱▱▱▱▱▱▱'),

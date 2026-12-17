@@ -31,7 +31,7 @@ module.exports = {
       await db.query("DELETE FROM marriages WHERE guild_id = ? AND status = 'pending' AND user_id = ?", [interaction.guildId, me]);
       await db.query("INSERT INTO marriages (guild_id, user_id, partner_id, status) VALUES (?, ?, ?, 'pending')", [interaction.guildId, me, target.id]);
       const proposal = infoEmbed('💍 Proposal!', `${interaction.user} proposed to ${target}! ${target}, use \`/love marry accept\` or \`/love marry decline\`.`).setColor(0xff69b4);
-      const gifUrl = await fetchGif('blowkiss');
+      await interaction.deferReply().catch(() => {}); const gifUrl = await fetchGif('blowkiss');
       if (gifUrl) proposal.setImage(gifUrl);
       return animateReply(interaction, [
         infoEmbed('💗', `${interaction.user} kneels before ${target}…`).setColor(0xff69b4),
@@ -53,7 +53,7 @@ module.exports = {
       }
       await db.query("UPDATE marriages SET status = 'married' WHERE id = ?", [proposal.id]);
       const married = successEmbed('💒 Married!', `<@${proposal.user_id}> ❤️ ${interaction.user} are now married!`);
-      const kissUrl = await fetchGif('kiss');
+      await interaction.deferReply().catch(() => {}); const kissUrl = await fetchGif('kiss');
       if (kissUrl) married.setImage(kissUrl);
       return animateReply(interaction, [
         infoEmbed('💗💖💗', '💍 The ring slides on…').setColor(0xff69b4),

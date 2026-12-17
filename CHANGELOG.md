@@ -6,6 +6,17 @@ in `package.json` is the source of truth for the current release — every
 version below must match a `package.json` version, and the dashboard
 `/version` page renders from this file.
 
+## [2.2.22] - 2026-12-17
+
+### Fixed
+- GIF commands (/slap, /interact, marry, reputation) could fail with
+  "Unknown interaction" when the GIF fetch took too long; they now defer
+  the reply before fetching, like /catfight.
+
+### Deploy notes
+- Server needs `git pull` + restart BOTH the bot and the dashboard. No
+  `npm run deploy` (no slash-command changes), no `npm install`.
+
 ## [2.2.21] - 2026-12-17
 
 ### Added

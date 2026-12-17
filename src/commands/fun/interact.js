@@ -19,10 +19,11 @@ module.exports = {
     if (!INTERACTIONS.includes(action)) {
       return interaction.reply({ ephemeral: true, embeds: [errorEmbed('Unknown action', `Pick one of: ${INTERACTIONS.slice(0, 20).join(', ')}, ...`)] });
     }
+    await interaction.deferReply().catch(() => {});
     const gifPromise = fetchGif(action);
     const intro = infoEmbed(`✨ ${action}…`, `${interaction.user} → ${target}\n▰▰▰▱▱▱▱▱▱▱`);
     const url = await gifPromise;
-    if (!url) return interaction.reply({ ephemeral: true, embeds: [errorEmbed('GIF service unavailable', 'Could not fetch a GIF right now — try again in a bit.')] });
+    if (!url) return interaction.editReply({ embeds: [errorEmbed('GIF service unavailable', 'Could not fetch a GIF right now — try again in a bit.')] });
     return animateReply(interaction, [intro, infoEmbed(`✨ ${action}`, `${interaction.user} → ${target}`).setImage(url)]);
   },
 };

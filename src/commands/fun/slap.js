@@ -30,14 +30,15 @@ module.exports = {
     const ephemeral = await ephemeralReplies(interaction.guildId);
     const target = interaction.options.getUser('user');
     const message = interaction.options.getString('message');
+    await interaction.deferReply().catch(() => {});
     const url = await fetchNekosGif('slap');
     if (!url) {
-      return interaction.reply({ephemeral, embeds: [errorEmbed('GIF service unavailable', 'I couldn\'t fetch a slap GIF from nekos.best right now — please try again in a bit.')] });
+      return interaction.editReply({ embeds: [errorEmbed('GIF service unavailable', 'I couldn\'t fetch a slap GIF from nekos.best right now — please try again in a bit.')] });
     }
     const embed = infoEmbed(`👋 ${interaction.user.username} slapped ${target.username}!`, message ? `*"${message}"*` : `${interaction.user} slapped ${target}!`)
       .setColor(0xffa500)
       .setImage(url);
     // Public post: social actions are meant to be seen in the channel.
-    return interaction.reply({ embeds: [embed] });
+    return interaction.editReply({ embeds: [embed] });
   },
 };
