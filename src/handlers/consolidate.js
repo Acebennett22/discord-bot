@@ -52,6 +52,7 @@ const PARENT_MAP = {
   moderation: 'mod',
   modmail: 'modmail',
   music: 'music',
+  norse: null, // norse (standalone, has subcommands)
   owner: 'owner',
   polls: null, // poll-refresh, poll-edit (standalone top-level — /tools is at Discord's 25-subcommand cap)
   reactionroles: 'reactionroles',

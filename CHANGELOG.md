@@ -6,6 +6,18 @@ in `package.json` is the source of truth for the current release — every
 version below must match a `package.json` version, and the dashboard
 `/version` page renders from this file.
 
+## [2.2.24] - 2026-12-17
+
+### Added
+- /norse: lore lookup (20 gods, 9 realms, 12 creatures, with
+  autocomplete), /norse god, /norse realm, /norse rune (all 24 Elder
+  Futhark runes), /norse cast (three-rune past/present/future casting),
+  /norse verse and /norse daily (Hávamál), and /norse quiz (button quiz).
+
+### Deploy notes
+- Server needs `git pull` + restart BOTH the bot and the dashboard, then
+  `npm run deploy` once (new /norse command). No `npm install`.
+
 ## [2.2.23] - 2026-12-17
 
 ### Fixed
