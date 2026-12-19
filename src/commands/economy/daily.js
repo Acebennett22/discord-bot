@@ -7,6 +7,7 @@ const { getGuildSettings } = require('../../utils/guildSettings');
 const { recordDailyClaim, streakBonus, milestoneFor } = require('../../utils/streaks');
 const inv = require('../../utils/inventory');
 const { ephemeralReplies } = require('../../utils/ephemeral');
+const { isOwner } = require('../../utils/ownerCheck');
 
 // Daily loot table (on top of the coin reward — see README "Daily items"):
 //   50.0%  +50–150 bonus coins
@@ -53,7 +54,8 @@ module.exports = {
     const emoji = settings.economyCurrencyEmoji || '🪙';
     const name = settings.economyCurrencyName || 'coins';
     const bal = await getBalance(interaction.guildId, interaction.user.id);
-    const remaining = cooldownRemaining(bal.last_daily, 24 * 60 * 60_000);
+    const owner = isOwner(interaction.user.id); // owner override (2.2.29): no daily cooldown
+    const remaining = owner ? 0 : cooldownRemaining(bal.last_daily, 24 * 60 * 60_000);
     if (remaining > 0) {
       return interaction.reply({ephemeral, embeds: [errorEmbed('Daily already claimed', `Come back in **${formatRemaining(remaining)}** for your next daily reward.`)] });
     }
@@ -62,7 +64,9 @@ module.exports = {
     // proceeds — a concurrent /daily loses the race here instead of
     // paying twice. The pre-check above is only the friendly message.
     const claimed = await db.query(
-      'UPDATE economy_users SET last_daily = NOW() WHERE guild_id = ? AND user_id = ? AND (last_daily IS NULL OR last_daily <= NOW() - INTERVAL 24 HOUR)',
+      owner
+        ? 'UPDATE economy_users SET last_daily = NOW() WHERE guild_id = ? AND user_id = ?'
+        : 'UPDATE economy_users SET last_daily = NOW() WHERE guild_id = ? AND user_id = ? AND (last_daily IS NULL OR last_daily <= NOW() - INTERVAL 24 HOUR)',
       [interaction.guildId, interaction.user.id],
     );
     if (!claimed || claimed.affectedRows !== 1) {

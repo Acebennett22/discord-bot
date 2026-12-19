@@ -9,7 +9,8 @@ const { initInviteTracker } = require('../utils/inviteTracker');
 const { startBackupSchedule } = require('../../scripts/backup-db');
 const { reapplyAllIdentities } = require('../utils/botIdentity');
 const { loadGuildPrefixes } = require('../utils/guildPrefixes');
-const { announceStartup, notifyError } = require('../utils/botLogs');
+const { announceStartup, notifyError, setBotLogClient } = require('../utils/botLogs');
+const { sweepBlacklistedGuilds } = require('../utils/blacklist');
 const { startNorseDaily } = require('../utils/norseDaily');
 const { setErrorListener } = require('../utils/errorLogger');
 
@@ -67,6 +68,18 @@ module.exports = {
     safeStart('guild prefixes', () => loadGuildPrefixes());
     // Startup bot-log announcements to each guild's master log channel.
     safeStart('startup bot logs', () => { setErrorListener(notifyError); return announceStartup(client); });
+    // Blacklist sweep (2.2.29): leave blacklisted guilds on startup, then
+    // every 60s so a dashboard/owner-command blacklist lands without a
+    // restart. Leaves are logged by guildDelete. Per-shard: a shard only
+    // sees (and leaves) its own guilds.
+    safeStart('blacklist sweep', () => {
+      setBotLogClient(client);
+      const sweep = () => sweepBlacklistedGuilds(client)
+        .then((left) => { for (const g of left) console.log(`[blacklist] Left blacklisted guild ${g.name} (${g.id}).`); })
+        .catch((err) => console.error('[blacklist] Sweep failed:', err?.message || err));
+      sweep();
+      setInterval(sweep, 60_000).unref?.();
+    });
     safeStart('norse daily verse', () => startNorseDaily(client));
     // Daily DB backup (node-cron, default 03:00, 30-day retention).
     safeStart('backup schedule', () => startBackupSchedule());

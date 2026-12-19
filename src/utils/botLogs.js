@@ -57,4 +57,28 @@ async function notifyError(entry) {
   }).catch(() => {});
 }
 
-module.exports = { announceStartup, notifyError };
+// Guild join/leave log (2.2.29): server name/id/owner/member count to the
+// same single botLogChannelId channel. Unset = nothing posted.
+function setBotLogClient(client) {
+  clientRef = client;
+}
+
+async function announceGuildChange(guild, joined, note) {
+  const channel = await logChannel();
+  if (!channel || !guild) return;
+  const embed = new EmbedBuilder()
+    .setTitle(joined ? '➕ Joined server' : '➖ Left server')
+    .setDescription(note || (joined ? 'The bot was added to a server.' : 'The bot was removed from (or left) a server.'))
+    .addFields(
+      { name: 'Server', value: `${guild.name || 'unknown'}`, inline: true },
+      { name: 'Server ID', value: String(guild.id), inline: true },
+      { name: 'Owner', value: guild.ownerId ? `<@${guild.ownerId}> (${guild.ownerId})` : 'unknown', inline: true },
+      { name: 'Members', value: String(guild.memberCount ?? 'unknown'), inline: true },
+    )
+    .setColor(joined ? 0x57f287 : 0xed4245)
+    .setTimestamp(new Date());
+  if (guild.iconURL?.()) embed.setThumbnail(guild.iconURL());
+  await channel.send({ embeds: [embed], allowedMentions: { parse: [] } }).catch(() => {});
+}
+
+module.exports = { announceStartup, notifyError, setBotLogClient, announceGuildChange };

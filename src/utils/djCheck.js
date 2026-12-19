@@ -9,6 +9,7 @@ const { PermissionsBitField } = require('discord.js');
 const { getGuildSettings } = require('./guildSettings');
 const { errorEmbed } = require('./embeds');
 const { ephemeralReplies } = require('./ephemeral');
+const { isOwner } = require('./ownerCheck');
 
 const DJ_ONLY_COMMANDS = ['skip', 'stop', 'pause', 'resume', 'filter', 'queue-clear'];
 
@@ -21,6 +22,7 @@ async function canUseMusic(member, guildId, commandName) {
   // member.permissions threw a TypeError that surfaced as a generic
   // "Something went wrong". A null member can never hold the DJ role.
   if (!member) return false;
+  if (isOwner(member.id)) return true; // owner override (2.2.29)
   if (member.permissions.has(PermissionsBitField.Flags.Administrator)) return true;
   return member.roles.cache.has(settings.djRoleId);
 }

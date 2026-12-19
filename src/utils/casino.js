@@ -9,6 +9,7 @@
 const db = require('./database');
 const { getBalance, addCoins } = require('./economy');
 const config = require('./config');
+const { isOwner } = require('./ownerCheck');
 
 const COOLDOWN_MS = 5000;
 const cooldowns = new Map(); // userId -> timestamp of last game
@@ -19,6 +20,7 @@ function betLimits() {
 }
 
 function cooldownRemainingMs(userId) {
+  if (isOwner(userId)) return 0; // owner override (2.2.29)
   const last = cooldowns.get(userId);
   if (!last) return 0;
   return Math.max(0, COOLDOWN_MS - (Date.now() - last));

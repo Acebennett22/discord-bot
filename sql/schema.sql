@@ -1746,3 +1746,19 @@ CREATE TABLE IF NOT EXISTS reputation (
   points INT NOT NULL DEFAULT 0, last_given_at TIMESTAMP NULL,
   PRIMARY KEY (guild_id, user_id), INDEX idx_rep_guild (guild_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- v2.2.29 (2026-12-19): global server/user blacklists (owner-managed).
+CREATE TABLE IF NOT EXISTS guild_blacklist (
+  guild_id VARCHAR(32) NOT NULL,
+  reason VARCHAR(500) NULL,
+  added_by VARCHAR(32) NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (guild_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS user_blacklist (
+  user_id VARCHAR(32) NOT NULL,
+  reason VARCHAR(500) NULL,
+  added_by VARCHAR(32) NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (user_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

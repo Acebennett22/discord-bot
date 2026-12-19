@@ -34,6 +34,7 @@ const { fetchBotHealth } = require('./utils/botHealth');
 const { formatErrorContext } = require('./utils/formatErrorContext');
 const { healthPort } = require('./utils/healthServer');
 const { clientSocketAddress, isLocalRequest, ensureCsrfToken, requireCsrf, newOAuthState, verifyOAuthState, parseShardFilter } = require('./utils/dashboardSecurity');
+const blacklist = require('./utils/blacklist');
 
 // Command catalog (scanned from src/commands/*/*.js) for the Staff and
 // per-guild Commands pages.
@@ -4145,6 +4146,39 @@ app.get('/staff/broadcast', requireOwner, async (req, res) => {
     guilds = r.data;
   } catch { guilds = []; }
   res.render('staff', { user: req.session.user, section: 'broadcast', data: { guilds }, isStaff: true, inviteUrl: inviteUrl(), saved: req.query.saved === '1' });
+});
+
+// Blacklists (2.2.29): global server/user blacklists. Staff can view;
+// writes are admin-only (Discord owner or local admin) — blacklisting a
+// server makes the bot leave it (60s sweep) and refuse re-joins, and a
+// blacklisted user gets no command responses anywhere. Same tables the
+// /owner blacklist-* commands use.
+app.get('/staff/blacklist', requireStaff, async (req, res) => {
+  const { guilds, users } = db.isEnabled() ? await blacklist.listBlacklists() : { guilds: [], users: [] };
+  // Best-effort server names for guilds the bot is still in (a blacklisted
+  // guild it already left won't resolve — the ID still shows).
+  let botGuilds = [];
+  try {
+    botGuilds = (await discordApi.get('/users/@me/guilds', { headers: botHeaders() })).data || [];
+  } catch { botGuilds = []; }
+  const nameById = new Map(botGuilds.map((g) => [g.id, g.name]));
+  const guildRows = guilds.map((g) => ({ ...g, name: nameById.get(String(g.guild_id)) || null, botPresent: nameById.has(String(g.guild_id)) }));
+  res.render('staff', { user: req.session.user, section: 'blacklist', data: { guilds: guildRows, users }, isStaff: true, inviteUrl: inviteUrl(), saved: req.query.saved === '1' });
+});
+
+app.post('/api/staff/blacklist', requireAdmin, async (req, res) => {
+  const { type, id, reason } = req.body || {};
+  const result = await blacklist.addBlacklist(type, String(id || '').trim(), reason, actorId(req));
+  if (!result.ok) return res.status(400).json({ error: result.error });
+  await staffUtils.audit(actorId(req), 'blacklist.add', String(id), `type=${type}${reason ? ` reason=${String(reason).slice(0, 200)}` : ''}`).catch(() => {});
+  res.json({ ok: true });
+});
+
+app.delete('/api/staff/blacklist/:type/:id', requireAdmin, async (req, res) => {
+  const result = await blacklist.removeBlacklist(req.params.type, req.params.id);
+  if (!result.ok) return res.status(400).json({ error: result.error });
+  await staffUtils.audit(actorId(req), 'blacklist.remove', req.params.id, `type=${req.params.type}`).catch(() => {});
+  res.json({ ok: true, removed: result.removed });
 });
 
 app.post('/api/staff/commands', requireStaffWrite, async (req, res) => {

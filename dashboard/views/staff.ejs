@@ -3,7 +3,7 @@
   <aside class="sidebar">
     <div class="server-head"><img src="/img/oracle-raven-logo.png" alt=""><strong>Staff Area</strong></div>
     <nav aria-label="Staff sections">
-      <% const STAFF_SECTIONS = [['overview','📊 Bot Overview','/staff'],['commands','⌨️ Command Management','/staff/commands'],['features','🧩 Feature Management','/staff/features'],['manage','👥 Staff Management','/staff/manage']]; if (typeof canManageAccounts !== 'undefined' && canManageAccounts) { STAFF_SECTIONS.push(['accounts','🔑 Accounts','/staff/accounts']); } STAFF_SECTIONS.push(['broadcast','📣 Broadcast','/staff/broadcast'],['embed-creator','📝 Embed Creator','/staff/embed-creator'],['errors','🐛 Errors','/staff/errors'],['support','🐛 Bug Reports','/staff/support'],['backups','💾 Backups','/staff/backups'],['bottracking','🤖 Bot Tracking','/staff/bottracking'],['transcripts','📄 Transcripts','/staff/transcripts'],['antinuke','🛡️ Anti-Nuke','/staff/antinuke']); const staffSection = section === 'error-detail' ? 'errors' : section === 'support-detail' ? 'support' : section; %>
+      <% const STAFF_SECTIONS = [['overview','📊 Bot Overview','/staff'],['commands','⌨️ Command Management','/staff/commands'],['features','🧩 Feature Management','/staff/features'],['manage','👥 Staff Management','/staff/manage']]; if (typeof canManageAccounts !== 'undefined' && canManageAccounts) { STAFF_SECTIONS.push(['accounts','🔑 Accounts','/staff/accounts']); } STAFF_SECTIONS.push(['broadcast','📣 Broadcast','/staff/broadcast'],['embed-creator','📝 Embed Creator','/staff/embed-creator'],['errors','🐛 Errors','/staff/errors'],['support','🐛 Bug Reports','/staff/support'],['backups','💾 Backups','/staff/backups'],['bottracking','🤖 Bot Tracking','/staff/bottracking'],['transcripts','📄 Transcripts','/staff/transcripts'],['antinuke','🛡️ Anti-Nuke','/staff/antinuke'],['blacklist','🚫 Blacklist','/staff/blacklist']); const staffSection = section === 'error-detail' ? 'errors' : section === 'support-detail' ? 'support' : section; %>
       <label for="staff-picker">Staff section</label>
       <select id="staff-picker" aria-label="Staff section">
         <% STAFF_SECTIONS.forEach(([key, label, href]) => { %><option value="<%= href %>" <%= staffSection === key ? 'selected' : '' %>><%= label %></option><% }); %>
@@ -303,6 +303,41 @@
       <table><tr><th>Date</th><th>Total joins</th><th>Flagged</th><th>At/above threshold</th></tr>
       <% data.stats.forEach(s => { %><tr><td><%= String(s.date).slice(0, 10) %></td><td><%= s.total_joins %></td><td><%= s.flagged_joins %></td><td><%= s.bot_joins %></td></tr><% }); %></table>
       </div>
+    <% } %>
+
+<% if (section === 'blacklist') { %>
+      <h1>🚫 Blacklist</h1>
+      <p class="muted">Global, owner-managed. A <strong>blacklisted server</strong> is left by the bot (within ~60 seconds, and immediately if re-added) and gets no commands. A <strong>blacklisted user</strong> gets no command responses in any server. The bot owner can never be blacklisted. Same list as <code>/owner blacklist-add</code> / <code>blacklist-remove</code> / <code>blacklist-list</code>. Adding/removing here needs an admin account.</p>
+      <div id="blacklist-lists">
+      <h2>Blacklisted servers (<%= data.guilds.length %>)</h2>
+      <% if (!data.guilds.length) { %><p class="muted">None.</p><% } else { %>
+      <table><tr><th>Server</th><th>Reason</th><th>Added by</th><th>Added</th><th></th></tr>
+      <% data.guilds.forEach(g => { %>
+        <tr><td><%= g.name ? g.name + ' ' : '' %><code><%= g.guild_id %></code><% if (g.botPresent) { %> <span class="muted">(bot still in — leaving)</span><% } %></td>
+        <td><%= g.reason || '—' %></td><td><code><%= g.added_by || '—' %></code></td><td><%= g.created_at %></td>
+        <td><button class="btn danger" data-remove-blacklist="server:<%= g.guild_id %>">Remove</button></td></tr>
+      <% }); %></table>
+      <% } %>
+      <h2>Blacklisted users (<%= data.users.length %>)</h2>
+      <% if (!data.users.length) { %><p class="muted">None.</p><% } else { %>
+      <table><tr><th>User ID</th><th>Reason</th><th>Added by</th><th>Added</th><th></th></tr>
+      <% data.users.forEach(u => { %>
+        <tr><td><code><%= u.user_id %></code></td>
+        <td><%= u.reason || '—' %></td><td><code><%= u.added_by || '—' %></code></td><td><%= u.created_at %></td>
+        <td><button class="btn danger" data-remove-blacklist="user:<%= u.user_id %>">Remove</button></td></tr>
+      <% }); %></table>
+      <% } %>
+      </div>
+      <h2>Add to blacklist</h2>
+      <form id="add-blacklist-form"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <label>Type</label>
+        <select name="type"><option value="server">Server</option><option value="user">User</option></select>
+        <label>Discord ID</label>
+        <input type="text" name="id" placeholder="123456789012345678" required>
+        <label>Reason (optional)</label>
+        <input type="text" name="reason" maxlength="500" placeholder="Why">
+        <br><br><button class="btn danger" type="submit">Blacklist</button>
+      </form>
     <% } %>
 
     <% if (section === 'antinuke') { %>

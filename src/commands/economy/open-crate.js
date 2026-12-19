@@ -3,6 +3,7 @@ const { successEmbed, errorEmbed } = require('../../utils/embeds');
 const db = require('../../utils/database');
 const inv = require('../../utils/inventory');
 const { addCoins, randInt } = require('../../utils/economy');
+const { isOwner } = require('../../utils/ownerCheck');
 
 // 10s per-user cooldown (in-memory) so crates can't be spammed open.
 const cooldowns = new Map();
@@ -17,7 +18,7 @@ module.exports = {
     if (!interaction.guild) return interaction.reply({ephemeral, embeds: [errorEmbed('Server only', 'Crates only work in a server.')] });
     if (!db.isEnabled()) return interaction.reply({ephemeral, embeds: [errorEmbed('Offline', 'The database is not connected, so crates are unavailable right now.')] });
     const last = cooldowns.get(interaction.user.id);
-    if (last && Date.now() - last < 10_000) {
+    if (last && Date.now() - last < 10_000 && !isOwner(interaction.user.id)) { // owner override (2.2.29)
       return interaction.reply({ephemeral, embeds: [errorEmbed('Slow down', `Wait **${Math.ceil((10_000 - (Date.now() - last)) / 1000)}s** before opening another crate.`)] });
     }
     const itemId = interaction.options.getInteger('item');

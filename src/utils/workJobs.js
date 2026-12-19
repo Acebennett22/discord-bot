@@ -5,6 +5,7 @@
 // first use per guild.
 const db = require('./database');
 const { getBalance, addCoins, randInt } = require('./economy');
+const { isOwner } = require('./ownerCheck');
 
 const DEFAULT_JOBS = [
   { name: 'Dishwasher', minPayout: 30, maxPayout: 80, cost: 0, requiredLevel: 0, flavorText: 'washed a mountain of dishes' },
@@ -63,7 +64,7 @@ async function setUserJob(guildId, userId, jobId) {
 // Unlock a job: checks coins + level, deducts the cost, sets it as the
 // member's job. Returns { ok, error? }.
 async function buyJob(guildId, userId, job, level) {
-  if (level < (job.required_level || 0)) {
+  if (level < (job.required_level || 0) && !isOwner(userId)) { // owner override (2.2.29)
     return { ok: false, error: `**${job.name}** needs leveling level ${job.required_level} (you're level ${level}).` };
   }
   const bal = await getBalance(guildId, userId);

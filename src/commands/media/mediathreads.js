@@ -16,6 +16,12 @@ module.exports = {
     .setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
   async execute(interaction) {
     const ephemeral = await ephemeralReplies(interaction.guildId);
+    // 2.2.29: default_member_permissions is no longer deployed (owner
+    // override visibility) — enforce Administrator here instead. The owner
+    // passes via the dispatcher's Administrator memberPermissions.
+    if (!interaction.memberPermissions?.has(PermissionFlagsBits.Administrator)) {
+      return interaction.reply({ephemeral, embeds: [errorEmbed('Missing permissions', 'You need the **Administrator** permission to use this command.')] });
+    }
     const sub = interaction.options.getSubcommand();
     const settings = await getGuildSettings(interaction.guildId);
     const channels = settings.mediaChannels || [];

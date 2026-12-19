@@ -19,6 +19,7 @@ const fs = require('fs');
 const path = require('path');
 const { errorEmbed } = require('../utils/embeds');
 const { shouldAutoDeleteReply, armReplyAutoDelete } = require('../utils/replyAutoDelete');
+const { isOwner } = require('../utils/ownerCheck');
 
 // folder -> parent command name. null = keep each file as its own top-level
 // command (those files already define subcommands of their own).
@@ -194,9 +195,20 @@ function buildConsolidated() {
     if (seenFlat.has(json.name)) throw new Error(`Duplicate flat command name: ${json.name}`);
     seenFlat.add(json.name);
     // Context-menu commands and already-grouped standalones keep their own
-    // top-level slot, untouched.
+    // top-level slot. Owner override (2.2.29): a standalone's
+    // default_member_permissions is dropped from the deployed definition —
+    // Discord hides the command from members without it, which also hid it
+    // from the bot owner in guilds where he lacks the permission. Each
+    // such standalone now enforces the same permission at runtime (and
+    // the dispatcher grants the owner Administrator memberPermissions).
     if ((json.type ?? 1) !== 1 || PARENT_MAP[folder] === null) {
-      topLevel.push(module);
+      if ((json.type ?? 1) === 1 && json.default_member_permissions) {
+        const stripped = { ...json };
+        delete stripped.default_member_permissions;
+        topLevel.push({ ...module, data: { name: json.name, description: json.description, toJSON: () => stripped } });
+      } else {
+        topLevel.push(module);
+      }
       continue;
     }
     const parentName = folder === 'utility' && UTILITY_TOOLS.has(json.name) ? 'tools' : PARENT_MAP[folder];
@@ -242,10 +254,14 @@ function buildConsolidated() {
       dm_permission: false,
       options: parent.options,
     };
-    // Uniform permissions live on the parent (Discord hides it from members
-    // without them, as before). Mixed permissions stay a runtime check.
-    const perms = [...parent.perms];
-    if (perms.length === 1 && perms[0] !== null) json.default_member_permissions = perms[0];
+    // Owner override (2.2.29): uniform child permissions used to live on
+    // the parent as default_member_permissions, which made Discord hide
+    // the whole parent from members without them — including the bot
+    // owner in guilds where he lacks the permission. The parent now stays
+    // visible to everyone and the router enforces each child's permission
+    // at runtime (owner exempt), same as mixed-permission parents always
+    // did. Tradeoff: non-privileged members see the command in the picker
+    // and get a "Missing permissions" reply instead of not seeing it.
     const children = parent.children;
     const data = { name: parentName, description: json.description, toJSON: () => json };
     const parentModule = {
@@ -274,7 +290,10 @@ function buildConsolidated() {
         if (!interaction.guild) {
           return interaction.reply({ephemeral, embeds: [errorEmbed('Server only', 'This command only works in a server, not in DMs.')] });
         }
-        if (child.perms && interaction.memberPermissions && !interaction.memberPermissions.has(child.perms)) {
+        // Owner override (2.2.29): the bot owner bypasses child permission
+        // gates in any guild (dispatcher also grants Administrator
+        // memberPermissions; this check is the belt to that suspenders).
+        if (child.perms && !isOwner(interaction.user.id) && interaction.memberPermissions && !interaction.memberPermissions.has(child.perms)) {
           const label = PERM_NAMES[child.perms] || 'the required permission';
           return interaction.reply({ephemeral, embeds: [errorEmbed('Missing permissions', `You need the **${label}** permission to use this command.`)] });
         }

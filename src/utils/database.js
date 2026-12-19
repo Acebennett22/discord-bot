@@ -141,6 +141,26 @@ const EMBEDS_CREATE = `CREATE TABLE IF NOT EXISTS embeds (
   INDEX idx_embeds_message (guild_id, message_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`;
 
+// Blacklists (2.2.29 self-heal) — global server/user blacklists managed
+// from the dashboard Staff → Blacklist page and /owner blacklist-*.
+// Same shape as sql/schema.sql; existing installs get them on startup.
+const BLACKLIST_TABLES = [
+  `CREATE TABLE IF NOT EXISTS guild_blacklist (
+    guild_id VARCHAR(32) NOT NULL,
+    reason VARCHAR(500) NULL,
+    added_by VARCHAR(32) NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (guild_id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+  `CREATE TABLE IF NOT EXISTS user_blacklist (
+    user_id VARCHAR(32) NOT NULL,
+    reason VARCHAR(500) NULL,
+    added_by VARCHAR(32) NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (user_id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+];
+
 // The sticky_messages table (1.15.15) — same self-heal as autoresponders:
 // CREATE TABLE IF NOT EXISTS in sql/schema.sql only runs on fresh installs
 // (the wizard), so existing installs get the table here on startup.
@@ -415,6 +435,9 @@ async function runMigrations(dbName) {
   }
   for (const sql of PIXXIE_TABLES) {
     try { await pool.execute(sql); } catch (err) { console.warn('[db] Migration: could not ensure pixxie table:', err.message); }
+  }
+  for (const sql of BLACKLIST_TABLES) {
+    try { await pool.execute(sql); } catch (err) { console.warn('[db] Migration: could not ensure blacklist table:', err.message); }
   }
   await ensureHeistsRefundedStatus(dbName);
   for (const [table, indexName, definition] of MISSING_INDEXES) {

@@ -6,6 +6,48 @@ in `package.json` is the source of truth for the current release — every
 version below must match a `package.json` version, and the dashboard
 `/version` page renders from this file.
 
+## [2.2.29] - 2026-12-19
+
+### Added
+- Owner override: the bot owner can run any slash command in any server.
+  The dispatcher grants the owner Administrator `memberPermissions` for
+  that interaction, the consolidate router and command/feature toggles
+  exempt the owner explicitly, and cooldown/level gates (daily, work,
+  rob, open-crate, casino, reputation, prestige, job unlock, DJ mode)
+  skip the owner. Discord's own limits still apply — role hierarchy and
+  the bot's permissions can still make an action fail gracefully.
+- Server blacklist: blacklisted servers are left immediately on join,
+  swept on startup and every 60s, and refused commands. Manageable on
+  the dashboard Staff → Blacklist page (admin write) and with
+  `/owner blacklist-add`, `/owner blacklist-remove`,
+  `/owner blacklist-list`.
+- User blacklist: blacklisted users get no command responses anywhere
+  (same dashboard page and owner commands; the owner cannot be
+  blacklisted).
+- Guild join/leave log: server name, ID, owner, and member count posted
+  to the `botLogChannelId` channel when set.
+- `/owner leave-server`: emergency leave by server ID (does not
+  blacklist).
+
+### Changed
+- Permission-gated parents/standalones no longer deploy
+  `default_member_permissions` — Discord was hiding whole commands from
+  the owner in servers where he lacks the permission. The router (and
+  new runtime gates on /serverbackup, /botidentity, /giveaway,
+  /mediathreads) enforces the same permissions; non-privileged members
+  now see those commands in the picker and get a "Missing permissions"
+  reply instead of not seeing them.
+- `/owner eval` output is sanitized: secret-looking config values and
+  token-shaped strings are redacted before posting, output truncated.
+- `/owner reload` now reloads consolidated subcommands by flat name
+  (`ban`) or parent + subcommand (`mod ban`) instead of only top-level
+  names.
+
+### Deploy notes
+- Server needs `git pull`, restart BOTH the bot and the dashboard, AND
+  `npm run deploy` (new /owner subcommands + permission-visibility
+  changes). No `npm install`. The blacklist tables self-heal on startup.
+
 ## [2.2.28] - 2026-12-17
 
 ### Added

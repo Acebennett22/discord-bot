@@ -1,4 +1,4 @@
-const { Events } = require('discord.js');
+const { Events, PermissionsBitField, PermissionFlagsBits } = require('discord.js');
 const { errorEmbed, infoEmbed } = require('../utils/embeds');
 const db = require('../utils/database');
 const { fetchLogChannel } = require('../utils/logChannels');
@@ -6,6 +6,22 @@ const { isCommandEnabled } = require('../utils/featureToggles');
 const { resolveChild } = require('../handlers/consolidate');
 const errorLogger = require('../utils/errorLogger');
 const { ephemeralReplies } = require('../utils/ephemeral');
+const { isOwner } = require('../utils/ownerCheck');
+const { isGuildBlacklisted, isUserBlacklisted } = require('../utils/blacklist');
+
+// Owner override (2.2.29): the bot owner runs any command in any guild.
+// Every per-command permission gate in the codebase reads
+// interaction.memberPermissions, so granting Administrator there (this
+// interaction object only — the cached GuildMember is never touched)
+// centralizes the bypass instead of editing ~60 command files. The
+// consolidate router and feature toggles check isOwner explicitly too.
+// This does NOT bypass Discord itself: role hierarchy, the bot's own
+// permissions, and API limits still apply and fail gracefully in-command.
+function applyOwnerOverride(interaction) {
+  try {
+    interaction.memberPermissions = new PermissionsBitField(PermissionFlagsBits.Administrator);
+  } catch { /* read-only in some discord.js paths — router check still covers grouped commands */ }
+}
 
 const MODERATION_COMMANDS = new Set(['kick', 'ban', 'timeout', 'warn', 'clear', 'unban']);
 
@@ -32,7 +48,10 @@ module.exports = {
     // autocomplete handler (e.g. /economy job). Previously nothing handled
     // autocomplete interactions at all, so job autocomplete was dead.
     const ephemeral = await ephemeralReplies(interaction.guildId);
+    const owner = isOwner(interaction.user?.id);
     if (interaction.isAutocomplete()) {
+      // Blacklisted users/servers get nothing, autocomplete included.
+      if (!owner && (await isUserBlacklisted(interaction.user.id) || await isGuildBlacklisted(interaction.guildId))) return;
       const command = client.commands.get(interaction.commandName);
       if (!command) return;
       const target = command.isParent ? resolveChild(command, interaction)?.module : command;
@@ -51,7 +70,28 @@ module.exports = {
     // Consolidated commands (1.15.0): toggles, mod logging, and command
     // logging are keyed by the FLAT child name, so resolve it first.
     const effectiveName = resolveChild(command, interaction)?.flatName || interaction.commandName;
-    const toggle = await isCommandEnabled(effectiveName, interaction.guildId);
+    // Blacklists (2.2.29): a blacklisted user gets no response at all; a
+    // blacklisted server gets no commands and the bot leaves (the sweep
+    // also catches it within 60s). The owner is exempt here so
+    // /owner blacklist-remove stays usable, but the sweep still leaves.
+    if (!owner && (await isUserBlacklisted(interaction.user.id) || await isGuildBlacklisted(interaction.guildId))) {
+      if (interaction.guild && await isGuildBlacklisted(interaction.guildId)) {
+        await interaction.guild.leave().catch(() => {});
+      }
+      await db.logCommand({
+        guildId: interaction.guildId,
+        userId: interaction.user?.id ?? 'unknown',
+        username: interaction.user?.tag,
+        commandName: effectiveName ?? 'unknown',
+        channelId: interaction.channelId,
+        success: false,
+        errorMessage: 'Blacklisted',
+      });
+      return;
+    }
+    if (owner) applyOwnerOverride(interaction);
+    // Owner override also bypasses command/feature toggles.
+    const toggle = owner ? { enabled: true } : await isCommandEnabled(effectiveName, interaction.guildId);
     if (!toggle.enabled) {
       const why = toggle.reason === 'feature'
         ? `The **${toggle.feature}** feature is disabled${interaction.guildId ? ' in this server' : ''}.`

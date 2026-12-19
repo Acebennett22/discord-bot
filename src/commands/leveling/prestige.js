@@ -3,6 +3,7 @@ const { getMaxLevel, getUserPrestige, levelForXp } = require('../../utils/leveli
 const { successEmbed, errorEmbed, infoEmbed } = require('../../utils/embeds');
 const db = require('../../utils/database');
 const { ephemeralReplies } = require('../../utils/ephemeral');
+const { isOwner } = require('../../utils/ownerCheck');
 
 module.exports = {
   data: new SlashCommandBuilder()
@@ -15,7 +16,7 @@ module.exports = {
     const rows = await db.query('SELECT xp FROM user_levels WHERE user_id = ? AND guild_id = ?', [interaction.user.id, interaction.guildId]);
     const level = levelForXp(rows?.[0]?.xp || 0);
     const prestige = await getUserPrestige(interaction.user.id, interaction.guildId);
-    if (level < maxLevel) {
+    if (level < maxLevel && !isOwner(interaction.user.id)) { // owner override (2.2.29)
       return interaction.reply({ephemeral,
         
         embeds: [infoEmbed('⭐ Prestige', [

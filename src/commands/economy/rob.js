@@ -6,6 +6,7 @@ const { getPremiumSettings } = require('../../utils/premiumSettings');
 const { lastRobAttempt, robCooldownRemaining, attemptRob } = require('../../utils/robbery');
 const { formatRemaining } = require('../../utils/economy');
 const { ephemeralReplies } = require('../../utils/ephemeral');
+const { isOwner } = require('../../utils/ownerCheck');
 
 module.exports = {
   data: new SlashCommandBuilder()
@@ -17,14 +18,14 @@ module.exports = {
     if (!interaction.guild) return interaction.reply({ephemeral, embeds: [errorEmbed('Server only', 'Robbery only works in a server.')] });
     if (!db.isEnabled()) return interaction.reply({ephemeral, embeds: [errorEmbed('Economy offline', 'The database is not connected.')] });
     const settings = await getGuildSettings(interaction.guildId);
-    if (settings.robberyEnabled === false) {
+    if (settings.robberyEnabled === false && !isOwner(interaction.user.id)) {
       return interaction.reply({ephemeral, embeds: [errorEmbed('Robbery is off', 'Robbery is disabled in this server.')] });
     }
     const target = interaction.options.getUser('user');
     if (target.bot) return interaction.reply({ephemeral, embeds: [errorEmbed('Nice try', 'You cannot rob a bot.')] });
     if (target.id === interaction.user.id) return interaction.reply({ephemeral, embeds: [errorEmbed('Nice try', 'You cannot rob yourself.')] });
     const last = await lastRobAttempt(interaction.guildId, interaction.user.id);
-    const remaining = robCooldownRemaining(last);
+    const remaining = isOwner(interaction.user.id) ? 0 : robCooldownRemaining(last); // owner override (2.2.29)
     if (remaining > 0) {
       return interaction.reply({ephemeral, embeds: [errorEmbed('Lay low', `You're still cooling off — you can rob again in **${formatRemaining(remaining)}**.`)] });
     }

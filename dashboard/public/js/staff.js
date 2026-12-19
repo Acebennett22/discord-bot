@@ -64,6 +64,17 @@
       } catch (err) { AceBot.toast('Failed: ' + err.message, 'error'); }
       return;
     }
+    if (form.id === 'add-blacklist-form') {
+      e.preventDefault();
+      const fd = new FormData(form);
+      try {
+        await AceBot.postJSON('/api/staff/blacklist', { type: fd.get('type'), id: fd.get('id'), reason: fd.get('reason') });
+        AceBot.toast(fd.get('type') === 'server' ? 'Server blacklisted — bot will leave it' : 'User blacklisted');
+        form.reset();
+        await AceBot.refreshSection('#blacklist-lists');
+      } catch (err) { AceBot.toast('Failed: ' + err.message, 'error'); }
+      return;
+    }
     if (form.id === 'add-account-form') {
       e.preventDefault();
       const fd = new FormData(form);
@@ -181,6 +192,17 @@
         await AceBot.del('/api/staff/users/' + rmStaff.dataset.removeStaff);
         AceBot.removeRow(rmStaff);
         AceBot.toast('Staff member removed');
+      } catch (err) { AceBot.toast('Failed: ' + err.message, 'error'); }
+      return;
+    }
+    const rmBlacklist = e.target.closest('[data-remove-blacklist]');
+    if (rmBlacklist) {
+      const [type, id] = rmBlacklist.dataset.removeBlacklist.split(':');
+      if (!AceBot.confirmAction(`Remove this ${type} from the blacklist?`)) return;
+      try {
+        await AceBot.del(`/api/staff/blacklist/${type}/${id}`);
+        AceBot.removeRow(rmBlacklist);
+        AceBot.toast('Removed from blacklist');
       } catch (err) { AceBot.toast('Failed: ' + err.message, 'error'); }
       return;
     }

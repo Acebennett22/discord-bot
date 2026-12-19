@@ -5,12 +5,16 @@ const { Events } = require('discord.js');
 const { errorEmbed } = require('../utils/embeds');
 const errorLogger = require('../utils/errorLogger');
 const { ephemeralReplies } = require('../utils/ephemeral');
+const { isOwner } = require('../utils/ownerCheck');
+const { isGuildBlacklisted, isUserBlacklisted } = require('../utils/blacklist');
 
 module.exports = {
   name: Events.InteractionCreate,
   async execute(interaction, client) {
     const ephemeral = await ephemeralReplies(interaction.guildId);
     if (!interaction.isMessageContextMenuCommand()) return;
+    // Blacklists (2.2.29) cover context-menu commands too; owner exempt.
+    if (!isOwner(interaction.user.id) && (await isUserBlacklisted(interaction.user.id) || await isGuildBlacklisted(interaction.guildId))) return;
     const command = client.commands.get(interaction.commandName);
     if (!command) return;
     try {

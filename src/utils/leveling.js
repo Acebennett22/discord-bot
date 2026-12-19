@@ -5,6 +5,7 @@ const db = require('./database');
 const config = require('./config');
 const { getGuildSettings } = require('./guildSettings');
 const { successEmbed } = require('./embeds');
+const { isOwner } = require('./ownerCheck');
 
 function xpForLevel(level) {
   return Math.floor(100 * Math.pow(level, 1.5));
@@ -56,7 +57,7 @@ async function doPrestige(userId, guildId) {
     row = rows?.[0] || null;
   } catch { return { ok: false, reason: 'db' }; }
   const level = row ? levelForXp(row.xp) : 0;
-  if (level < maxLevel) return { ok: false, reason: 'level', level, maxLevel };
+  if (level < maxLevel && !isOwner(userId)) return { ok: false, reason: 'level', level, maxLevel }; // owner override (2.2.29)
   const prestige = (row?.prestige || 0) + 1;
   await db.query(
     'INSERT INTO user_levels (user_id, guild_id, xp, level, prestige) VALUES (?, ?, 0, 0, ?) ON DUPLICATE KEY UPDATE xp = 0, level = 0, prestige = VALUES(prestige)',

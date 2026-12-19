@@ -3,6 +3,7 @@ const { successEmbed, errorEmbed } = require('../../utils/embeds');
 const db = require('../../utils/database');
 const { getBalance, addCoins, randInt, cooldownRemaining, formatRemaining, WORK_JOBS } = require('../../utils/economy');
 const { getPremiumSettings } = require('../../utils/premiumSettings');
+const { isOwner } = require('../../utils/ownerCheck');
 
 module.exports = {
   data: new SlashCommandBuilder()
@@ -16,7 +17,8 @@ module.exports = {
     const emoji = settings.economyCurrencyEmoji || '🪙';
     const name = settings.economyCurrencyName || 'coins';
     const bal = await getBalance(interaction.guildId, interaction.user.id);
-    const remaining = cooldownRemaining(bal.last_work, 60 * 60_000);
+    const owner = isOwner(interaction.user.id); // owner override (2.2.29): no work cooldown
+    const remaining = owner ? 0 : cooldownRemaining(bal.last_work, 60 * 60_000);
     if (remaining > 0) {
       return interaction.reply({ephemeral, embeds: [errorEmbed('Still on break', `You can work again in **${formatRemaining(remaining)}**.`)] });
     }
@@ -29,7 +31,9 @@ module.exports = {
     // Atomic claim, same shape as /daily: only the invocation whose
     // UPDATE flips last_work proceeds — a concurrent /work loses here.
     const claimed = await db.query(
-      'UPDATE economy_users SET last_work = NOW() WHERE guild_id = ? AND user_id = ? AND (last_work IS NULL OR last_work <= NOW() - INTERVAL 1 HOUR)',
+      owner
+        ? 'UPDATE economy_users SET last_work = NOW() WHERE guild_id = ? AND user_id = ?'
+        : 'UPDATE economy_users SET last_work = NOW() WHERE guild_id = ? AND user_id = ? AND (last_work IS NULL OR last_work <= NOW() - INTERVAL 1 HOUR)',
       [interaction.guildId, interaction.user.id],
     );
     if (!claimed || claimed.affectedRows !== 1) {
