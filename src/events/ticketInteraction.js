@@ -8,6 +8,32 @@ const tickets = require('../utils/tickets');
 const { getGuildSettings } = require('../utils/guildSettings');
 const { successEmbed, errorEmbed, infoEmbed } = require('../utils/embeds');
 const db = require('../utils/database');
+const errorLogger = require('../utils/errorLogger');
+
+// 2.2.30: ticket failures that used to escape uncaught (error #9577 —
+// Missing Permissions with no context, user left on "thinking…") are
+// logged to the dashboard error log with enough context to diagnose:
+// guild, customId, category, support role, and the acting user. Logging
+// must never break the error reply, so failures here are swallowed.
+async function logTicketFailure(interaction, stage, err, extra = {}) {
+  await errorLogger.log({
+    level: 'error',
+    guildId: interaction.guildId,
+    userId: interaction.user?.id,
+    commandName: 'ticketInteraction',
+    message: `Ticket ${stage} failed: ${err?.message || err}`,
+    stack: err?.stack,
+    context: {
+      stage,
+      guildId: interaction.guildId || null,
+      guildName: interaction.guild?.name || null,
+      customId: interaction.customId || null,
+      userId: interaction.user?.id || null,
+      channelId: interaction.channelId || null,
+      ...extra,
+    },
+  }).catch(() => {});
+}
 
 function modalInput(id, label, style = TextInputStyle.Short, required = true) {
   return new ActionRowBuilder().addComponents(
@@ -75,7 +101,20 @@ module.exports = {
       if (!tickets.isSupport(interaction.member, ticket, settings)) {
         return interaction.reply({ embeds: [errorEmbed('No permission', 'Only support staff or an admin can reopen a ticket.')], ephemeral }).catch(() => {});
       }
-      await tickets.reopenTicket(channel, ticket, interaction.user);
+      let reopenResult;
+      try {
+        reopenResult = await tickets.reopenTicket(channel, ticket, interaction.user, { customId: interaction.customId });
+      } catch (err) {
+        await logTicketFailure(interaction, 'reopen', err, {
+          channelId, ticketId: ticket?.id || null,
+          categoryId: channel.parentId || null,
+          supportRoleId: settings.ticketSupportRoleId || null,
+        });
+        return interaction.reply({ embeds: [errorEmbed('Reopen failed', `Could not reopen <#${channelId}>: ${err.message}. The failure was logged for staff.`)], ephemeral }).catch(() => {});
+      }
+      if (reopenResult?.announcementFailed) {
+        return interaction.reply({ephemeral, embeds: [infoEmbed('Ticket reopened', `🔓 Ticket <#${channelId}> reopened, but the announcement message in it failed to send — the failure was logged for staff.`)] }).catch(() => {});
+      }
       return interaction.reply({ephemeral, embeds: [successEmbed('Ticket reopened', `🔓 Ticket <#${channelId}> reopened.`)] }).catch(() => {});
     }
 
@@ -100,7 +139,21 @@ module.exports = {
         if (!panel) return interaction.editReply({ephemeral: createEphemeral, embeds: [errorEmbed('Panel gone', 'That ticket panel no longer exists — ask an admin to post a new one.')] }).catch(() => {});
         channelOpts = { categoryId: panel.category_id, supportRoleId: panel.staff_role_id };
       }
-      const channel = await tickets.createTicketChannel(interaction.guild, interaction.user, subject, settings, channelOpts);
+      // 2.2.30: channel creation (category + permission overwrites,
+      // incl. the support role) is a known Missing Permissions spot —
+      // catch it, log the resolved category/support role, and tell the
+      // user instead of hanging on the deferred reply.
+      const categoryId = channelOpts.categoryId || settings.ticketCategoryId || null;
+      const supportRoleId = channelOpts.supportRoleId || settings.ticketSupportRoleId || null;
+      let channel;
+      try {
+        channel = await tickets.createTicketChannel(interaction.guild, interaction.user, subject, settings, channelOpts);
+      } catch (err) {
+        await logTicketFailure(interaction, 'channel-create', err, {
+          panelId: panel ? panel.id : null, categoryId, supportRoleId,
+        });
+        return interaction.editReply({ephemeral: createEphemeral, embeds: [errorEmbed('Ticket failed', `Could not create your ticket channel: ${err.message}. The failure was logged — please let staff know.`)] }).catch(() => {});
+      }
       const ticket = await tickets.createTicketRecord(interaction.guildId, channel.id, interaction.user.id, subject, panel ? panel.id : null);
       // 1.16.21: ping the panel's configured roles (else the global
       // ticket ping roles for the default panel) in the new ticket
@@ -108,7 +161,18 @@ module.exports = {
       const pingRoleIds = tickets.resolveTicketPingRoles(panel, settings);
       const roleMentions = await tickets.buildTicketPingMentions(interaction.guild, pingRoleIds);
       const openContent = [`<@${interaction.user.id}>`, ...roleMentions].join(' ');
-      await channel.send({ content: openContent, embeds: [tickets.ticketOpenEmbed(ticket, interaction.user.tag)], components: [tickets.ticketControlRow()] });
+      // 2.2.30: if the opening message fails, the ticket still exists —
+      // log it with context and say so, rather than hanging or claiming
+      // full success.
+      try {
+        await channel.send({ content: openContent, embeds: [tickets.ticketOpenEmbed(ticket, interaction.user.tag)], components: [tickets.ticketControlRow()] });
+      } catch (err) {
+        await logTicketFailure(interaction, 'opening-send', err, {
+          panelId: panel ? panel.id : null, categoryId, supportRoleId,
+          channelId: channel.id, ticketId: ticket?.id || null,
+        });
+        return interaction.editReply({ephemeral: createEphemeral, embeds: [errorEmbed('Ticket created — opening message failed', `🎫 Your ticket channel is ready: <#${channel.id}>, but the opening message could not be sent (${err.message}). The failure was logged for staff — please describe your issue in the channel.`)] }).catch(() => {});
+      }
       return interaction.editReply({ephemeral: createEphemeral, embeds: [successEmbed('Ticket created', `🎫 Your ticket is ready: <#${channel.id}>`)] }).catch(() => {});
     }
 
@@ -134,9 +198,21 @@ module.exports = {
       const userId = raw.replace(/[^0-9]/g, '');
       const user = await client.users.fetch(userId).catch(() => null);
       if (!user) return interaction.reply({ embeds: [errorEmbed('User not found', 'Could not find that user — use their user ID or @mention.')], ephemeral }).catch(() => {});
-      await interaction.channel.permissionOverwrites.edit(userId, {
-        ViewChannel: true, SendMessages: true, ReadMessageHistory: true,
-      });
+      // 2.2.30: the overwrite edit is a known Missing Permissions spot
+      // (e.g. role hierarchy) — catch, log with context, reply for real.
+      try {
+        await interaction.channel.permissionOverwrites.edit(userId, {
+          ViewChannel: true, SendMessages: true, ReadMessageHistory: true,
+        });
+      } catch (err) {
+        const settings = await getGuildSettings(interaction.guildId).catch(() => ({}));
+        await logTicketFailure(interaction, 'add-user-overwrite', err, {
+          targetUserId: userId,
+          categoryId: interaction.channel.parentId || settings.ticketCategoryId || null,
+          supportRoleId: settings.ticketSupportRoleId || null,
+        });
+        return interaction.reply({ embeds: [errorEmbed('Add user failed', `Could not add ${user} to this ticket: ${err.message}. The failure was logged for staff.`)], ephemeral }).catch(() => {});
+      }
       return interaction.reply({ephemeral, embeds: [successEmbed('User added', `➕ ${user} was added to this ticket.`)] }).catch(() => {});
     }
   },

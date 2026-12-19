@@ -6,6 +6,24 @@ in `package.json` is the source of truth for the current release — every
 version below must match a `package.json` version, and the dashboard
 `/version` page renders from this file.
 
+## [2.2.30] - 2026-12-19
+
+### Fixed
+- Ticket hardening (error #9577): the three ticket paths that could
+  throw uncaught — creating the ticket channel (category + permission
+  overwrites incl. the support role), the opening/reopen message send,
+  and the Add User permission-overwrite edit — are now caught. The user
+  gets a real error reply instead of hanging on "thinking…", and the
+  failure is logged to the dashboard error log with context (guild
+  ID/name, customId, category ID, support role ID, user ID, stage) so
+  the next occurrence is diagnosable. A failed opening message still
+  returns the created ticket channel link; a failed reopen announcement
+  is reported while the reopen itself proceeds.
+
+### Deploy notes
+- Server needs `git pull` and restart BOTH the bot and the dashboard.
+  No `npm run deploy` (no command changes) and no `npm install`.
+
 ## [2.2.29] - 2026-12-19
 
 ### Added

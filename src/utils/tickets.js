@@ -334,15 +334,45 @@ async function closeTicket(interaction, channel, ticket, reason, closedBy) {
   return { alreadyClosed: false, transcript, transcriptFailed: false };
 }
 
-async function reopenTicket(channel, ticket, reopenedBy) {
+async function reopenTicket(channel, ticket, reopenedBy, context = {}) {
   if (pendingDeletions.has(channel.id)) { clearTimeout(pendingDeletions.get(channel.id)); pendingDeletions.delete(channel.id); }
+  // 2.2.30: overwrite/send failures here used to be swallowed silently
+  // (error #9577 class) — log them with context instead. The reopen
+  // itself still proceeds; only a failed announcement is reported back
+  // so the caller can tell the user.
+  const logContext = {
+    guildId: channel.guildId || null,
+    guildName: channel.guild?.name || null,
+    customId: context.customId || null,
+    userId: reopenedBy?.id || null,
+    channelId: channel.id,
+    ticketId: ticket?.id || null,
+    categoryId: channel.parentId || null,
+  };
   if (ticket?.user_id) {
-    await channel.permissionOverwrites.edit(ticket.user_id, { SendMessages: true }).catch(() => {});
+    await channel.permissionOverwrites.edit(ticket.user_id, { SendMessages: true }).catch(async (err) => {
+      await errorLogger.log({
+        level: 'error', guildId: channel.guildId, userId: reopenedBy?.id,
+        commandName: 'ticketInteraction',
+        message: `Ticket reopen-overwrite failed: ${err.message}`, stack: err.stack,
+        context: { stage: 'reopen-overwrite', ...logContext, targetUserId: ticket.user_id },
+      }).catch(() => {});
+    });
   }
   if (db.isEnabled() && ticket) {
     await db.query("UPDATE tickets SET status = 'open', closed_at = NULL WHERE id = ?", [ticket.id]);
   }
-  await channel.send({ embeds: [successEmbed('Ticket reopened', `🔓 This ticket was reopened by ${reopenedBy.tag}.`)] }).catch(() => {});
+  let announcementFailed = false;
+  await channel.send({ embeds: [successEmbed('Ticket reopened', `🔓 This ticket was reopened by ${reopenedBy.tag}.`)] }).catch(async (err) => {
+    announcementFailed = true;
+    await errorLogger.log({
+      level: 'error', guildId: channel.guildId, userId: reopenedBy?.id,
+      commandName: 'ticketInteraction',
+      message: `Ticket reopen-send failed: ${err.message}`, stack: err.stack,
+      context: { stage: 'reopen-send', ...logContext },
+    }).catch(() => {});
+  });
+  return { announcementFailed };
 }
 
 module.exports = {
