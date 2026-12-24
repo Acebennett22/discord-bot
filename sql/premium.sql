@@ -226,6 +226,9 @@ CREATE TABLE IF NOT EXISTS sticky_roles (
 -- content is plain text; embed_json (optional) holds an embed object.
 -- 2.0.0 (H-02/M-04): attempts + last_error + dead = retry/dead-letter
 -- state; claimed_at = the atomic multi-shard claim (5-minute TTL).
+-- 3.1.0: recurrence/timezone/paused/last_sent_at for dashboard-managed
+-- daily/weekly announcements (send_at = next run, UTC). Same definition
+-- as sql/schema.sql; existing installs self-heal via database.js.
 CREATE TABLE IF NOT EXISTS scheduled_messages (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   guild_id VARCHAR(32) NOT NULL,
@@ -239,7 +242,14 @@ CREATE TABLE IF NOT EXISTS scheduled_messages (
   last_error VARCHAR(500) NULL,
   dead TINYINT(1) NOT NULL DEFAULT 0,
   claimed_at TIMESTAMP NULL,
+  recurrence ENUM('once','daily','weekly') NOT NULL DEFAULT 'once',
+  timezone VARCHAR(64) NOT NULL DEFAULT 'UTC',
+  paused TINYINT(1) NOT NULL DEFAULT 0,
+  local_time VARCHAR(5) NULL,
+  local_weekday TINYINT NULL,
+  last_sent_at TIMESTAMP NULL,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   INDEX idx_scheduled_due (sent, send_at),
   INDEX idx_scheduled_guild (guild_id)

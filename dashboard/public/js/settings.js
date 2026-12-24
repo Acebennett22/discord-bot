@@ -90,6 +90,54 @@
     });
   }
 
+  // --- Scheduled announcements (3.1.0): live preview + edit loading ---
+  function updateScheduledPreview() {
+    const form = document.getElementById('scheduled-form');
+    if (!form) return;
+    const get = (name) => form.querySelector(`[name=${name}]`)?.value || '';
+    const content = get('content').trim();
+    const title = get('embedTitle').trim();
+    const desc = get('embedDescription').trim();
+    const contentEl = document.getElementById('scheduled-preview-content');
+    const embedEl = document.getElementById('scheduled-preview-embed');
+    if (contentEl) {
+      contentEl.textContent = content;
+      contentEl.style.display = content ? '' : 'none';
+    }
+    if (embedEl) {
+      embedEl.style.display = (title || desc) ? '' : 'none';
+      embedEl.style.borderLeftColor = get('embedColor') || '#5865f2';
+      document.getElementById('scheduled-preview-title').textContent = title;
+      document.getElementById('scheduled-preview-desc').textContent = desc;
+    }
+  }
+
+  function resetScheduledForm() {
+    const form = document.getElementById('scheduled-form');
+    if (!form) return;
+    form.reset();
+    form.querySelector('[name=editingId]').value = '';
+    // Default to the viewer's own timezone — the common case is an
+    // admin scheduling in their local time.
+    try {
+      const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      if (tz) form.querySelector('[name=timezone]').value = tz;
+    } catch {}
+    document.getElementById('scheduled-form-title').textContent = 'New scheduled message';
+    document.getElementById('scheduled-submit').textContent = 'Schedule message';
+    document.getElementById('scheduled-cancel-edit').style.display = 'none';
+    updateScheduledPreview();
+  }
+
+  function initScheduledForm() {
+    const form = document.getElementById('scheduled-form');
+    if (!form) return;
+    form.addEventListener('input', updateScheduledPreview);
+    form.addEventListener('change', updateScheduledPreview);
+    document.getElementById('scheduled-cancel-edit')?.addEventListener('click', resetScheduledForm);
+    resetScheduledForm();
+  }
+
   // --- Settings backup import (3.1.0) ---
   function importValueLabel(value) {
     const text = value === undefined ? '(unset)' : JSON.stringify(value);
@@ -296,6 +344,20 @@
         await AceBot.refreshSection('#countdowns-list');
         form.reset();
       },
+      // 3.1.0 scheduled announcements: create, or edit when the form was
+      // loaded from a row's Edit button (hidden editingId).
+      'scheduled-form': async () => {
+        const fd = new FormData(form);
+        const body = Object.fromEntries(fd);
+        const editingId = body.editingId;
+        delete body.editingId;
+        const res = await AceBot.postJSON(api(editingId ? `/scheduled/${editingId}` : '/scheduled'), body);
+        const when = res.sendAt ? new Date(res.sendAt).toLocaleString() : '';
+        AceBot.toast(editingId ? `Scheduled message updated — next run ${when}` : `Message scheduled — next run ${when}`);
+        showResult('scheduled-result', `✅ ${editingId ? 'Updated' : 'Scheduled'} #${res.id} — next run ${when} (your local time).`, true);
+        resetScheduledForm();
+        await AceBot.refreshSection('#scheduled-list');
+      },
       'rules-form': async () => {
         const fd = new FormData(form);
         await AceBot.postJSON(api('/rules'), { title: fd.get('title'), content: fd.get('content'), channelId: fd.get('channelId') });
@@ -441,7 +503,7 @@
     if (btn) { btn.textContent = 'Saving…'; btn.disabled = true; }
     try { await handlers[id](); }
     catch (err) {
-      const resultIds = { 'add-streamer-form': 'streamer-result', 'create-app-form': 'app-form-result', 'automod-form': 'automod-result', 'log-channels-form': 'log-channels-result', 'add-shop-form': 'shop-result', 'add-custom-form': 'custom-result', 'add-faq-form': 'faq-result', 'add-ticket-panel-form': 'ticket-panel-result', 'add-invite-role-form': 'invite-role-result', 'add-reaction-role-form': 'reaction-role-result', 'add-countdown-form': 'countdown-result', 'add-emoji-form': 'emoji-result', 'rules-form': 'rules-result', 'add-event-form': 'event-result', 'add-slowmode-form': 'slowmode-result', 'add-statusrole-form': 'statusrole-result', 'add-invitereward-form': 'invitereward-result', 'identity-form': 'identity-result', 'identity-avatar-form': 'identity-avatar-result' };
+      const resultIds = { 'add-streamer-form': 'streamer-result', 'create-app-form': 'app-form-result', 'automod-form': 'automod-result', 'log-channels-form': 'log-channels-result', 'add-shop-form': 'shop-result', 'add-custom-form': 'custom-result', 'add-faq-form': 'faq-result', 'add-ticket-panel-form': 'ticket-panel-result', 'add-invite-role-form': 'invite-role-result', 'add-reaction-role-form': 'reaction-role-result', 'add-countdown-form': 'countdown-result', 'scheduled-form': 'scheduled-result', 'add-emoji-form': 'emoji-result', 'rules-form': 'rules-result', 'add-event-form': 'event-result', 'add-slowmode-form': 'slowmode-result', 'add-statusrole-form': 'statusrole-result', 'add-invitereward-form': 'invitereward-result', 'identity-form': 'identity-result', 'identity-avatar-form': 'identity-avatar-result' };
       showResult(resultIds[id], '❌ ' + err.message, false);
       AceBot.toast('Failed: ' + err.message, 'error');
     } finally {
@@ -809,10 +871,43 @@
       catch (err) { AceBot.toast('Failed: ' + err.message, 'error'); }
       return;
     }
+    const editSched = e.target.closest('[data-edit-scheduled]');
+    if (editSched) {
+      const form = document.getElementById('scheduled-form');
+      if (!form) return;
+      const d = editSched.dataset;
+      const set = (name, value) => { form.querySelector(`[name=${name}]`).value = value || ''; };
+      set('editingId', d.editScheduled);
+      set('channelId', d.channelId);
+      set('content', d.content);
+      set('embedTitle', d.embedTitle);
+      set('embedDescription', d.embedDescription);
+      set('embedColor', d.embedColor || '#5865f2');
+      set('recurrence', d.recurrence || 'once');
+      set('date', d.date);
+      set('time', d.time);
+      set('timezone', d.timezone || 'UTC');
+      document.getElementById('scheduled-form-title').textContent = `Edit scheduled message #${d.editScheduled}`;
+      document.getElementById('scheduled-submit').textContent = 'Save changes';
+      document.getElementById('scheduled-cancel-edit').style.display = '';
+      updateScheduledPreview();
+      form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return;
+    }
+    const pauseSched = e.target.closest('[data-pause-scheduled]');
+    if (pauseSched) {
+      const paused = pauseSched.dataset.paused !== '1';
+      try {
+        await AceBot.postJSON(api(`/scheduled/${pauseSched.dataset.pauseScheduled}/pause`), { paused });
+        AceBot.toast(paused ? 'Scheduled message paused' : 'Scheduled message resumed');
+        await AceBot.refreshSection('#scheduled-list');
+      } catch (err) { AceBot.toast('Failed: ' + err.message, 'error'); }
+      return;
+    }
     const cancelSched = e.target.closest('[data-cancel-scheduled]');
     if (cancelSched) {
-      if (!AceBot.confirmAction('Cancel this scheduled message?')) return;
-      try { await AceBot.del(api(`/scheduled/${cancelSched.dataset.cancelScheduled}`)); AceBot.removeRow(cancelSched); AceBot.toast('Scheduled message cancelled'); }
+      if (!AceBot.confirmAction('Delete this scheduled message?')) return;
+      try { await AceBot.del(api(`/scheduled/${cancelSched.dataset.cancelScheduled}`)); AceBot.removeRow(cancelSched); AceBot.toast('Scheduled message deleted'); }
       catch (err) { AceBot.toast('Failed: ' + err.message, 'error'); }
       return;
     }
@@ -1072,6 +1167,7 @@
     }
   });
   initPreviews();
+  initScheduledForm();
   initCommandsTab();
   bindRankcardPreview();
 

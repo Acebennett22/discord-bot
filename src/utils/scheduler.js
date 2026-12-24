@@ -11,11 +11,22 @@
 // atomically (UPDATE ... WHERE sent = 0 AND <claim free> + affectedRows
 // check) so two shards can never both send the same row; a claim older
 // than CLAIM_TTL_MS is treated as stale (crashed claimer) and re-claimed.
+//
+// 3.1.0: daily/weekly recurring announcements (dashboard Scheduled tab,
+// src/utils/scheduledMessages.js). A recurring row is never marked sent:
+// after a successful send, send_at advances to the next occurrence
+// (local wall time preserved across DST) and last_sent_at is stamped.
+// Paused rows are skipped. Missed-run policy: a run missed by more than
+// the stale window (6h recurring, 24h one-off) is skipped — recurring
+// rows advance to their next future occurrence in one step, stale
+// one-offs retire unsent — so a long outage never bursts backlogged
+// announcements into a channel. Recently missed runs send once, late.
 const { EmbedBuilder } = require('discord.js');
 const db = require('./database');
 const { infoEmbed } = require('./embeds');
 const { parseJsonColumn } = require('./jsonColumns');
 const errorLogger = require('./errorLogger');
+const { nextRunAfter, missedRunDecision } = require('./scheduledMessages');
 
 let started = false;
 
@@ -24,9 +35,12 @@ const CLAIM_TTL_MS = 5 * 60_000;
 
 // Claim one due row for this process: only the claimer whose UPDATE
 // affected a row may send it. Returns true when this process won the claim.
+// Scheduled messages additionally require paused = 0 at claim time, so
+// pausing in the dashboard between the due-query and the claim still wins.
 async function claimRow(table, id) {
+  const extra = table === 'scheduled_messages' ? ' AND paused = 0' : '';
   const res = await db.query(
-    `UPDATE ${table} SET claimed_at = NOW() WHERE id = ? AND sent = 0 AND dead = 0
+    `UPDATE ${table} SET claimed_at = NOW() WHERE id = ? AND sent = 0 AND dead = 0${extra}
        AND (claimed_at IS NULL OR claimed_at < NOW() - INTERVAL 5 MINUTE)`,
     [id],
   );
@@ -35,6 +49,27 @@ async function claimRow(table, id) {
 
 async function markSent(table, id) {
   await db.query(`UPDATE ${table} SET sent = 1, claimed_at = NULL WHERE id = ?`, [id]);
+}
+
+// Advance a recurring row after a send (or a stale-skip): next future
+// occurrence strictly after now, computed from the scheduled anchor so
+// the local wall time/weekday never drifts. Attempts reset — each
+// occurrence gets its own retry budget.
+async function advanceRecurring(row, now, { sent }) {
+  const anchor = row.send_at instanceof Date ? row.send_at : new Date(row.send_at);
+  const next = nextRunAfter(
+    { recurrence: row.recurrence, timezone: row.timezone || 'UTC', anchor, localTime: row.local_time, localWeekday: row.local_weekday },
+    now,
+  );
+  await db.query(
+    `UPDATE scheduled_messages
+        SET send_at = ?, claimed_at = NULL, attempts = 0,
+            last_sent_at = ${sent ? 'NOW()' : 'last_sent_at'},
+            last_error = ${sent ? 'NULL' : 'last_error'}
+      WHERE id = ?`,
+    [next, row.id],
+  );
+  return next;
 }
 
 async function markFailed(table, row, errorMessage) {
@@ -58,10 +93,28 @@ async function checkDue(client) {
 
   // --- Scheduled messages ---
   const dueMessages = await db.query(
-    "SELECT * FROM scheduled_messages WHERE sent = 0 AND dead = 0 AND send_at <= NOW() AND (claimed_at IS NULL OR claimed_at < NOW() - INTERVAL 5 MINUTE) ORDER BY send_at LIMIT 20",
+    "SELECT * FROM scheduled_messages WHERE sent = 0 AND dead = 0 AND paused = 0 AND send_at <= NOW() AND (claimed_at IS NULL OR claimed_at < NOW() - INTERVAL 5 MINUTE) ORDER BY send_at LIMIT 20",
   ) || [];
   for (const row of dueMessages) {
     if (!(await claimRow('scheduled_messages', row.id))) continue; // another shard claimed it
+    const now = new Date();
+    const recurring = row.recurrence && row.recurrence !== 'once';
+    if (missedRunDecision(row, now) === 'skip') {
+      // Stale miss: never burst. Recurring rows jump to their next
+      // future occurrence; one-offs retire unsent with the reason kept
+      // in last_error so the dashboard shows why nothing posted.
+      if (recurring) {
+        const next = await advanceRecurring(row, now, { sent: false });
+        console.warn(`[scheduler] Scheduled message #${row.id} missed its ${row.recurrence} run by over the stale window — skipped to ${next.toISOString()}.`);
+      } else {
+        await db.query(
+          "UPDATE scheduled_messages SET sent = 1, claimed_at = NULL, last_error = 'Skipped: missed by more than 24h (bot offline?) — not sent late.' WHERE id = ?",
+          [row.id],
+        );
+        console.warn(`[scheduler] Scheduled message #${row.id} was over 24h late — retired unsent.`);
+      }
+      continue;
+    }
     let failure = null;
     try {
       const channel = await client.channels.fetch(row.channel_id).catch(() => null);
@@ -85,7 +138,10 @@ async function checkDue(client) {
       failure = err?.message || String(err);
     }
     if (failure) await markFailed('scheduled_messages', row, failure);
-    else await markSent('scheduled_messages', row.id);
+    else if (recurring) await advanceRecurring(row, new Date(), { sent: true });
+    else {
+      await db.query('UPDATE scheduled_messages SET sent = 1, claimed_at = NULL, last_sent_at = NOW() WHERE id = ?', [row.id]);
+    }
   }
 
   // --- Reminders ---
@@ -130,6 +186,10 @@ async function checkDue(client) {
 function startScheduler(client) {
   if (started) return;
   started = true;
+  // Check immediately on startup, not just after the first minute:
+  // recently-missed announcements go out (once) right after a restart,
+  // and stale ones advance/retire instead of sitting due.
+  checkDue(client).catch(() => {});
   setInterval(() => checkDue(client).catch(() => {}), 60_000);
 }
 

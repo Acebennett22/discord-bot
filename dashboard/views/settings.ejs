@@ -1226,14 +1226,68 @@
     <% } %>
 
     <% if (module === 'scheduled') { %>
-    <h1>Scheduled Messages</h1>
-    <p class="muted">Messages scheduled with /tools schedule post automatically at their time — stored in MySQL, so they survive restarts. Reminders (/tools remindme) are DM'd to the user (or posted in-channel if DMs are closed).</p>
-    <% if (!scheduledMessages.length) { %><p class="muted">Nothing scheduled.</p><% } %>
+    <h1>Scheduled Messages &amp; Announcements</h1>
+    <p class="muted">One-off messages and daily/weekly announcements post automatically at their time — stored in MySQL, so they survive restarts. Daily/weekly times are wall-clock times in the timezone you pick (a daily 9:00 America/New_York post stays 9:00 local across daylight saving). If the bot is offline when a run comes due, a recently missed run still posts once when it returns; a run missed by more than 6 hours (recurring) or 24 hours (one-off) is skipped instead of bursting late. You can also schedule one-offs in Discord with <code>/tools schedule</code>. Reminders (/tools remindme) are DM'd to the user (or posted in-channel if DMs are closed).</p>
+    <h2 id="scheduled-form-title">New scheduled message</h2>
+    <form id="scheduled-form"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <input type="hidden" name="editingId" value="">
+      <label>Channel</label>
+      <select name="channelId" required><% channels.filter(c => c.type === 0 || c.type === 5).forEach(c => { %><option value="<%= c.id %>">#<%= c.name %></option><% }); %></select>
+      <label>Message text (optional if you use an embed)</label>
+      <textarea name="content" rows="3" maxlength="2000" placeholder="Plain message text posted in the channel"></textarea>
+      <label>Embed title (optional)</label>
+      <input type="text" name="embedTitle" maxlength="256" placeholder="📣 Announcement">
+      <label>Embed description (optional)</label>
+      <textarea name="embedDescription" rows="3" maxlength="4000" placeholder="Embed body text"></textarea>
+      <label>Embed color</label>
+      <input type="color" name="embedColor" value="#5865f2">
+      <label>Repeat</label>
+      <select name="recurrence">
+        <option value="once">Once</option>
+        <option value="daily">Daily</option>
+        <option value="weekly">Weekly (same weekday)</option>
+      </select>
+      <label>First / next run date</label>
+      <input type="date" name="date" required>
+      <label>Time (24h, in the timezone below)</label>
+      <input type="time" name="time" required>
+      <label>Timezone (IANA name)</label>
+      <input type="text" name="timezone" list="scheduled-timezones" value="UTC" required maxlength="64">
+      <datalist id="scheduled-timezones"><% commonTimezones.forEach(tz => { %><option value="<%= tz %>"></option><% }); %></datalist>
+      <div class="discord-preview" aria-live="polite">
+        <div class="dp-note"><span>Preview — how it will look in Discord</span></div>
+        <div class="dp-content" id="scheduled-preview-content"></div>
+        <div class="dp-embed" id="scheduled-preview-embed">
+          <div class="dp-title" id="scheduled-preview-title"></div>
+          <div class="dp-desc" id="scheduled-preview-desc"></div>
+        </div>
+      </div>
+      <br><button class="btn" type="submit" id="scheduled-submit">Schedule message</button>
+      <button class="btn ghost" type="button" id="scheduled-cancel-edit" style="display:none">Cancel edit</button>
+    </form>
+    <p id="scheduled-result" class="muted"></p>
+    <h2>Scheduled</h2>
     <div id="scheduled-list">
-    <table><tr><th>ID</th><th>Channel</th><th>Send at</th><th>Message</th><th></th></tr>
-    <% scheduledMessages.forEach(s => { %><tr><td>#<%= s.id %></td><td>#<%= (channels.find(c => c.id === s.channel_id)?.name || s.channel_id) %></td><td><%= s.send_at %></td><td><%= (s.content || (s.embed_json && s.embed_json.title) || '(embed)').slice(0, 120) %></td><td><button class="btn danger" data-cancel-scheduled="<%= s.id %>">Cancel</button></td></tr><% }); %></table>
+    <% if (!scheduledMessages.length) { %><p class="muted">Nothing scheduled.</p><% } else { %>
+    <table><tr><th>ID</th><th>Channel</th><th>Next run</th><th>Repeat</th><th>Message</th><th>Status</th><th></th></tr>
+    <% scheduledMessages.forEach(s => { %><tr>
+      <td>#<%= s.id %></td>
+      <td>#<%= (channels.find(c => c.id === s.channel_id)?.name || s.channel_id) %></td>
+      <td><%= s.localDate %> <%= s.localTime %> <%= s.timezone %></td>
+      <td><%= s.recurrence %></td>
+      <td><%= (s.content || (s.embed && s.embed.title) || (s.embed && s.embed.description) || '(embed)').slice(0, 120) %></td>
+      <td><%= s.paused ? '⏸️ Paused' : (s.dead ? '💀 Failed — edit to retry' : '▶️ Active') %><% if (s.last_error) { %><br><span class="muted"><%= String(s.last_error).slice(0, 120) %></span><% } %></td>
+      <td>
+        <button class="btn ghost" data-edit-scheduled="<%= s.id %>"
+          data-channel-id="<%= s.channel_id %>" data-content="<%= s.content || '' %>"
+          data-embed-title="<%= (s.embed && s.embed.title) || '' %>" data-embed-description="<%= (s.embed && s.embed.description) || '' %>"
+          data-embed-color="<%= s.embedColorHex %>" data-recurrence="<%= s.recurrence %>"
+          data-date="<%= s.localDate %>" data-time="<%= s.localTime %>" data-timezone="<%= s.timezone %>">Edit</button>
+        <button class="btn ghost" data-pause-scheduled="<%= s.id %>" data-paused="<%= s.paused ? '1' : '0' %>"><%= s.paused ? 'Resume' : 'Pause' %></button>
+        <button class="btn danger" data-cancel-scheduled="<%= s.id %>">Delete</button>
+      </td></tr><% }); %></table>
+    <% } %>
     </div>
-    <p class="muted">Schedule new messages with <code>/tools schedule</code> in Discord (times like "in 2h", "tomorrow 9am", "2026-11-14 15:00").</p>
     <h2>⏳ Countdowns</h2>
     <p class="muted">Live countdown embeds that update themselves — every minute once under 24h is left, every 5 minutes before that. Same as /utility countdown in Discord.</p>
     <div id="countdowns-list">

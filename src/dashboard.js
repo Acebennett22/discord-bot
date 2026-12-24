@@ -37,6 +37,7 @@ const { clientSocketAddress, isLocalRequest, ensureCsrfToken, requireCsrf, newOA
 const blacklist = require('./utils/blacklist');
 const { formatUptime } = require('./utils/time');
 const featureSuggestions = require('./utils/featureSuggestions');
+const scheduledMessagesUtil = require('./utils/scheduledMessages');
 
 // Command catalog for the Staff and per-guild Commands pages, from the
 // one catalog in handlers/consolidate.js (2.2.38 — this used to scan
@@ -1069,10 +1070,17 @@ app.get('/guilds/:id/:module', requireAuth, requireGuildAccess, async (req, res)
     shopItems = await db.query('SELECT * FROM shop_items WHERE guild_id = ? ORDER BY price ASC', [id]) || [];
     customCommands = await db.query('SELECT trigger_word, response, use_count FROM custom_commands WHERE guild_id = ? ORDER BY trigger_word', [id]) || [];
     faqs = await db.query('SELECT id, trigger_phrase, response, match_type, use_count FROM faq_responses WHERE guild_id = ? ORDER BY created_at ASC', [id]) || [];
-    scheduledMessages = await db.query('SELECT * FROM scheduled_messages WHERE guild_id = ? AND sent = 0 ORDER BY send_at LIMIT 20', [id]) || [];
-    // 2.0.0 (H-01): embed_json arrives already parsed — normalize so the
-    // template reads .title off an object instead of JSON.parse()ing it.
-    for (const s of scheduledMessages) s.embed_json = parseJsonObject(s.embed_json);
+    scheduledMessages = await scheduledMessagesUtil.listScheduled(id, 100);
+    // 3.1.0: attach the edit-form fields in the row's own timezone plus
+    // a hex color string, so the template never does timezone math.
+    for (const s of scheduledMessages) {
+      const local = scheduledMessagesUtil.localDateTime(s.send_at, s.timezone);
+      s.localDate = local.date;
+      s.localTime = local.time;
+      s.embedColorHex = s.embed && Number.isInteger(s.embed.color)
+        ? `#${s.embed.color.toString(16).padStart(6, '0')}`
+        : '#5865f2';
+    }
     const countingRows = await db.query('SELECT * FROM counting_settings WHERE guild_id = ?', [id]) || [];
     countingSettings = countingRows[0] || null;
     birthdays = await db.query('SELECT user_id, month, day, year FROM birthdays WHERE guild_id = ? ORDER BY month, day LIMIT 50', [id]) || [];
@@ -1379,6 +1387,7 @@ app.get('/guilds/:id/:module', requireAuth, requireGuildAccess, async (req, res)
     commandToggles: db.isEnabled() ? (await db.query('SELECT command_name, enabled FROM command_toggles WHERE guild_id = ?', [id]) || []) : [],
     tempvcHubs, logChannels, logChannelsEffective, logChannelTypes,
     transcripts, transcriptQuery, transcriptsCapped,
+    commonTimezones: scheduledMessagesUtil.COMMON_TIMEZONES,
   });
 });
 
@@ -3644,15 +3653,71 @@ app.delete('/api/guilds/:id/faq/:faqId', requireAuth, requireGuildAccess, async 
   res.json({ ok: true });
 });
 
-// Scheduled messages (list + cancel).
+// Scheduled messages / announcements (3.1.0 CRUD). Every route is
+// requireAuth + requireGuildAccess (Manage Guild in that server, bot
+// present) — the same admin gate as the rest of the settings pages.
+// Channel ids are verified against the guild's real text/announcement
+// channels, never trusted from the client. Mutations are audited.
 app.get('/api/guilds/:id/scheduled', requireAuth, requireGuildAccess, async (req, res) => {
   if (!db.isEnabled()) return res.status(503).json({ error: 'Database unavailable.' });
-  res.json(await db.query('SELECT * FROM scheduled_messages WHERE guild_id = ? AND sent = 0 ORDER BY send_at', [req.params.id]) || []);
+  res.json(await scheduledMessagesUtil.listScheduled(req.params.id));
+});
+
+async function validateScheduledBody(req, res) {
+  const checked = scheduledMessagesUtil.validateScheduledInput(req.body || {});
+  if (!checked.ok) {
+    res.status(400).json({ error: checked.error });
+    return null;
+  }
+  const { channels } = await guildChannelsRoles(req.params.id).catch(() => ({ channels: [] }));
+  const channel = channels.find((c) => c.id === checked.value.channelId && (c.type === 0 || c.type === 5));
+  if (!channel) {
+    res.status(400).json({ error: 'That channel does not exist in this server (or is not a text channel).' });
+    return null;
+  }
+  return checked.value;
+}
+
+app.post('/api/guilds/:id/scheduled', requireAuth, requireGuildAccess, async (req, res) => {
+  if (!db.isEnabled()) return res.status(503).json({ error: 'Database unavailable.' });
+  const value = await validateScheduledBody(req, res);
+  if (!value) return;
+  const id = await scheduledMessagesUtil.createScheduled(req.params.id, req.session.user.id, value);
+  if (!id) return res.status(503).json({ error: 'Could not save the scheduled message — try again.' });
+  await staffUtils.audit(actorId(req), 'scheduled.create', String(id),
+    `guild=${req.params.id} channel=${value.channelId} recurrence=${value.recurrence} timezone=${value.timezone} next=${value.sendAt.toISOString()}`).catch(() => {});
+  res.json({ ok: true, id, sendAt: value.sendAt.toISOString() });
+});
+
+app.post('/api/guilds/:id/scheduled/:msgId', requireAuth, requireGuildAccess, async (req, res) => {
+  if (!db.isEnabled()) return res.status(503).json({ error: 'Database unavailable.' });
+  const existing = await scheduledMessagesUtil.getScheduled(req.params.id, req.params.msgId);
+  if (!existing) return res.status(404).json({ error: 'Scheduled message not found in this server.' });
+  if (existing.sent) return res.status(400).json({ error: 'That message already sent — create a new one instead.' });
+  const value = await validateScheduledBody(req, res);
+  if (!value) return;
+  const updated = await scheduledMessagesUtil.updateScheduled(req.params.id, req.params.msgId, value);
+  if (!updated) return res.status(404).json({ error: 'Scheduled message not found in this server.' });
+  await staffUtils.audit(actorId(req), 'scheduled.edit', String(req.params.msgId),
+    `guild=${req.params.id} channel=${value.channelId} recurrence=${value.recurrence} timezone=${value.timezone} next=${value.sendAt.toISOString()}`).catch(() => {});
+  res.json({ ok: true, id: Number(req.params.msgId), sendAt: value.sendAt.toISOString() });
+});
+
+app.post('/api/guilds/:id/scheduled/:msgId/pause', requireAuth, requireGuildAccess, async (req, res) => {
+  if (!db.isEnabled()) return res.status(503).json({ error: 'Database unavailable.' });
+  const paused = req.body?.paused === true || req.body?.paused === 'true';
+  const row = await scheduledMessagesUtil.setScheduledPaused(req.params.id, req.params.msgId, paused);
+  if (!row) return res.status(404).json({ error: 'Scheduled message not found in this server (or already sent).' });
+  await staffUtils.audit(actorId(req), paused ? 'scheduled.pause' : 'scheduled.resume', String(req.params.msgId),
+    `guild=${req.params.id} next=${new Date(row.send_at).toISOString()}`).catch(() => {});
+  res.json({ ok: true, id: Number(req.params.msgId), paused: row.paused, sendAt: new Date(row.send_at).toISOString() });
 });
 
 app.delete('/api/guilds/:id/scheduled/:msgId', requireAuth, requireGuildAccess, async (req, res) => {
   if (!db.isEnabled()) return res.status(503).json({ error: 'Database unavailable.' });
-  await db.query('DELETE FROM scheduled_messages WHERE id = ? AND guild_id = ? AND sent = 0', [req.params.msgId, req.params.id]);
+  const deleted = await scheduledMessagesUtil.deleteScheduled(req.params.id, req.params.msgId);
+  if (!deleted) return res.status(404).json({ error: 'Scheduled message not found in this server (or already sent).' });
+  await staffUtils.audit(actorId(req), 'scheduled.delete', String(req.params.msgId), `guild=${req.params.id}`).catch(() => {});
   res.json({ ok: true });
 });
 

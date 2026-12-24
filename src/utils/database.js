@@ -97,6 +97,18 @@ const MISSING_COLUMNS = [
   ['scheduled_messages', 'last_error', 'VARCHAR(500) NULL'],
   ['scheduled_messages', 'dead', 'TINYINT(1) NOT NULL DEFAULT 0'],
   ['scheduled_messages', 'claimed_at', 'TIMESTAMP NULL'],
+  // 3.1.0: dashboard scheduled announcements — daily/weekly recurrence
+  // in an IANA timezone, pause, and last successful send. send_at holds
+  // the next run (UTC); existing rows read as one-offs, as before.
+  ['scheduled_messages', 'recurrence', "ENUM('once','daily','weekly') NOT NULL DEFAULT 'once'"],
+  ['scheduled_messages', 'timezone', "VARCHAR(64) NOT NULL DEFAULT 'UTC'"],
+  ['scheduled_messages', 'paused', 'TINYINT(1) NOT NULL DEFAULT 0'],
+  // Stored wall-clock time/weekday so a spring-forward gap day (02:30
+  // shifting to 03:30) does not drift the schedule permanently.
+  ['scheduled_messages', 'local_time', 'VARCHAR(5) NULL'],
+  ['scheduled_messages', 'local_weekday', 'TINYINT NULL'],
+  ['scheduled_messages', 'last_sent_at', 'TIMESTAMP NULL'],
+  ['scheduled_messages', 'updated_at', 'TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP'],
   ['reminders', 'attempts', 'INT UNSIGNED NOT NULL DEFAULT 0'],
   ['reminders', 'last_error', 'VARCHAR(500) NULL'],
   ['reminders', 'dead', 'TINYINT(1) NOT NULL DEFAULT 0'],
@@ -534,6 +546,37 @@ const WARNS_CREATE = `CREATE TABLE IF NOT EXISTS warns (
   INDEX idx_warns_guild_user (guild_id, user_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`;
 
+// Scheduled messages (3.1.0 self-heal) — the table originally shipped
+// only in sql/premium.sql, so an install that ran just schema.sql never
+// got it and /tools schedule + the scheduler loop silently no-oped.
+// Same shape as sql/schema.sql / sql/premium.sql, recurrence columns
+// included; existing tables get those columns from MISSING_COLUMNS.
+const SCHEDULED_MESSAGES_CREATE = `CREATE TABLE IF NOT EXISTS scheduled_messages (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  guild_id VARCHAR(32) NOT NULL,
+  channel_id VARCHAR(32) NOT NULL,
+  author_id VARCHAR(32) NOT NULL,
+  content TEXT NULL,
+  embed_json JSON NULL,
+  send_at TIMESTAMP NOT NULL,
+  sent TINYINT(1) NOT NULL DEFAULT 0,
+  attempts INT UNSIGNED NOT NULL DEFAULT 0,
+  last_error VARCHAR(500) NULL,
+  dead TINYINT(1) NOT NULL DEFAULT 0,
+  claimed_at TIMESTAMP NULL,
+  recurrence ENUM('once','daily','weekly') NOT NULL DEFAULT 'once',
+  timezone VARCHAR(64) NOT NULL DEFAULT 'UTC',
+  paused TINYINT(1) NOT NULL DEFAULT 0,
+  local_time VARCHAR(5) NULL,
+  local_weekday TINYINT NULL,
+  last_sent_at TIMESTAMP NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  INDEX idx_scheduled_due (sent, send_at),
+  INDEX idx_scheduled_guild (guild_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`;
+
 async function runMigrations(dbName) {
   if (!pool) return;
   for (const [table, column, definition] of MISSING_COLUMNS) {
@@ -624,6 +667,11 @@ async function runMigrations(dbName) {
     await pool.execute(GUILD_DAILY_CHANNEL_STATS_CREATE);
   } catch (err) {
     console.warn('[db] Migration: could not ensure guild_daily_channel_stats table:', err.message);
+  }
+  try {
+    await pool.execute(SCHEDULED_MESSAGES_CREATE);
+  } catch (err) {
+    console.warn('[db] Migration: could not ensure scheduled_messages table:', err.message);
   }
   await ensureHeistsRefundedStatus(dbName);
   for (const [table, indexName, definition] of MISSING_INDEXES) {

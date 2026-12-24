@@ -1846,3 +1846,35 @@ CREATE TABLE IF NOT EXISTS norse_daily (
   last_posted DATE NULL,
   PRIMARY KEY (guild_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 3.1.0: scheduled messages / announcements. The table originally lived
+-- only in sql/premium.sql; it is in the fresh-install schema now too,
+-- with the recurrence columns the dashboard Scheduled tab manages
+-- (once/daily/weekly, IANA timezone, pause). send_at always holds the
+-- next run (UTC). Existing installs get the table + columns from the
+-- self-heal in src/utils/database.js — no manual ALTER needed.
+CREATE TABLE IF NOT EXISTS scheduled_messages (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  guild_id VARCHAR(32) NOT NULL,
+  channel_id VARCHAR(32) NOT NULL,
+  author_id VARCHAR(32) NOT NULL,
+  content TEXT NULL,
+  embed_json JSON NULL,
+  send_at TIMESTAMP NOT NULL,
+  sent TINYINT(1) NOT NULL DEFAULT 0,
+  attempts INT UNSIGNED NOT NULL DEFAULT 0,
+  last_error VARCHAR(500) NULL,
+  dead TINYINT(1) NOT NULL DEFAULT 0,
+  claimed_at TIMESTAMP NULL,
+  recurrence ENUM('once','daily','weekly') NOT NULL DEFAULT 'once',
+  timezone VARCHAR(64) NOT NULL DEFAULT 'UTC',
+  paused TINYINT(1) NOT NULL DEFAULT 0,
+  local_time VARCHAR(5) NULL,
+  local_weekday TINYINT NULL,
+  last_sent_at TIMESTAMP NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  INDEX idx_scheduled_due (sent, send_at),
+  INDEX idx_scheduled_guild (guild_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

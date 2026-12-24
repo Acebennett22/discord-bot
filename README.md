@@ -59,7 +59,7 @@ User-facing docs live on the dashboard at **`/docs`** (also linked from the head
 | AFK | `/tools afk`, `/tools afk-remove`, `/tools afk-list` — mentions answered, auto-clear on return (list v1.13.1) |
 | Polls | `/tools poll`, `/tools poll-end` — reaction voting, one vote per user, live tally |
 | Auto-role | `/tools autorole set\|remove\|view\|sticky` — join role + sticky roles |
-| Scheduled | `/tools schedule`, `/tools schedule-list`, `/tools schedule-cancel`, `/tools remindme`, `/tools remind` (set/list/cancel) — DB-backed, survives restarts (v1.13.0) |
+| Scheduled | `/tools schedule`, `/tools schedule-list`, `/tools schedule-cancel`, `/tools remindme`, `/tools remind` (set/list/cancel) — DB-backed, survives restarts (v1.13.0); dashboard Scheduled tab adds daily/weekly announcements with timezone, embed, preview, edit/pause/delete (3.1.0) |
 | FAQ | `/faq add`, `/faq remove`, `/faq list` — auto-responder for common questions |
 | Presence | `/owner presence set\|reset\|list` (owner) — rotating Discord status with live stats |
 | Server rules & Anti-nuke | `/tools rules-setup`, `/tools rules`, `/tools rules-edit` — one rules embed per server (v1.9.5); `/staff antinuke-setup`, `/staff antinuke-status` (staff) — destructive-action burst protection (v1.9.6) |
@@ -560,7 +560,8 @@ Deleted and edited messages are stored in MySQL (`message_logs`) and posted as e
 
 - **Scheduled messages:** `/tools schedule <channel> <time> <content> [title]` (admin) — posts the message (or an embed, when a title is given) at the time. `/tools schedule-list` (admin) shows pending items; `/tools schedule-cancel <id>` (admin) cancels one. Times: "in 2h" / "in 30m" / "in 3d", "tomorrow 9am", "2026-11-14 15:00", or a bare clock ("21:30" = today, or tomorrow if passed).
 - **Reminders:** `/tools remindme <time> <text>` — the bot DMs you at the time; if your DMs are closed it posts in the channel instead.
-- Everything is stored in MySQL (`scheduled_messages`, `reminders`) and sent by a 1-minute loop (`src/utils/scheduler.js`, started on ready), so scheduled items survive restarts. Dashboard Scheduled tab: pending list + cancel.
+- Everything is stored in MySQL (`scheduled_messages`, `reminders`) and sent by a 1-minute loop (`src/utils/scheduler.js`, started on ready, checks immediately at startup), so scheduled items survive restarts.
+- **Recurring announcements (3.1.0):** the dashboard **Scheduled** tab (Manage Guild) creates/edits/pauses/deletes one-off, **daily**, and **weekly** announcements — channel, message text and/or embed (title/description/color) with a live preview, first-run date/time, and an IANA timezone. Daily/weekly runs keep their local wall-clock time across daylight saving (Intl-based, no date library; a spring-forward gap time shifts forward past the gap, a fall-back fold time uses its first occurrence). Missed-run policy: a run missed by ≤6h (recurring) or ≤24h (one-off) still posts once when the bot returns; staler runs are skipped (recurring advances to its next occurrence, one-offs retire unsent with the reason in `last_error`) — never a backlog burst. Pausing skips runs until resumed; resuming a recurring announcement jumps to its next future occurrence. The table self-heals on startup (`src/utils/database.js`) and is in `sql/schema.sql` + `sql/premium.sql`.
 
 ## FAQ Auto-Responder
 
