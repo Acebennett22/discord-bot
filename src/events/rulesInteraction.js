@@ -5,6 +5,7 @@
 // Both write to the server_rules table and post/edit the single rules
 // message for the guild — never a duplicate.
 const { Events } = require('discord.js');
+const { isBlacklisted } = require('../utils/blacklist');
 const { successEmbed, errorEmbed } = require('../utils/embeds');
 const {
   getRules, saveRules, postRules, editPostedRules,
@@ -14,6 +15,7 @@ const { ephemeralReplies } = require('../utils/ephemeral');
 module.exports = {
   name: Events.InteractionCreate,
   async execute(interaction) {
+    if (await isBlacklisted(interaction.user?.id, interaction.guildId)) return;
     const ephemeral = await ephemeralReplies(interaction.guildId);
     if (!interaction.isModalSubmit()) return;
 

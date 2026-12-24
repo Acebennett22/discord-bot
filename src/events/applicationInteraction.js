@@ -1,6 +1,7 @@
 // Handles application flows: /apply select menu + modals, form-creation modal,
 // and Accept/Deny review buttons in the review channel.
 const { Events, ModalBuilder, TextInputBuilder, TextInputStyle, ActionRowBuilder } = require('discord.js');
+const { isBlacklisted } = require('../utils/blacklist');
 const apps = require('../utils/applications');
 const { getGuildSettings } = require('../utils/guildSettings');
 const { successEmbed, errorEmbed } = require('../utils/embeds');
@@ -14,6 +15,7 @@ function textRow(id, label, required = true) {
 module.exports = {
   name: Events.InteractionCreate,
   async execute(interaction) {
+    if (await isBlacklisted(interaction.user?.id, interaction.guildId)) return;
     // --- /apply form picker ---
     const ephemeral = await ephemeralReplies(interaction.guildId);
     if (interaction.isStringSelectMenu() && interaction.customId === 'apply_pick_form') {
@@ -47,6 +49,7 @@ module.exports = {
       await interaction.deferReply({ ephemeral });
       const answers = form.questions.map((_, i) => interaction.fields.getTextInputValue(`q${i}`) || '');
       const appId = await apps.submitApplication(form, interaction.user.id, answers);
+      if (appId === 'limit') return interaction.editReply({ embeds: [errorEmbed('Already pending', 'You already have 3 pending applications for this form — wait for a review first.')] });
       if (!appId) return interaction.editReply({embeds: [errorEmbed('Database unavailable', 'Could not save your application — try again.')] });
       const app = await apps.getApplication(appId, interaction.guildId);
       const channel = interaction.guild.channels.cache.get(form.review_channel_id)

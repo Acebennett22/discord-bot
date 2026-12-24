@@ -8,6 +8,7 @@
 // instant can't lose one the way read-modify-write could. Old reaction
 // polls keep working through pollReactions.js.
 const { Events } = require('discord.js');
+const { isBlacklisted } = require('../utils/blacklist');
 const { getPollByMessage, setVote, removeVote, refreshPollMessage } = require('../utils/polls');
 const { successEmbed, errorEmbed } = require('../utils/embeds');
 const errorLogger = require('../utils/errorLogger');
@@ -16,6 +17,7 @@ const { ephemeralReplies } = require('../utils/ephemeral');
 module.exports = {
   name: Events.InteractionCreate,
   async execute(interaction) {
+    if (await isBlacklisted(interaction.user?.id, interaction.guildId)) return;
     const ephemeral = await ephemeralReplies(interaction.guildId);
     if (!interaction.isButton()) return;
     if (!interaction.customId.startsWith('poll_vote:')) return;

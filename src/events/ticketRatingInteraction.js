@@ -1,12 +1,14 @@
 // Ticket rating buttons + comment modal — customIds trating:<ticketId>:<stars>,
 // trating-addcomment:<ticketId>:<stars>, trating-comment:<ticketId>:<stars>.
 const { Events } = require('discord.js');
+const { isBlacklisted } = require('../utils/blacklist');
 const { errorEmbed, successEmbed } = require('../utils/embeds');
 const ratings = require('../utils/ticketRatings');
 
 module.exports = {
   name: Events.InteractionCreate,
   async execute(interaction) {
+    if (await isBlacklisted(interaction.user?.id, interaction.guildId)) return;
     const ephemeral = false; // 2.1.8: ticket commands stay visible to everyone.
     if (interaction.isButton() && interaction.customId.startsWith('trating-addcomment:')) {
       const [, ticketIdStr, starsStr] = interaction.customId.split(':');

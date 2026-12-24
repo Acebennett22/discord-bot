@@ -187,8 +187,7 @@ async function checkAllGameServers(client) {
     const prev = await db.query('SELECT online FROM game_server_status WHERE server_id = ? ORDER BY checked_at DESC LIMIT 1, 1', [row.id]);
     const prevOnline = prev?.[0]?.online;
     if (row.notify_channel_id && prevOnline != null && status.online != null && prevOnline !== (status.online ? 1 : 0)) {
-      const guild = client.guilds.cache.get(row.guild_id);
-      const channel = guild?.channels.cache.get(row.notify_channel_id);
+      const channel = await client.channels.fetch(row.notify_channel_id).catch(() => null);
       if (channel?.isTextBased()) {
         await channel.send({ embeds: [status.online
           ? infoEmbed('Server online', `🟢 **${row.name}** is back online (${status.players ?? '?'} players).`)

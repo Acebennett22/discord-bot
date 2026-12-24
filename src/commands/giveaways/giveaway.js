@@ -37,7 +37,9 @@ module.exports = {
     const sub = interaction.options.getSubcommand();
     if (sub === 'start') {
       const ms = parseDuration(interaction.options.getString('duration'));
-      if (!ms || ms < 10_000) return interaction.reply({ephemeral, embeds: [errorEmbed('Invalid duration', 'Use a duration like 10m, 1h, or 1d (at least 10s).')] });
+      if (!ms || ms < 10_000 || ms > 30 * 24 * 3600_000) return interaction.reply({ephemeral, embeds: [errorEmbed('Invalid duration', 'Use a duration like 10m, 1h, or 1d (10s to 30 days).')] });
+      const active = await db.query("SELECT COUNT(*) AS n FROM giveaways WHERE guild_id = ? AND status = 'active'", [interaction.guildId]).catch(() => null);
+      if (active?.[0]?.n >= 10) return interaction.reply({ephemeral, embeds: [errorEmbed('Too many giveaways', 'This server already has 10 active giveaways — end one first.')] });
       const prize = interaction.options.getString('prize');
       const winners = interaction.options.getInteger('winners') || 1;
       const role = interaction.options.getRole('required_role');

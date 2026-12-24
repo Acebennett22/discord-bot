@@ -1,6 +1,7 @@
 // Prestige confirm/cancel buttons (from /prestige). Separate listener from
 // interactionCreate, which only handles slash commands.
 const { Events } = require('discord.js');
+const { isBlacklisted } = require('../utils/blacklist');
 const { doPrestige, prestigeMultiplier } = require('../utils/leveling');
 const { getGuildSettings } = require('../utils/guildSettings');
 const { successEmbed, errorEmbed } = require('../utils/embeds');
@@ -9,6 +10,7 @@ const { ephemeralReplies } = require('../utils/ephemeral');
 module.exports = {
   name: Events.InteractionCreate,
   async execute(interaction) {
+    if (await isBlacklisted(interaction.user?.id, interaction.guildId)) return;
     const ephemeral = await ephemeralReplies(interaction.guildId);
     if (!interaction.isButton()) return;
     if (!interaction.customId.startsWith('prestige_confirm:') && !interaction.customId.startsWith('prestige_cancel:')) return;

@@ -2,6 +2,7 @@
 // proposer Confirm/Cancel. The swap itself runs in one DB transaction
 // (src/utils/trading.js executeTrade) so it is all-or-nothing.
 const { ActionRowBuilder, ButtonBuilder, ButtonStyle, Events } = require('discord.js');
+const { isBlacklisted } = require('../utils/blacklist');
 const { errorEmbed, statsEmbed, successEmbed } = require('../utils/embeds');
 const db = require('../utils/database');
 const trading = require('../utils/trading');
@@ -23,6 +24,7 @@ module.exports = {
   name: Events.InteractionCreate,
   once: false,
   async execute(interaction) {
+    if (await isBlacklisted(interaction.user?.id, interaction.guildId)) return;
     const ephemeral = await ephemeralReplies(interaction.guildId);
     if (!interaction.isButton()) return;
     if (!interaction.customId.startsWith('trade:')) return;

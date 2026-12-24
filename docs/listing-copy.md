@@ -5,7 +5,7 @@ Paste-ready copy for top.gg and the Discord App Directory.
 
 ## Links (both listings)
 
-- **Invite:** https://discord.com/oauth2/authorize?client_id=1571612707994472659&permissions=1427526511862&scope=bot%20applications.commands
+- **Invite:** https://discord.com/oauth2/authorize?client_id=1571612707994472659&permissions=10223585979638&scope=bot%20applications.commands
 - **Website / dashboard:** https://dashboard.blairsvillenetworksolutions.xyz
 - **Wiki / docs:** https://dashboard.blairsvillenetworksolutions.xyz/docs
 - **Changelog:** https://dashboard.blairsvillenetworksolutions.xyz/version
@@ -15,7 +15,7 @@ Paste-ready copy for top.gg and the Discord App Directory.
 - **Support server:** TODO — create it, then fill in here and in
   config.json `dashboard.supportServerUrl`.
 
-Invite permissions `1427526511862` is the least-privilege set
+Invite permissions `10223585979638` is the least-privilege set
 (audited 3.2.0): core messaging/reactions, manage
 messages/channels/roles/threads/emojis, kick/ban/timeout, view audit
 log (anti-nuke), manage server (invite tracking), voice
@@ -64,11 +64,11 @@ lottery, and casino games.
 
 **Music and streams**
 Music with filters, lyrics, saved playlists, DJ mode, and Spotify
-links. Live alerts for Twitch, YouTube, Kick, Facebook, and TikTok,
+links. Live alerts for Twitch, YouTube, and Kick (Facebook/TikTok tracked manually),
 with the channel name flipping to LIVE while a streamer is on.
 
 **Community**
-Giveaways with bonus entries, polls with live charts, reaction
+Giveaways with bonus entries, polls with result charts, reaction
 roles, button role menus, suggestions with voting, starboard,
 counting games, birthdays, countdowns, daily trivia and Wordle,
 confessions, reminders, scheduled announcements, and custom
@@ -100,7 +100,7 @@ Social, Music
 - Economy, casino games, heists
 - Music with Spotify links and DJ mode
 - Giveaways and polls
-- Stream alerts (Twitch, YouTube, Kick, Facebook, TikTok)
+- Stream alerts (Twitch, YouTube, Kick; Facebook/TikTok manual)
 - Reaction roles and role menus
 - Verification gates
 - Guided setup wizard + web dashboard — no config files

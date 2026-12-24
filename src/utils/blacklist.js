@@ -49,6 +49,14 @@ async function isUserBlacklisted(userId) {
   return users.has(String(userId));
 }
 
+// Combined check for button/modal/message handlers (3.2.1): the
+// dispatcher only covers chat-input + autocomplete, so every other
+// interaction handler calls this first. Owner exempt.
+async function isBlacklisted(userId, guildId) {
+  if (userId && String(userId) === String(config.ownerId)) return false;
+  return (await isUserBlacklisted(userId)) || (await isGuildBlacklisted(guildId));
+}
+
 async function listBlacklists() {
   const { guilds, users } = await load(true);
   return { guilds: [...guilds.values()], users: [...users.values()] };
@@ -110,6 +118,7 @@ async function sweepBlacklistedGuilds(client) {
 module.exports = {
   isGuildBlacklisted,
   isUserBlacklisted,
+  isBlacklisted,
   listBlacklists,
   addBlacklist,
   removeBlacklist,

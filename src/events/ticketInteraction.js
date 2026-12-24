@@ -1,6 +1,7 @@
 // Handles ticket buttons + modals (separate listener from interactionCreate,
 // which only handles slash commands).
 const { Events, ModalBuilder, TextInputBuilder, TextInputStyle, ActionRowBuilder } = require('discord.js');
+const { isBlacklisted } = require('../utils/blacklist');
 const tickets = require('../utils/tickets');
 const { getGuildSettings } = require('../utils/guildSettings');
 const { successEmbed, errorEmbed, infoEmbed } = require('../utils/embeds');
@@ -41,6 +42,7 @@ function modalInput(id, label, style = TextInputStyle.Short, required = true) {
 module.exports = {
   name: Events.InteractionCreate,
   async execute(interaction) {
+    if (await isBlacklisted(interaction.user?.id, interaction.guildId)) return;
     const ephemeral = false; // 2.1.8: ticket commands stay visible to everyone.
     const client = interaction.client;
 

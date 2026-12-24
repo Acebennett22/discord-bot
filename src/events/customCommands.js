@@ -4,12 +4,14 @@
 // message handled so the FAQ responder skips it. Built-in slash command
 // names can never be triggers (enforced in /custom-add).
 const { Events } = require('discord.js');
+const { isBlacklisted } = require('../utils/blacklist');
 const { findCustomCommand, incrementUse, sanitizeResponse } = require('../utils/customCommands');
 const { tryClaim } = require('../utils/messageHandled');
 
 module.exports = {
   name: Events.MessageCreate,
   async execute(message) {
+    if (await isBlacklisted(message.author?.id, message.guildId)) return;
     if (message.author.bot || !message.guild) return;
     const content = message.content.trim();
     if (!content || content.startsWith('/')) return;

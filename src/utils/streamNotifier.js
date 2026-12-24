@@ -316,9 +316,7 @@ async function checkAllStreams(client) {
       if ((claim?.affectedRows ?? 0) !== 1) continue;
       await applyLiveChannelRename(client, row, { live: true, title: status.title, game: status.game }).catch(() => {});
       // Offline -> live transition: announce once.
-      const guild = client.guilds.cache.get(row.guild_id);
-      const channel = guild?.channels.cache.get(row.notify_channel_id)
-        || await guild?.channels.fetch(row.notify_channel_id).catch(() => null);
+      const channel = await client.channels.fetch(row.notify_channel_id).catch(() => null);
       if (channel?.isTextBased()) {
         const ping = row.ping_role_id ? `<@&${row.ping_role_id}> ` : '';
         const embed = liveEmbed(row.platform, row.channel_id_or_name, status);
@@ -333,8 +331,7 @@ async function checkAllStreams(client) {
     } else if (!nowLive && wasLive) {
       await applyLiveChannelRename(client, row, { live: false }).catch(() => {});
       if (config.streams?.announceOfflineMessage) {
-      const guild = client.guilds.cache.get(row.guild_id);
-      const channel = guild?.channels.cache.get(row.notify_channel_id);
+      const channel = await client.channels.fetch(row.notify_channel_id).catch(() => null);
       if (channel?.isTextBased()) await channel.send({ embeds: [errorEmbed('Stream ended', `⚫ **${row.channel_id_or_name}**'s stream has ended.`)] }).catch(() => {});
       }
     }

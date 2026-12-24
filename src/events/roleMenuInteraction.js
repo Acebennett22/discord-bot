@@ -1,6 +1,7 @@
 // Role menu select — customId rolemenu:<menuId>. Selecting an option
 // toggles that role; requirements (1.2.6) are checked before granting.
 const { Events } = require('discord.js');
+const { isBlacklisted } = require('../utils/blacklist');
 const { successEmbed, errorEmbed } = require('../utils/embeds');
 const { getMenuItems, checkItemRequirements } = require('../utils/roleMenus');
 const { ephemeralReplies } = require('../utils/ephemeral');
@@ -8,6 +9,7 @@ const { ephemeralReplies } = require('../utils/ephemeral');
 module.exports = {
   name: Events.InteractionCreate,
   async execute(interaction) {
+    if (await isBlacklisted(interaction.user?.id, interaction.guildId)) return;
     const ephemeral = await ephemeralReplies(interaction.guildId);
     if (!interaction.isStringSelectMenu() || !interaction.customId.startsWith('rolemenu:')) return;
     const menuId = Number(interaction.customId.split(':')[1]);

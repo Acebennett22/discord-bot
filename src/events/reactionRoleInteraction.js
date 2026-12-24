@@ -6,6 +6,7 @@
 // embed naming exactly what they missed. Removing a role never checks
 // requirements.
 const { Events } = require('discord.js');
+const { isBlacklisted } = require('../utils/blacklist');
 const { getMappings, isMessageEnabled, exclusiveRemovals } = require('../utils/reactionRoles');
 const { successEmbed, errorEmbed } = require('../utils/embeds');
 const { getRank } = require('../utils/leveling');
@@ -36,6 +37,7 @@ async function checkRequirements(interaction, mapping) {
 module.exports = {
   name: Events.InteractionCreate,
   async execute(interaction) {
+    if (await isBlacklisted(interaction.user?.id, interaction.guildId)) return;
     const ephemeral = await ephemeralReplies(interaction.guildId);
     if (!interaction.isButton() || !interaction.customId.startsWith('rr:')) return;
     const roleId = interaction.customId.split(':')[1];

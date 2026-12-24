@@ -1,5 +1,6 @@
 // Verification gate interactions: the Verify button and the captcha modal.
 const { Events } = require('discord.js');
+const { isBlacklisted } = require('../utils/blacklist');
 const { getGuildSettings } = require('../utils/guildSettings');
 const { grantVerification, openCaptchaModal, answerCaptcha } = require('../utils/verification');
 const { errorEmbed, successEmbed } = require('../utils/embeds');
@@ -8,6 +9,7 @@ const { ephemeralReplies } = require('../utils/ephemeral');
 module.exports = {
   name: Events.InteractionCreate,
   async execute(interaction) {
+    if (await isBlacklisted(interaction.user?.id, interaction.guildId)) return;
     // Captcha modal submit.
     const ephemeral = await ephemeralReplies(interaction.guildId);
     if (interaction.isModalSubmit() && interaction.customId === 'verify:captcha') {

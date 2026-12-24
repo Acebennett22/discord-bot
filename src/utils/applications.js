@@ -51,6 +51,13 @@ async function getApplication(appId, guildId) {
 }
 
 async function submitApplication(form, userId, answers) {
+  // Spam cap (public hosting): max 3 pending applications per user
+  // per form — resubmit floods otherwise bury the review channel.
+  const pending = await db.query(
+    "SELECT COUNT(*) AS n FROM applications WHERE form_id = ? AND user_id = ? AND status = 'pending'",
+    [form.id, userId],
+  ).catch(() => null);
+  if (pending?.[0]?.n >= 3) return 'limit';
   const res = await db.query(
     'INSERT INTO applications (form_id, guild_id, user_id, answers) VALUES (?, ?, ?, ?)',
     [form.id, form.guild_id, userId, JSON.stringify(answers)],

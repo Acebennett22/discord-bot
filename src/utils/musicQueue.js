@@ -400,6 +400,24 @@ async function addTrack(guildId, voiceChannel, textChannel, query, options = {})
     if (info?.durationInSec) durationSec = info.durationInSec;
   }
 
+  // Duration cap (public hosting): no 10-hour videos holding voice.
+  const maxMinutes = (config.music && config.music.maxTrackMinutes) || 120;
+  if (durationSec && durationSec > maxMinutes * 60) {
+    return { added: false, reason: `That track is over ${maxMinutes} minutes — queue something shorter.` };
+  }
+  // Re-check caps after the async resolve: concurrent /play calls all
+  // passed the first check before any of them pushed.
+  if (queue.queue.length >= maxQueue) {
+    return { added: false, reason: `Queue is full (max ${maxQueue} tracks).` };
+  }
+  if (options.requestedBy && !options.bypassUserCap) {
+    const maxPerUser = (config.music && config.music.maxTracksPerUser) || 5;
+    const mine = queue.queue.filter((t) => t.requestedBy === options.requestedBy).length
+      + (queue.playing?.requestedBy === options.requestedBy ? 1 : 0);
+    if (mine >= maxPerUser) {
+      return { added: false, reason: `You already have ${mine} tracks in the queue (max ${maxPerUser} per person) — let some play first.` };
+    }
+  }
   const track = { title, url, durationSec, requestedBy: options.requestedBy || null };
   queue.queue.push(track);
   // L-36: a track arriving while idle cancels the pending destroy.

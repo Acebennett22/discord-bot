@@ -32,9 +32,17 @@ module.exports = {
   name: Events.ClientReady,
   once: true,
   async execute(client) {
+    // Sharding (3.2.1): global-DB timer loops run on shard 0 /
+    // unsharded only — on every shard they duplicate posts/DMs and
+    // the lottery could double-pay. Guild-cache-scoped loops
+    // (analytics, tempban, temp roles, slowmode, AFK voice, status
+    // roles, re-engage, thread archive, scheduler/giveaway claims)
+    // stay per-shard: the owning shard does its own guilds.
+    const isPrimary = !client.shard || client.shard.ids.includes(0);
+    const primaryOnly = (name, fn) => { if (isPrimary) safeStart(name, fn); };
     // 2.0.0 (L-06): resolve due work the in-memory timers lost on
     // restart (due polls, closed ticket channels, expired trades).
-    await runStartupSweep(client).catch(() => {});
+    if (isPrimary) await runStartupSweep(client).catch(() => {});
     // Changelog announcements (2.0.0): post a short summary of this
     // version's changelog entry in each guild's configured channel,
     // once per version per guild. safeStart: a failure here (or in the
@@ -44,29 +52,29 @@ module.exports = {
     // Rotating Discord presence (global stats as the bot's status).
     safeStart('presence', () => startPresence(client));
     // Birthday announcements (hourly check, announce-hour gate inside).
-    safeStart('birthday checker', () => startBirthdayChecker(client));
+    primaryOnly('birthday checker', () => startBirthdayChecker(client));
     // Bump reminders (checks every minute, reminds at 2h since last bump).
-    safeStart('bump checker', () => startBumpChecker(client));
+    primaryOnly('bump checker', () => startBumpChecker(client));
     // Server analytics: message-count flush + daily snapshots.
     safeStart('analytics', () => startAnalytics(client));
     // Daily trivia (1.10.2): posts each guild's question at its hour.
-    safeStart('daily trivia', () => startDailyTrivia(client));
+    primaryOnly('daily trivia', () => startDailyTrivia(client));
     // Minecraft live status widgets (every 5 min by default).
-    safeStart('MC widget checker', () => startMcWidgetChecker(client));
+    primaryOnly('MC widget checker', () => startMcWidgetChecker(client));
     // Temporary bans: unban expired tempbans (every 5 min + once at startup).
     safeStart('tempban timer', () => startTempbanTimer(client));
     // Weekly economy lottery draw (Sundays 20:00 server-local time).
-    safeStart('lottery timer', () => startLotteryTimer(client));
+    primaryOnly('lottery timer', () => startLotteryTimer(client));
     // 24/7 music mode (1.12.1): rejoin configured voice channels, checked every minute.
     safeStart('24/7 checker', () => start247Checker(client));
     // Countdowns (1.11.3): update live countdown embeds every minute.
-    safeStart('countdown checker', () => startCountdownChecker(client));
+    primaryOnly('countdown checker', () => startCountdownChecker(client));
     // Temporary roles: remove expired roles every minute.
     safeStart('temp role checker', () => startTempRoleChecker(client));
     // Thread auto-archive: archive inactive threads every 15 minutes.
     safeStart('thread archive checker', () => startThreadArchiveChecker(client));
     // Event scheduler (1.7.2): 1-hour reminders + "starting now" posts.
-    safeStart('event checker', () => startEventChecker(client));
+    primaryOnly('event checker', () => startEventChecker(client));
     // Slowmode presets (1.7.3): apply day/night slowmode every 15 minutes.
     safeStart('slowmode checker', () => startSlowmodeChecker(client));
     // AFK voice kick + AFK channel auto-create (1.7.4 / 1.8.5): every 5 min.

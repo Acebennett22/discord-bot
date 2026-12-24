@@ -6,6 +6,7 @@
 // read from the live temp_channels row both times, so a /tempvc claim
 // transfers the button too. Non-owners get an ephemeral denial.
 const { Events, ModalBuilder, TextInputBuilder, TextInputStyle, ActionRowBuilder } = require('discord.js');
+const { isBlacklisted } = require('../utils/blacklist');
 const { successEmbed, errorEmbed } = require('../utils/embeds');
 const { isTempChannel } = require('../utils/tempvc');
 const errorLogger = require('../utils/errorLogger');
@@ -33,6 +34,7 @@ async function checkOwner(interaction, channelId) {
 module.exports = {
   name: Events.InteractionCreate,
   async execute(interaction) {
+    if (await isBlacklisted(interaction.user?.id, interaction.guildId)) return;
     // --- Edit button ---
     const ephemeral = await ephemeralReplies(interaction.guildId);
     if (interaction.isButton() && interaction.customId.startsWith(BUTTON_PREFIX)) {

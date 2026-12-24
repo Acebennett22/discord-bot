@@ -6,6 +6,45 @@ in `package.json` is the source of truth for the current release — every
 version below must match a `package.json` version, and the dashboard
 `/version` page renders from this file.
 
+## [3.2.1] - 2026-12-24
+
+### Fixed — public-hosting audit follow-ups
+- **Blacklist enforcement everywhere**: button/modal handlers,
+  message handlers (custom commands, FAQ, modmail, AI channel, XP),
+  and dashboard feature suggestions now check the blacklist — it
+  previously only covered slash/context-menu commands.
+- **Invite permissions corrected** to **10223585979638**: drops
+  unused Use Voice Activity, adds Create Guild Expressions (emoji
+  add/steal creation). Still no Administrator / Mention Everyone.
+  Update `dashboard.invitePermissions` in config.json to match.
+- **Dashboard**: support-report limiter (5/hour), suggest-vote
+  limiter (30/min), header/footer Add to Server + Support links,
+  brand logo goes to the landing page, richer `/added` page, and
+  opt-in invite redirect (`dashboard.inviteRedirect`, only after
+  registering `<publicUrl>/added` in the Developer Portal).
+- **Wizard**: automod step prefilled ON + block invites for
+  brand-new guilds (the blurb already promised that safe start).
+- **Caps**: music queue-cap race re-checked after resolve, track
+  duration cap 120 min (`music.maxTrackMinutes`); giveaways max
+  10 active/guild and 30-day duration; applications max 3 pending
+  per user per form; reminders max 25 pending per user per guild;
+  suggestion/feature votes throttled to 1 per 2s per user
+  (cross-server embed edit amplification).
+- **Sharding timer safety**: global-DB loops (birthdays, bump,
+  daily trivia, MC widgets, lottery, countdowns, scheduled events,
+  stream checker, game-server checker, startup sweep) run on
+  shard 0 only — no duplicate posts or lottery double-pay past
+  1 shard. Stream/game-server announcements deliver via REST
+  fetch; 24/7 voice and temp-VC sweep are owning-shard only.
+- Listing copy: Facebook/TikTok stream tracking is manual-only and
+  poll charts post at poll end — copy corrected.
+
+### Deploy notes
+- `git pull`, restart bot + dashboard. No `npm run deploy` (no
+  command definitions changed), no `npm install`, no SQL.
+- Update `dashboard.invitePermissions` in config.json to
+  10223585979638.
+
 ## [3.2.0] - 2026-12-24
 
 ### Added — public hosting prep
@@ -15,7 +54,7 @@ version below must match a `package.json` version, and the dashboard
   (discord.gg invite) shows a Support server link; unset links
   `/support`.
 - **Least-privilege invite**: default `dashboard.invitePermissions`
-  is now **1427526511862** (audited against actual feature use:
+  is now **10223585979638** (audited against actual feature use:
   adds View Audit Log for anti-nuke, Add Reactions, Read Message
   History, Move Members, Manage Threads/Emojis, Manage Server for
   invite tracking; still no Administrator, no Mention Everyone).
@@ -60,7 +99,7 @@ version below must match a `package.json` version, and the dashboard
   bot + dashboard. No `npm install`, no manual SQL
   (`departed_guilds` self-heals; mirrored in `sql/schema.sql`).
 - In config.json: update `dashboard.invitePermissions` to
-  1427526511862 (or delete the key), optionally set
+  10223585979638 (or delete the key), optionally set
   `dashboard.supportServerUrl`, `publicHosting.dataRetentionDays`,
   `rateLimits`, `ai.globalDailyLimit`/`userDailyLimit`.
 - Manual (Ace): Developer Portal Public Bot ON + privileged

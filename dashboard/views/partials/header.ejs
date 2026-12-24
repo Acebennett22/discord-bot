@@ -2,9 +2,11 @@
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><title>Oracle Raven Dashboard</title><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="/style.css?v=<%= version %>"><link rel="stylesheet" href="/support.css?v=<%= version %>"><meta name="csrf-token" content="<%= csrfToken %>"><script src="/app.js" defer></script></head>
 <body>
 <header>
-  <div class="brand-wrap"><a class="brand" href="/servers"><img class="brand-avatar" src="/img/oracle-raven-logo.png" alt="">Oracle Raven</a></div>
+  <div class="brand-wrap"><a class="brand" href="/"><img class="brand-avatar" src="/img/oracle-raven-logo.png" alt="">Oracle Raven</a></div>
   <div class="header-right">
     <% if ((typeof user !== 'undefined' && user) || (typeof localAccount !== 'undefined' && localAccount)) { %><a href="/suggest">Suggest a feature</a><% } %>
+    <a href="/invite" target="_blank" rel="noopener">Add to Server</a>
+    <a href="/support">Support</a>
     <a href="/docs">Wiki</a>
     <a href="/donate">💜 Donate</a>
     <a href="/version">Version</a>

@@ -1,15 +1,19 @@
 // Handles suggestion flows: /suggest modal submit, 👍/👎 vote buttons,
 // and Approve / Deny / Mark implemented review buttons.
 const { Events } = require('discord.js');
+const { isBlacklisted } = require('../utils/blacklist');
 const sugg = require('../utils/suggestions');
 const { getGuildSettings } = require('../utils/guildSettings');
 const { successEmbed, errorEmbed } = require('../utils/embeds');
 const db = require('../utils/database');
 const { ephemeralReplies } = require('../utils/ephemeral');
 
+const voteThrottle = new Map(); // userId -> last vote ms (edit-amplification guard)
+
 module.exports = {
   name: Events.InteractionCreate,
   async execute(interaction) {
+    if (await isBlacklisted(interaction.user?.id, interaction.guildId)) return;
     // --- /suggest modal submit ---
     const ephemeral = await ephemeralReplies(interaction.guildId);
     if (interaction.isModalSubmit() && interaction.customId === 'suggest_submit') {
@@ -49,6 +53,11 @@ module.exports = {
     }
 
     // --- Vote buttons (one vote per user, changeable, toggle to remove) ---
+    if (interaction.isButton()) {
+      const lastVote = voteThrottle.get(interaction.user.id) || 0;
+      if (Date.now() - lastVote < 2000) return;
+      voteThrottle.set(interaction.user.id, Date.now());
+    }
     if (interaction.isButton() && (interaction.customId.startsWith('suggest_up:') || interaction.customId.startsWith('suggest_down:'))) {
       const [action, idRaw] = interaction.customId.split(':');
       const id = parseInt(idRaw, 10);

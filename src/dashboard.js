@@ -128,6 +128,17 @@ const setupLimiter = rateLimit({
 // (keyed on the account, not the socket — everyone behind one Cloudflare
 // edge shares a socket address). Votes are not limited here; the global
 // limiter above covers them.
+const supportLimiter = rateLimit({
+  windowMs: 60 * 60_000, limit: 5,
+  keyGenerator: socketKeyGenerator, validate: rateLimitValidate,
+  message: 'Too many reports — try again in an hour.',
+});
+const voteLimiter = rateLimit({
+  windowMs: 60_000, limit: 30,
+  keyGenerator: (req) => `vote|${actorId(req)}`,
+  validate: rateLimitValidate,
+  message: 'Too many votes — slow down.',
+});
 const suggestLimiter = rateLimit({
   windowMs: 60 * 60_000, limit: 5,
   keyGenerator: (req) => `suggest|${actorId(req)}`,
@@ -221,8 +232,16 @@ function supportServerUrl() {
 }
 
 function inviteUrl() {
-  const perms = (config.dashboard && config.dashboard.invitePermissions) || 1427526511862;
-  return `https://discord.com/oauth2/authorize?client_id=${config.clientId}&permissions=${perms}&scope=bot%20applications.commands`;
+  const perms = (config.dashboard && config.dashboard.invitePermissions) || 10223585979638;
+  let url = `https://discord.com/oauth2/authorize?client_id=${config.clientId}&permissions=${perms}&scope=bot%20applications.commands`;
+  // Post-invite landing (/added) only when the operator registered
+  // <publicUrl>/added as an OAuth redirect in the Developer Portal
+  // and opted in — an unregistered redirect_uri breaks the invite.
+  const publicUrl = String(config.dashboard?.publicUrl || '').replace(/\/$/, '');
+  if (config.dashboard?.inviteRedirect && /^https:\/\//.test(publicUrl)) {
+    url += `&redirect_uri=${encodeURIComponent(`${publicUrl}/added`)}&response_type=code`;
+  }
+  return url;
 }
 
 // Bot avatar for the "Add to Server" tiles/buttons (2.1.0): the live avatar
@@ -663,7 +682,7 @@ app.get('/support', (req, res) => {
   res.render('support', { user: req.session.user || null, guilds: [], inviteUrl: inviteUrl(), isStaff: false, submitted: req.query.submitted === '1' });
 });
 
-app.post('/support', async (req, res) => {
+app.post('/support', supportLimiter, async (req, res) => {
   const renderForm = (status, error) => res.status(status).render('support', { user: req.session.user || null, guilds: [], inviteUrl: inviteUrl(), isStaff: false, submitted: false, error });
   const title = String(req.body?.title || '').trim().slice(0, 200);
   const body = String(req.body?.body || '').trim().slice(0, 4000);
@@ -814,6 +833,8 @@ app.post('/suggest', requireLoggedIn, suggestLimiter, async (req, res) => {
       category: String(req.body?.category || 'other'),
     },
   });
+  const { isUserBlacklisted } = require('./utils/blacklist');
+  if (await isUserBlacklisted(actorId(req)).catch(() => false)) return renderForm(403, 'You are not able to submit suggestions.');
   const checked = featureSuggestions.validateSuggestion(req.body || {});
   if (!checked.ok) return renderForm(400, checked.error);
   if (!db.isEnabled()) {
@@ -839,7 +860,7 @@ app.post('/suggest', requireLoggedIn, suggestLimiter, async (req, res) => {
   return res.redirect(`/suggest?submitted=1${fan.posted.length ? `&posted=${fan.posted.length}` : ''}`);
 });
 
-app.post('/suggest/:id/vote', requireLoggedIn, async (req, res) => {
+app.post('/suggest/:id/vote', requireLoggedIn, voteLimiter, async (req, res) => {
   const back = `/suggest${req.body?.back ? `?${String(req.body.back).replace(/[^a-zA-Z0-9=&_-]/g, '')}` : ''}`;
   if (!db.isEnabled()) return res.status(503).send('Database unavailable.');
   const id = parseInt(req.params.id, 10);
@@ -1016,7 +1037,14 @@ async function wizardStepContext(guildId, step) {
   // fall back to the master log channel), not the effective channel —
   // pre-filling the effective/master channel and saving would pin
   // automod logs to it, so a later master change would stop moving them.
-  if (step?.id === 'automod') values.logChannelId = automod.logChannelId || '';
+  if (step?.id === 'automod') {
+    values.logChannelId = automod.logChannelId || '';
+    // Public-hosting safe start: brand-new guilds (no settings row yet)
+    // get the automod step prefilled ON + block invites, matching the
+    // step blurb — clicking Save & next actually enables it. Existing
+    // guilds see their real current values.
+    if (!settings._fromDb) { values.enabled = true; values.blockInvites = true; }
+  }
   let existingNote = null;
   let existingCount = 0;
   if (step?.id === 'reactionroles' && db.isEnabled()) {

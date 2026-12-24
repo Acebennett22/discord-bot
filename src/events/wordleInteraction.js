@@ -1,5 +1,6 @@
 // Wordle modal + Guess button — customId 'wordle:guess'.
 const { Events } = require('discord.js');
+const { isBlacklisted } = require('../utils/blacklist');
 const { errorEmbed, infoEmbed, successEmbed } = require('../utils/embeds');
 const wordle = require('../utils/wordle');
 const wordleCmd = require('../commands/fun/wordle');
@@ -8,6 +9,7 @@ const { ephemeralReplies } = require('../utils/ephemeral');
 module.exports = {
   name: Events.InteractionCreate,
   async execute(interaction) {
+    if (await isBlacklisted(interaction.user?.id, interaction.guildId)) return;
     const ephemeral = await ephemeralReplies(interaction.guildId);
     if (interaction.isButton() && interaction.customId === 'wordle:guess') {
       return wordleCmd.openGuessModal(interaction);

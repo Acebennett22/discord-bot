@@ -8,14 +8,18 @@
 // vote syncs the counts on all copies. Per-server failures never fail
 // the submission or the vote.
 const { Events } = require('discord.js');
+const { isBlacklisted } = require('../utils/blacklist');
 const feature = require('../utils/featureSuggestions');
 const { successEmbed, errorEmbed } = require('../utils/embeds');
 const db = require('../utils/database');
 const { ephemeralReplies } = require('../utils/ephemeral');
 
+const voteThrottle = new Map(); // userId -> last vote ms (edit-amplification guard)
+
 module.exports = {
   name: Events.InteractionCreate,
   async execute(interaction) {
+    if (await isBlacklisted(interaction.user?.id, interaction.guildId)) return;
     const isModal = interaction.isModalSubmit() && interaction.customId === 'feature_suggest_submit';
     const isVote = interaction.isButton()
       && (interaction.customId.startsWith('feature_up:') || interaction.customId.startsWith('feature_down:'));
@@ -79,6 +83,11 @@ module.exports = {
     }
 
     // --- Vote buttons (one vote per user, changeable, toggle to remove) ---
+    if (interaction.isButton()) {
+      const lastVote = voteThrottle.get(interaction.user.id) || 0;
+      if (Date.now() - lastVote < 2000) return;
+      voteThrottle.set(interaction.user.id, Date.now());
+    }
     const [action, idRaw] = interaction.customId.split(':');
     const id = parseInt(idRaw, 10);
     const result = await feature.castFeatureVote(id, interaction.user.id, action === 'feature_up' ? 'up' : 'down');

@@ -2,6 +2,7 @@
 // The author is only visible to staff in the review queue — never in the
 // posted confession, and never in the approval buttons' public surface.
 const { Events } = require('discord.js');
+const { isBlacklisted } = require('../utils/blacklist');
 const db = require('../utils/database');
 const { submitConfession, postConfession } = require('../utils/confessions');
 const { successEmbed, errorEmbed, infoEmbed } = require('../utils/embeds');
@@ -10,6 +11,7 @@ const { ephemeralReplies } = require('../utils/ephemeral');
 module.exports = {
   name: Events.InteractionCreate,
   async execute(interaction) {
+    if (await isBlacklisted(interaction.user?.id, interaction.guildId)) return;
     // Modal submit.
     const ephemeral = await ephemeralReplies(interaction.guildId);
     if (interaction.isModalSubmit() && interaction.customId === 'confess_submit') {

@@ -1,5 +1,6 @@
 // Event RSVP buttons — customId event:<status>:<eventId>.
 const { Events } = require('discord.js');
+const { isBlacklisted } = require('../utils/blacklist');
 const { errorEmbed, infoEmbed } = require('../utils/embeds');
 const events = require('../utils/scheduledEvents');
 const { ephemeralReplies } = require('../utils/ephemeral');
@@ -7,6 +8,7 @@ const { ephemeralReplies } = require('../utils/ephemeral');
 module.exports = {
   name: Events.InteractionCreate,
   async execute(interaction) {
+    if (await isBlacklisted(interaction.user?.id, interaction.guildId)) return;
     const ephemeral = await ephemeralReplies(interaction.guildId);
     if (!interaction.isButton() || !interaction.customId.startsWith('event:')) return;
     const [, status, eventIdStr] = interaction.customId.split(':');

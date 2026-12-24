@@ -3,6 +3,7 @@
 // button clicks need their own listener. Only the player who started
 // the game can press its buttons.
 const { Events } = require('discord.js');
+const { isBlacklisted } = require('../utils/blacklist');
 const { errorEmbed, statsEmbed } = require('../utils/embeds');
 const casino = require('../utils/casino');
 const { getGame, endGame, dealerPlay } = require('../utils/blackjack');
@@ -39,6 +40,7 @@ module.exports = {
   name: Events.InteractionCreate,
   once: false,
   async execute(interaction) {
+    if (await isBlacklisted(interaction.user?.id, interaction.guildId)) return;
     const ephemeral = await ephemeralReplies(interaction.guildId);
     if (!interaction.isButton()) return;
     if (!interaction.customId.startsWith('blackjack:')) return;

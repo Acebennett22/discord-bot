@@ -3,6 +3,7 @@
 // image/footer, then posts. Pending step-1 data is kept in memory briefly
 // (5 min TTL) keyed by user id — embeds themselves are in the DB.
 const { Events, ActionRowBuilder, ChannelSelectMenuBuilder, ChannelType } = require('discord.js');
+const { isBlacklisted } = require('../utils/blacklist');
 const { successEmbed, errorEmbed } = require('../utils/embeds');
 const customEmbeds = require('../utils/customEmbeds');
 const { ephemeralReplies } = require('../utils/ephemeral');
@@ -13,6 +14,7 @@ const pending = new Map();
 module.exports = {
   name: Events.InteractionCreate,
   async execute(interaction) {
+    if (await isBlacklisted(interaction.user?.id, interaction.guildId)) return;
     // Step 2: channel select for a new embed.
     const ephemeral = await ephemeralReplies(interaction.guildId);
     if (interaction.isChannelSelectMenu() && interaction.customId.startsWith('embed:create:channel:')) {

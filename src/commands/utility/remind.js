@@ -26,6 +26,8 @@ module.exports = {
         return interaction.reply({ephemeral, embeds: [errorEmbed('Bad time', 'I couldn\'t understand that time. Try "in 2h", "tomorrow 9am", or "2026-11-14 15:00" — it must be in the future.')] });
       }
       const text = interaction.options.getString('text');
+      const pending = await db.query('SELECT COUNT(*) AS n FROM reminders WHERE guild_id = ? AND user_id = ? AND sent = 0', [interaction.guildId, interaction.user.id]).catch(() => null);
+      if (pending?.[0]?.n >= 25) return interaction.reply({ ephemeral, embeds: [errorEmbed('Too many reminders', 'You already have 25 pending reminders in this server — cancel some first.')] });
       const result = await db.query(
         'INSERT INTO reminders (guild_id, user_id, channel_id, text, remind_at) VALUES (?, ?, ?, ?, ?)',
         [interaction.guildId, interaction.user.id, interaction.channelId, text, remindAt],

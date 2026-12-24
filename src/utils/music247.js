@@ -71,6 +71,8 @@ function start247Checker(client) {
         rows = await db.query('SELECT guild_id FROM guild_settings WHERE music247_enabled = 1 AND music247_channel_id IS NOT NULL') || [];
       } catch { return; }
       for (const r of rows) {
+        // Voice joins must come from the shard owning the guild.
+        if (client.shard && !client.guilds.cache.has(r.guild_id)) continue;
         await ensure247(client, r.guild_id).catch(() => {});
       }
     } finally {

@@ -3,6 +3,7 @@
 // first — a member who misses one gets an ephemeral message naming exactly
 // what they missed, and is not entered.
 const { Events } = require('discord.js');
+const { isBlacklisted } = require('../utils/blacklist');
 const db = require('../utils/database');
 const { successEmbed, errorEmbed, infoEmbed } = require('../utils/embeds');
 const { getRank } = require('../utils/leveling');
@@ -12,6 +13,7 @@ const { ephemeralReplies } = require('../utils/ephemeral');
 module.exports = {
   name: Events.InteractionCreate,
   async execute(interaction) {
+    if (await isBlacklisted(interaction.user?.id, interaction.guildId)) return;
     const ephemeral = await ephemeralReplies(interaction.guildId);
     if (!interaction.isButton() || !interaction.customId.startsWith('giveaway_enter:')) return;
     const giveawayId = interaction.customId.split(':')[1];

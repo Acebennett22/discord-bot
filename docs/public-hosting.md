@@ -53,7 +53,9 @@ lose a permission fail with a clear error instead of breaking.
 ## Abuse controls in place
 
 - **Blacklists**: guild blacklist = bot auto-leaves and refuses
-  commands; user blacklist = no responses anywhere. Owner-managed
+  commands; user blacklist = no responses anywhere — enforced in
+  the dispatcher, button/modal handlers, message handlers
+  (custom commands/FAQ/modmail/AI/XP), and dashboard suggestions. Owner-managed
   (`/owner blacklist-add`, Staff → Blacklist). Enforced in the
   dispatcher, autocomplete included, plus a 60s leave sweep.
 - **Command rate limits**: 10 commands/10s burst and 30/minute per
@@ -99,8 +101,11 @@ lose a permission fail with a clear error instead of breaking.
 Already sharded: `npm start` runs the ShardingManager with
 `sharding.mode: "auto"` (Discord-recommended count, ~1 shard per
 1,000 guilds). Per-guild work runs on the shard owning the guild;
-the guild-data sweep and other global jobs are shard-0 guarded or
-idempotent. Thresholds to watch:
+global-DB timer loops (birthdays, bump, trivia, widgets, lottery,
+countdowns, events, streams, game servers, backups, guild-data
+sweep) are shard-0 guarded; guild-cache loops run per owning
+shard; scheduler/giveaways use atomic DB claims; voice/temp-VC
+sweeps are owning-shard only. Thresholds to watch:
 
 - **100 guilds**: Discord verification gate (above) — the real
   first wall, not performance.

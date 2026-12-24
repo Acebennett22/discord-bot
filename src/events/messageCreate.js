@@ -1,6 +1,7 @@
 // XP awarding on messages (leveling) + Automod checks — bots and DMs ignored.
 // Automod runs first: a message it deletes doesn't earn XP.
 const { Events } = require('discord.js');
+const { isBlacklisted } = require('../utils/blacklist');
 const { awardXp } = require('../utils/leveling');
 const automod = require('../utils/automod');
 const autoresponders = require('../utils/autoresponders');
@@ -15,6 +16,7 @@ const { infoEmbed } = require('../utils/embeds');
 module.exports = {
   name: Events.MessageCreate,
   async execute(message) {
+    if (await isBlacklisted(message.author?.id, message.guildId)) return;
     if (message.author.bot || !message.guild) return;
     recordMessage(message.guildId, message.channelId);
     const actioned = await automod.handleMessage(message).catch(() => null);

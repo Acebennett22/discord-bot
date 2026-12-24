@@ -36,7 +36,11 @@ module.exports = {
       }, intervalMs);
     });
     // Live stream notifications (5-min polling; missing platform creds = skipped).
-    safeStart('stream checker', () => startStreamChecker(client));
+    // Global-DB pollers: shard 0 only (duplicate announcements /
+    // status rows on every shard otherwise). Delivery is REST fetch.
+    safeStart('stream checker', () => {
+      if (!client.shard || client.shard.ids.includes(0)) startStreamChecker(client);
+    });
     // Giveaway end checker (every 30s).
     safeStart('giveaway checker', () => startGiveawayChecker(client));
     // Heists orphaned by a restart (status 'forming', in-memory lobby
@@ -46,7 +50,9 @@ module.exports = {
     // itself ever threw synchronously.
     safeStart('heist sweep', () => sweepOrphanedHeists(client));
     // Game server status checker (every gameServers.checkIntervalMinutes).
-    safeStart('game server checker', () => startGameServerChecker(client));
+    safeStart('game server checker', () => {
+      if (!client.shard || client.shard.ids.includes(0)) startGameServerChecker(client);
+    });
     // Invite tracker: prime the per-guild invite caches.
     safeStart('invite tracker', () => initInviteTracker(client));
     // Per-server bot identity (1.16.8): reapply each guild's stored

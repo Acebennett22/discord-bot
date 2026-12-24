@@ -35,11 +35,11 @@ and casino games.
 
 **Music and streams**
 Music with filters, lyrics, saved playlists, DJ mode, and Spotify links.
-Live alerts for Twitch, YouTube, Kick, Facebook, and TikTok, with the
+Live alerts for Twitch, YouTube, and Kick (Facebook/TikTok tracked manually), with the
 channel name flipping to LIVE while a streamer is on.
 
 **Community**
-Giveaways with bonus entries, polls with live charts, reaction roles,
+Giveaways with bonus entries, polls with result charts, reaction roles,
 button role menus, suggestions with voting, starboard, counting games,
 birthdays, countdowns, daily trivia and Wordle, confessions, reminders,
 and custom commands.
@@ -57,14 +57,14 @@ messages. 50 top-level commands in total, documented in the built-in wiki.
 - Economy, casino games, heists
 - Music with Spotify links and DJ mode
 - Giveaways and polls
-- Stream alerts (Twitch, YouTube, Kick, Facebook, TikTok)
+- Stream alerts (Twitch, YouTube, Kick; Facebook/TikTok manual)
 - Reaction roles and role menus
 - Verification and anti-nuke
 - Web dashboard — no config files
 
 ## Links
 
-- **Invite:** https://discord.com/oauth2/authorize?client_id=1571612707994472659&permissions=1427526511862&scope=bot%20applications.commands
+- **Invite:** https://discord.com/oauth2/authorize?client_id=1571612707994472659&permissions=10223585979638&scope=bot%20applications.commands
 - **Dashboard / website:** https://dashboard.blairsvillenetworksolutions.xyz
 - **Wiki:** https://dashboard.blairsvillenetworksolutions.xyz/docs
 - **Changelog:** https://dashboard.blairsvillenetworksolutions.xyz/version
@@ -80,5 +80,5 @@ messages. 50 top-level commands in total, documented in the built-in wiki.
 - [ ] Decide the top.gg category tags (e.g. Moderation, Music, Fun,
       Utility, Leveling).
 - [ ] Confirm the invite permissions in the link above are the ones to
-      advertise (currently `1427526511862`, from `config.json`
+      advertise (currently `10223585979638`, from `config.json`
       `dashboard.invitePermissions`).

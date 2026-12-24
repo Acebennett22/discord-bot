@@ -257,6 +257,9 @@ async function sweepTempChannels(client) {
   let deleted = 0;
   let dropped = 0;
   for (const row of rows) {
+    // Owning shard only: a non-owning shard sees zero members in an
+    // occupied temp VC and would delete it.
+    if (client.shard && !client.guilds.cache.has(row.guild_id)) continue;
     try {
       const guild = client.guilds.cache.get(row.guild_id) || await client.guilds.fetch(row.guild_id).catch(() => null);
       if (!guild) continue; // bot left the guild; row stays until it rejoins
