@@ -1,5 +1,7 @@
 const { SlashCommandBuilder, PermissionFlagsBits } = require('discord.js');
-const { successEmbed, errorEmbed } = require('../../utils/embeds');
+const { successEmbed, infoEmbed } = require('../../utils/embeds');
+const config = require('../../utils/config');
+const { wizardUrl } = require('../../utils/setupWizard');
 const { setGuildSettings } = require('../../utils/guildSettings');
 const { resolveLogChannel } = require('../../utils/logChannels');
 const { ephemeralReplies } = require('../../utils/ephemeral');
@@ -7,7 +9,7 @@ const { ephemeralReplies } = require('../../utils/ephemeral');
 module.exports = {
   data: new SlashCommandBuilder()
     .setName('setup')
-    .setDescription('Set this server\'s welcome channel, log channel, and ticket settings (admin only).')
+    .setDescription('Open the guided setup wizard, or set welcome/log/ticket channels (admin only).')
     .addChannelOption((o) => o.setName('welcome_channel').setDescription('Channel for welcome messages'))
     .addChannelOption((o) => o.setName('log_channel').setDescription('Channel for moderation logs'))
     .addChannelOption((o) => o.setName('ticket_category').setDescription('Category new ticket channels are created under'))
@@ -28,7 +30,15 @@ module.exports = {
     if (tlog) patch.ticketLogChannelId = tlog.id;
     if (role) patch.ticketSupportRoleId = role.id;
     if (!Object.keys(patch).length) {
-      return interaction.reply({ephemeral, embeds: [errorEmbed('Nothing to set', 'Give at least one option, e.g. /utility setup welcome_channel:#general log_channel:#mod-logs')] });
+      // 3.1.1: no options = point at the dashboard setup wizard, which
+      // walks through every feature step by step (each step skippable,
+      // progress saved per server). A top-level /setup command can't
+      // exist alongside this one — the flat name 'setup' is already
+      // taken by this command (/utility setup), and consolidation
+      // refuses duplicate flat names — so the wizard hangs off here.
+      const url = wizardUrl(config.dashboard?.publicUrl, interaction.guildId);
+      const link = url.startsWith('http') ? `[Open the setup wizard](${url})` : `Open the setup wizard on the dashboard: \`${url}\``;
+      return interaction.reply({ephemeral, embeds: [infoEmbed('🧙 Server setup wizard', `${link}\n\nIt walks through welcome messages, logging, automod, tickets, leveling, reaction roles, suggestions, birthdays, starboard, temp voice, verification, and feature toggles — every step skippable, and you can leave and resume where you left off.\n\nOr set the basics right here, e.g. /utility setup welcome_channel:#general log_channel:#mod-logs`)] });
     }
     const { saved, settings } = await setGuildSettings(interaction.guildId, patch);
     // 1.16.20: show the effective log channels (per-type, else master).

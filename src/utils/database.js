@@ -590,6 +590,24 @@ const SCHEDULED_MESSAGES_CREATE = `CREATE TABLE IF NOT EXISTS scheduled_messages
   INDEX idx_scheduled_guild (guild_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`;
 
+// Per-guild auto setup wizard progress (3.1.1) — same self-heal as the
+// tables above, so existing installs get it on startup with no manual
+// SQL. Shape matches sql/schema.sql; feature settings stay in their
+// existing tables, this row is only wizard progress.
+const GUILD_SETUP_WIZARD_CREATE = `CREATE TABLE IF NOT EXISTS guild_setup_wizard (
+  guild_id VARCHAR(32) NOT NULL,
+  current_step VARCHAR(32) NOT NULL DEFAULT 'welcome',
+  done_steps JSON NULL,
+  skipped_steps JSON NULL,
+  setup_complete TINYINT(1) NOT NULL DEFAULT 0,
+  completed_at TIMESTAMP NULL,
+  completed_by VARCHAR(32) NULL,
+  updated_by VARCHAR(32) NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (guild_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`;
+
 async function runMigrations(dbName) {
   if (!pool) return;
   for (const [table, column, definition] of MISSING_COLUMNS) {
@@ -699,6 +717,11 @@ async function runMigrations(dbName) {
     await pool.execute(SCHEDULED_MESSAGES_CREATE);
   } catch (err) {
     console.warn('[db] Migration: could not ensure scheduled_messages table:', err.message);
+  }
+  try {
+    await pool.execute(GUILD_SETUP_WIZARD_CREATE);
+  } catch (err) {
+    console.warn('[db] Migration: could not ensure guild_setup_wizard table:', err.message);
   }
   await ensureHeistsRefundedStatus(dbName);
   for (const [table, indexName, definition] of MISSING_INDEXES) {

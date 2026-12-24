@@ -1,0 +1,130 @@
+<%- include('partials/header') %>
+<div class="settings-layout">
+  <aside class="sidebar">
+    <div class="server-head">
+      <% if (guild.icon) { %><img src="https://cdn.discordapp.com/icons/<%= guild.id %>/<%= guild.icon %>.png" alt=""><% } else { %><img src="/favicon.svg" alt=""><% } %>
+      <strong><%= guild.name %></strong>
+    </div>
+    <nav aria-label="Setup wizard steps" class="wizard-steps">
+      <% steps.forEach((s, i) => { %>
+        <a href="/guilds/<%= guild.id %>/setup-wizard/<%= s.id %>" class="<%= step && s.id === step.id ? 'active' : '' %>">
+          <span class="wizard-step-status" aria-hidden="true"><%= state.done.includes(s.id) ? '✅' : state.skipped.includes(s.id) ? '⏭️' : '⬜' %></span>
+          <span><%= i + 1 %>. <%= s.icon %> <%= s.title %></span>
+        </a>
+      <% }); %>
+      <a href="/guilds/<%= guild.id %>/setup-wizard/summary" class="<%= !step ? 'active' : '' %>">
+        <span class="wizard-step-status" aria-hidden="true"><%= state.setupComplete ? '🏁' : '⬜' %></span>
+        <span>Summary</span>
+      </a>
+    </nav>
+    <div class="wizard-progress" role="progressbar" aria-valuenow="<%= wizardProgress.percent %>" aria-valuemin="0" aria-valuemax="100" aria-label="Setup progress">
+      <div class="wizard-progress-fill" style="width:<%= wizardProgress.percent %>%"></div>
+    </div>
+    <p class="muted"><%= wizardProgress.settled %> of <%= wizardProgress.total %> steps settled. Progress is saved per server — leave and come back any time, you'll resume where you left off. Skipping a step changes nothing.</p>
+    <p><a class="btn ghost btn-sm" href="/guilds/<%= guild.id %>/general">← Back to settings</a></p>
+  </aside>
+  <section class="settings-content">
+    <% if (error) { %><div class="toast error">❌ <%= error %></div><% } %>
+
+    <% if (!step) { %>
+      <h1>🏁 Setup summary</h1>
+      <% if (state.setupComplete) { %>
+        <p>✅ Setup is complete for <strong><%= guild.name %></strong><% if (state.completedAt) { %> (finished <%= String(state.completedAt).slice(0, 10) %>)<% } %>. You can re-run the wizard any time — re-running only changes what you save on each step.</p>
+      <% } else { %>
+        <p class="muted">Here's what was set and what was skipped. Skipped steps kept whatever they already had — tweak any of them on their settings page, or jump back into the wizard. Finish when every step is settled.</p>
+      <% } %>
+      <table class="wizard-summary-table">
+        <tr><th>Step</th><th>Status</th><th></th></tr>
+        <% summary.forEach(row => { %>
+          <tr>
+            <td><%= row.icon %> <%= row.title %></td>
+            <td><%= row.status === 'done' ? '✅ Set' : row.status === 'skipped' ? '⏭️ Skipped' : '⬜ Not visited yet' %></td>
+            <td class="wizard-summary-actions">
+              <a class="btn btn-sm ghost" href="/guilds/<%= guild.id %>/setup-wizard/<%= row.id %>"><%= row.status === 'pending' ? 'Do this step' : 'Redo step' %></a>
+              <a class="btn btn-sm ghost" href="/guilds/<%= guild.id %>/<%= row.module %>">Tweak settings</a>
+            </td>
+          </tr>
+        <% }); %>
+      </table>
+      <form method="post" action="/guilds/<%= guild.id %>/setup-wizard/summary" class="wizard-actions">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <button class="btn ghost" type="submit" name="action" value="back">← Back</button>
+        <% if (!state.setupComplete) { %>
+          <button class="btn green" type="submit" name="action" value="finish">🏁 Finish setup</button>
+        <% } %>
+        <button class="btn" type="submit" name="action" value="restart">↻ Re-run setup</button>
+        <a class="btn ghost" href="/guilds/<%= guild.id %>/general">Go to settings</a>
+      </form>
+    <% } else { %>
+      <p class="muted wizard-step-count">Step <%= stepNumber %> of <%= steps.length %><% if (state.done.includes(step.id)) { %> · ✅ already set — saving again updates it<% } else if (state.skipped.includes(step.id)) { %> · ⏭️ skipped last time<% } %></p>
+      <h1><%= step.icon %> <%= step.title %></h1>
+      <p class="muted"><%= step.blurb %></p>
+      <% if (existingNote) { %><p class="muted"><%= existingNote %></p><% } %>
+
+      <form method="post" action="/guilds/<%= guild.id %>/setup-wizard/<%= step.id %>" class="wizard-form">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <% if (step.special === 'features') { %>
+          <div class="wizard-feature-grid">
+            <% featureList.forEach(f => { const cur = featureStates[f] || { enabled: true, globalOff: false }; %>
+              <label class="toggle wizard-feature">
+                <input type="checkbox" name="feature_<%= f %>" value="true" <%= cur.enabled ? 'checked' : '' %> <%= cur.globalOff ? 'disabled' : '' %>>
+                <span class="track"></span>
+                <span><%= f %><% if (cur.globalOff) { %> <span class="muted">(off globally)</span><% } %></span>
+              </label>
+            <% }); %>
+          </div>
+          <p class="muted">Only changes are saved. Features marked “off globally” were disabled by the bot staff for every server and can't be turned on here.</p>
+        <% } else { %>
+          <% step.fields.forEach(field => { const value = values[field.key]; %>
+            <% if (field.type === 'toggle') { %>
+              <label class="toggle"><input type="checkbox" name="<%= field.key %>" value="true" <%= value ? 'checked' : '' %>><span class="track"></span><span><%= field.label %></span></label>
+            <% } else if (field.type === 'channel' || field.type === 'category' || field.type === 'voice') { %>
+              <% const wantType = field.type === 'channel' ? 0 : field.type === 'category' ? 4 : 2; %>
+              <label for="wizard-<%= field.key %>"><%= field.label %></label>
+              <select id="wizard-<%= field.key %>" name="<%= field.key %>">
+                <option value=""><%= field.emptyLabel || '— none —' %></option>
+                <% channels.filter(c => c.type === wantType).forEach(c => { %>
+                  <option value="<%= c.id %>" <%= value === c.id ? 'selected' : '' %>><%= field.type === 'channel' ? '#' : '' %><%= c.name %></option>
+                <% }); %>
+              </select>
+            <% } else if (field.type === 'role') { %>
+              <label for="wizard-<%= field.key %>"><%= field.label %></label>
+              <select id="wizard-<%= field.key %>" name="<%= field.key %>">
+                <option value=""><%= field.emptyLabel || '— none —' %></option>
+                <% roles.filter(r => !field.excludeEveryone || r.id !== guild.id).forEach(r => { %>
+                  <option value="<%= r.id %>" <%= value === r.id ? 'selected' : '' %>><%= r.name %></option>
+                <% }); %>
+              </select>
+            <% } else if (field.type === 'select') { %>
+              <label for="wizard-<%= field.key %>"><%= field.label %></label>
+              <select id="wizard-<%= field.key %>" name="<%= field.key %>">
+                <% field.options.forEach(([v, label]) => { %>
+                  <option value="<%= v %>" <%= value === v ? 'selected' : '' %>><%= label %></option>
+                <% }); %>
+              </select>
+            <% } else if (field.type === 'int' || field.type === 'optionalInt') { %>
+              <label for="wizard-<%= field.key %>"><%= field.label %></label>
+              <input id="wizard-<%= field.key %>" type="number" name="<%= field.key %>" min="<%= field.min %>" max="<%= field.max %>" value="<%= value ?? '' %>">
+            <% } else if (field.type === 'textarea') { %>
+              <label for="wizard-<%= field.key %>"><%= field.label %></label>
+              <textarea id="wizard-<%= field.key %>" name="<%= field.key %>" rows="3" maxlength="<%= field.maxLength || 2000 %>"><%= value || '' %></textarea>
+            <% } else { %>
+              <label for="wizard-<%= field.key %>"><%= field.label %></label>
+              <input id="wizard-<%= field.key %>" type="text" name="<%= field.key %>" value="<%= value || '' %>" maxlength="<%= field.maxLength || 200 %>" placeholder="<%= field.placeholder || '' %>">
+            <% } %>
+          <% }); %>
+        <% } %>
+
+        <div class="wizard-actions">
+          <% if (stepNumber > 1) { %>
+            <button class="btn ghost" type="submit" name="action" value="back" formnovalidate>← Back</button>
+          <% } %>
+          <button class="btn ghost" type="submit" name="action" value="skip" formnovalidate>Skip this step</button>
+          <button class="btn green" type="submit" name="action" value="save"><%= stepNumber === steps.length ? 'Save & review →' : 'Save & next →' %></button>
+        </div>
+        <p class="muted">Skip leaves this feature exactly as it is. Fine-tune later on the <a href="/guilds/<%= guild.id %>/<%= step.module %>"><%= step.title %> settings page</a>.</p>
+      </form>
+    <% } %>
+  </section>
+</div>
+<%- include('partials/footer') %>

@@ -6,6 +6,81 @@ in `package.json` is the source of truth for the current release — every
 version below must match a `package.json` version, and the dashboard
 `/version` page renders from this file.
 
+## [3.1.1] - 2026-12-24
+
+### Added — auto setup wizard
+- **Per-guild setup wizard** on the dashboard
+  (`/guilds/:id/setup-wizard`, Manage Guild gated like every settings
+  page): 12 plain-language steps — welcome/goodbye, logging/modlog,
+  automod, tickets, leveling, reaction roles, suggestions channel,
+  birthday channel, starboard, temp voice, verification, feature
+  toggles. Each step explains the feature, configures it inline with
+  channel/role pickers, and offers Back / Skip / Save & next with a
+  progress indicator and a step sidebar.
+- **No parallel config storage**: every step writes through the same
+  save paths and keys as its settings tab (guild settings, premium
+  settings, automod, log channels, reaction-role mappings, temp VC
+  hubs, per-guild feature toggles). Skipping a step changes nothing
+  but wizard progress; safe defaults are pre-filled from current
+  settings, and half-on states (e.g. verification on with no channel
+  or role) are refused instead of saved broken.
+- **Resume + summary**: progress persists per guild in the new
+  `guild_setup_wizard` table (self-heals on startup, mirrored in
+  `sql/schema.sql`), so leaving mid-wizard resumes on the same step.
+  The final summary lists set/skipped steps with links to tweak each
+  one; finishing sets the guild's setup-complete flag and is
+  audit-logged (`setup-wizard.complete`). The General settings page
+  shows Run setup wizard / Resume / Re-run setup accordingly, and
+  the settings sidebar links the wizard.
+- **`/utility setup` with no options** now replies with the wizard
+  link for that server (its description updated). A new top-level
+  `/setup` command is not possible — the flat name `setup` is already
+  taken by `/utility setup` and consolidation refuses duplicate flat
+  names — so the wizard hangs off the existing command; the options
+  form of `/utility setup` is unchanged.
+
+### Added — donations
+- **Donations, config-driven**: set `donateUrl` in config.json (Ko-fi /
+  PayPal / Cash App / …; documented in `config.example.json`) and it
+  appears as the button on the new centered dashboard **`/donate`**
+  page and in **`/utility donate`** (embed + link button; utility
+  parent, no doubled name). Header and footer link Donate. Unset or
+  invalid `donateUrl` = both say donations aren't set up yet, with no
+  broken link. No URL is hardcoded.
+
+### Changed — dashboard mobile/tablet polish
+- Responsive pass across settings/module pages, staff, suggest,
+  analytics, scheduled, and the wizard: breakpoints at ~1024px
+  (tablet landscape — sidebar + content, two-column grids), ~820/768px
+  (tablet portrait — layout stacks, grids/stat tiles stay two-up,
+  wizard steps go two-column), and ~640/480px phone (header nav
+  collapses to one scrollable row, wizard steps become a swipeable
+  strip, ~44px tap targets, 16px form text so iOS doesn't zoom,
+  tables scroll inside their panel instead of forcing page overflow
+  at ~375px). Fixed-layout tables (errors/streams/transcripts) get a
+  floor width so they scroll rather than crush.
+- **`/suggest` and `/support` (report a bug) are centered**: one
+  readable content column (780px max) centered in the dashboard at
+  phone/tablet/desktop, hero centered, form centered under it.
+
+### Tests
+- 37 new tests (159 total): wizard state
+  transitions (save/skip/back/goto/finish/restart/resume), skip
+  leaves settings untouched (route wiring), save patches write the
+  same keys as the settings pages, feature-toggle diffing (global-off
+  never written), summary/finish rules, plus donateUrl
+  normalization, `/utility donate` unset/set behavior, and page/link
+  wiring (`tests/donate.test.js`).
+
+### Deploy notes
+- `git pull`, `npm run deploy` (new `/utility donate` command + the
+  `/utility setup` description changed), restart bot + dashboard.
+  Optionally set `donateUrl` in config.json to turn donations on. No `npm install` (no new
+  dependencies), no manual SQL (`guild_setup_wizard` self-heals on
+  startup in both processes). Set `dashboard.publicUrl` in
+  config.json if it isn't already, so `/utility setup` links the
+  wizard with an absolute URL.
+
 ## [3.1.0] - 2026-12-24
 
 The big update: every remaining code-review fix, tests/CI, lint, and

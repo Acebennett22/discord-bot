@@ -18,6 +18,7 @@
           <a href="/guilds/<%= guild.id %>/<%= m %>" class="<%= module === m ? 'active' : '' %>"><%= label %></a>
         <% }); %>
       </noscript>
+      <a href="/guilds/<%= guild.id %>/setup-wizard" class="sidebar-wizard-link">🧙 Setup wizard</a>
     </nav>
   </aside>
   <section class="settings-content">
@@ -26,6 +27,19 @@
     <% if (module === 'general') { %>
     <h1>General settings</h1>
     <p class="muted">Welcome messages, logs, and the bot's look in this server.</p>
+    <div class="card card-block wizard-entry">
+      <h2>🧙 Auto setup wizard</h2>
+      <% if (wizardState?.setupComplete) { %>
+        <p class="muted">Setup is complete for this server. Re-run the wizard any time to revisit each feature step by step — skipping a step changes nothing.</p>
+        <p><a class="btn" href="/guilds/<%= guild.id %>/setup-wizard">↻ Re-run setup</a></p>
+      <% } else if (wizardState && wizardProgress && wizardProgress.settled > 0) { %>
+        <p class="muted">Setup is partway done (<%= wizardProgress.settled %> of <%= wizardProgress.total %> steps settled) — pick up at <strong><%= wizardCurrentTitle %></strong>. Every step is skippable, and skipping changes nothing.</p>
+        <p><a class="btn" href="/guilds/<%= guild.id %>/setup-wizard">▶ Resume setup wizard</a></p>
+      <% } else { %>
+        <p class="muted">New here? The wizard walks through welcome messages, logging, automod, tickets, leveling, and the rest one step at a time, in plain language. Every step is skippable, progress is saved, and it writes the same settings as these pages.</p>
+        <p><a class="btn" href="/guilds/<%= guild.id %>/setup-wizard">🧙 Run setup wizard</a></p>
+      <% } %>
+    </div>
     <form method="post" action="/api/guilds/<%= guild.id %>/settings"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <label>Welcome channel</label>
       <select name="welcomeChannelId"><option value="">— none —</option>

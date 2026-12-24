@@ -1,7 +1,7 @@
 {
  "faq": [
   {
-   "a": "Click Add to Server at the top of this page (or /invite), pick your server, and authorize. You need Manage Server permission in that server. Then run /utility setup in the server and open the dashboard to configure it.",
+   "a": "Click Add to Server at the top of this page (or /invite), pick your server, and authorize. You need Manage Server permission in that server. Then run /utility setup in the server — it links the dashboard setup wizard, which walks you through every feature step by step (each step skippable).",
    "q": "How do I add the bot to my server?"
   },
   {
@@ -199,7 +199,7 @@
    },
    {
     "title": "2. Run the quick setup",
-    "body": "In your server, run /utility setup. It walks you through the basics: a welcome channel, a log channel, and ticket settings. It takes about a minute."
+    "body": "In your server, run /utility setup with no options — it links the dashboard setup wizard for your server. The wizard walks through welcome/goodbye, logging, automod, tickets, leveling, reaction roles, suggestions, birthdays, starboard, temp voice, verification, and feature toggles, one plain-language step at a time. Every step is skippable (skipping changes nothing), progress is saved per server so you can leave and resume, and it writes the same settings as the dashboard tabs. You can also start it from the General settings page (Run setup wizard), and re-run it any time."
    },
    {
     "title": "3. Set up the features you want",

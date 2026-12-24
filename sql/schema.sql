@@ -377,6 +377,24 @@ CREATE TABLE IF NOT EXISTS feature_toggles (
   PRIMARY KEY (feature, guild_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Per-guild auto setup wizard progress (3.1.1): current step, settled
+-- (done/skipped) step ids as JSON arrays, setup-complete flag. Feature
+-- settings themselves live in their existing tables — this row is only
+-- wizard progress, so skipping a step never touches a setting.
+CREATE TABLE IF NOT EXISTS guild_setup_wizard (
+  guild_id VARCHAR(32) NOT NULL,
+  current_step VARCHAR(32) NOT NULL DEFAULT 'welcome',
+  done_steps JSON NULL,
+  skipped_steps JSON NULL,
+  setup_complete TINYINT(1) NOT NULL DEFAULT 0,
+  completed_at TIMESTAMP NULL,
+  completed_by VARCHAR(32) NULL,
+  updated_by VARCHAR(32) NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (guild_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS broadcasts (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   actor_id VARCHAR(32) NOT NULL,

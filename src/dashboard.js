@@ -333,7 +333,7 @@ function normalizePublicUrl(value) {
 // Redirect everything to the wizard while first-run setup is incomplete.
 app.use((req, res, next) => {
   if (!setupNeeded()) return next();
-  if (req.path.startsWith('/setup') || req.path === '/style.css' || req.path === '/favicon.svg' || req.path === '/version' || req.path === '/docs' || req.path.startsWith('/js/') || req.path === '/app.js') return next();
+  if (req.path.startsWith('/setup') || req.path === '/style.css' || req.path === '/favicon.svg' || req.path === '/version' || req.path === '/docs' || req.path === '/donate' || req.path.startsWith('/js/') || req.path === '/app.js') return next();
   return res.redirect('/setup');
 });
 
@@ -629,6 +629,21 @@ app.get('/terms', (req, res) => {
 app.get('/docs', async (req, res) => {
   const { getContent, groupedCommands } = require('./utils/docs');
   res.render('docs', { user: req.session.user || null, inviteUrl: inviteUrl(), isStaff: false, content: getContent(), groups: groupedCommands(), botAvatarUrl: await getBotAvatarUrl() });
+});
+
+// --- Donations (/donate, 3.1.1) ------------------------------------------------
+// Public page, centered like /suggest + /support. The button links
+// config.donateUrl (normalized in utils/config.js); unset/invalid
+// renders "not set up yet" with no link at all.
+app.get('/donate', async (req, res) => {
+  const { donateState, DONATE_BLURB } = require('./utils/donate');
+  res.render('donate', {
+    user: req.session.user || null,
+    inviteUrl: inviteUrl(),
+    isStaff: await staffFlag(req),
+    donate: donateState(config.donateUrl),
+    blurb: DONATE_BLURB,
+  });
 });
 
 // --- Public bug reports (/support, 2.1.0) -------------------------------------
@@ -955,6 +970,290 @@ app.get('/servers', requireAuth, async (req, res) => {
   }
 });
 
+// --- Per-guild auto setup wizard (3.1.1) -------------------------------------
+// Guided per-server setup: one feature per step, every step skippable,
+// progress persisted per guild (guild_setup_wizard) so an admin can
+// leave and resume. Same gating as every per-server page
+// (requireAuth + requireGuildAccess = Manage Guild in this server).
+// Saves write through the exact same paths as the settings tabs —
+// guildSettings / premiumSettings / automod / logChannels patches built
+// by utils/setupWizard.js, reactionRoles.addMapping, tempvc hub
+// creation, featureToggles.setToggle — never parallel config storage.
+// Skip/Back apply no settings patch at all. Registered before the
+// /guilds/:id/:module route so 'setup-wizard' is not read as a module.
+const setupWizard = require('./utils/setupWizard');
+
+// Current values for a step's fields, merged from the same stores the
+// settings tabs read, plus the existing-count note for the two steps
+// whose save creates something (reaction-role mapping / temp VC hub).
+async function wizardStepContext(guildId, step) {
+  const settings = await getGuildSettings(guildId);
+  const { getPremiumSettings } = require('./utils/premiumSettings');
+  const premium = await getPremiumSettings(guildId);
+  const automod = await require('./utils/automod').getSettings(guildId);
+  const logChannels = await require('./utils/logChannels').getLogChannels(guildId);
+  const values = {
+    ...settings,
+    ...premium,
+    // Automod keys (enabled, blockInvites, ...) and the log master
+    // channel use their own names in the step definitions.
+    enabled: automod.enabled,
+    blockInvites: automod.blockInvites,
+    blockLinks: automod.blockLinks,
+    spamAction: automod.spamAction,
+    spamMaxMessages: automod.spamMaxMessages,
+    spamWindowSeconds: automod.spamWindowSeconds,
+    masterChannelId: logChannels.master || '',
+  };
+  // The automod step's log channel shows automod's OWN setting (blank =
+  // fall back to the master log channel), not the effective channel —
+  // pre-filling the effective/master channel and saving would pin
+  // automod logs to it, so a later master change would stop moving them.
+  if (step?.id === 'automod') values.logChannelId = automod.logChannelId || '';
+  let existingNote = null;
+  let existingCount = 0;
+  if (step?.id === 'reactionroles' && db.isEnabled()) {
+    const rows = await db.query('SELECT COUNT(*) AS n FROM reaction_roles WHERE guild_id = ?', [guildId]) || [];
+    existingCount = rows[0]?.n || 0;
+    existingNote = existingCount
+      ? `This server already has ${existingCount} reaction-role mapping(s). Add another below, or clear the fields and Save to move on without changing them.`
+      : 'No reaction-role mappings yet in this server.';
+    values.channelId = '';
+    values.messageId = '';
+    values.emojiUnicode = '';
+    values.roleId = '';
+  }
+  if (step?.id === 'tempvc') {
+    const { listHubs } = require('./utils/tempvc');
+    const hubs = await listHubs(guildId).catch(() => []);
+    existingCount = hubs.length || (settings.tempvcCreateChannelId ? 1 : 0);
+    existingNote = existingCount
+      ? `This server already has ${existingCount} temp VC hub(s). Create another below, or leave the category blank and Save to move on without changing them.`
+      : 'No temp VC hubs yet in this server.';
+    values.categoryId = '';
+    values.name = '➕ Join to Create';
+  }
+  return { values, existingNote, existingCount };
+}
+
+async function wizardFeatureStates(guildId) {
+  const rows = db.isEnabled()
+    ? (await db.query("SELECT feature, guild_id, enabled FROM feature_toggles WHERE guild_id IN ('', ?)", [guildId]) || [])
+    : [];
+  return setupWizard.featureStatesFromRows(rows);
+}
+
+async function renderWizard(req, res, { stepId, state, error = null, submittedValues = null }) {
+  const guildId = req.params.id;
+  const step = stepId === setupWizard.SUMMARY ? null : setupWizard.stepById(stepId);
+  const { channels, roles } = await guildChannelsRoles(guildId).catch(() => ({ channels: [], roles: [] }));
+  const ctx = step ? await wizardStepContext(guildId, step) : { values: {}, existingNote: null };
+  res.render('setup-wizard', {
+    user: req.session.user,
+    guild: req.guildMeta,
+    inviteUrl: inviteUrl(),
+    isStaff: await staffFlag(req),
+    steps: setupWizard.STEPS,
+    step,
+    stepNumber: step ? setupWizard.STEP_IDS.indexOf(step.id) + 1 : null,
+    state,
+    wizardProgress: setupWizard.progress(state),
+    summary: setupWizard.summaryRows(state),
+    values: submittedValues || ctx.values,
+    existingNote: ctx.existingNote,
+    channels,
+    roles,
+    featureList: FEATURES,
+    featureStates: step?.special === 'features' ? await wizardFeatureStates(guildId) : {},
+    error,
+  });
+}
+
+app.get('/guilds/:id/setup-wizard', requireAuth, requireGuildAccess, async (req, res) => {
+  const state = await setupWizard.getWizardState(req.params.id);
+  // Resume where this guild left off (summary once every step settled).
+  res.redirect(`/guilds/${req.params.id}/setup-wizard/${state.currentStep}`);
+});
+
+app.get('/guilds/:id/setup-wizard/:step', requireAuth, requireGuildAccess, async (req, res) => {
+  const { id, step: stepId } = req.params;
+  if (stepId !== setupWizard.SUMMARY && !setupWizard.stepById(stepId)) {
+    return res.status(404).send('Unknown setup wizard step.');
+  }
+  let state = await setupWizard.getWizardState(id);
+  // Viewing a step is where the admin now is — persist it so leaving
+  // and coming back resumes on this exact step.
+  if (state.currentStep !== stepId) {
+    state = setupWizard.applyAction(state, stepId, 'goto').state;
+    await setupWizard.saveWizardState(id, state, req.session.user.id);
+  }
+  await renderWizard(req, res, { stepId, state });
+});
+
+app.post('/guilds/:id/setup-wizard/:step', requireAuth, requireGuildAccess, async (req, res) => {
+  const { id, step: stepId } = req.params;
+  const action = String(req.body?.action || '');
+  const isSummary = stepId === setupWizard.SUMMARY;
+  const step = isSummary ? null : setupWizard.stepById(stepId);
+  if (!isSummary && !step) return res.status(404).send('Unknown setup wizard step.');
+  const state = await setupWizard.getWizardState(id);
+  const actor = req.session.user.id;
+  const goNext = async (result) => {
+    await setupWizard.saveWizardState(id, result.state, actor);
+    res.redirect(`/guilds/${id}/setup-wizard/${result.next}`);
+  };
+
+  // Summary actions: finish (audited), re-run, back to the last step.
+  if (isSummary) {
+    const result = setupWizard.applyAction(state, stepId, action, actor);
+    if (result.error) return renderWizard(req, res, { stepId, state, error: result.error });
+    if (action === 'finish') {
+      await staffUtils.audit(
+        actor,
+        'setup-wizard.complete',
+        id,
+        `done=${result.state.done.join(',') || 'none'} skipped=${result.state.skipped.join(',') || 'none'}`,
+      ).catch(() => {});
+    }
+    if (action === 'restart') {
+      await staffUtils.audit(actor, 'setup-wizard.restart', id, `setupComplete=${result.state.setupComplete}`).catch(() => {});
+    }
+    return goNext(result);
+  }
+
+  // Skip / Back: settle or move WITHOUT applying any settings patch —
+  // skipping a step changes nothing but wizard progress.
+  if (action === 'skip' || action === 'back') {
+    if (action === 'back' && setupWizard.STEP_IDS.indexOf(stepId) === 0) {
+      return res.redirect(`/guilds/${id}/general`);
+    }
+    return goNext(setupWizard.applyAction(state, stepId, action, actor));
+  }
+  if (action !== 'save') {
+    return renderWizard(req, res, { stepId, state, error: 'Unknown wizard action.' });
+  }
+
+  // Save: validate the whole step first (same id/type checks as the
+  // settings endpoints), then write through the existing save paths.
+  const { channels, roles } = await guildChannelsRoles(id).catch(() => ({ channels: [], roles: [] }));
+  const fail = (error, submittedValues) => renderWizard(req, res, { stepId, state, error, submittedValues });
+  const submitted = { ...req.body };
+  delete submitted._csrf;
+  delete submitted.action;
+  // Unchecked toggles are absent from a form post — record them as
+  // false so an error re-render doesn't resurrect the old checked state.
+  for (const field of step.fields) {
+    if (field.type === 'toggle') submitted[field.key] = submitted[field.key] === 'true';
+  }
+
+  if (step.special === 'features') {
+    const current = await wizardFeatureStates(id);
+    const changes = setupWizard.buildFeatureChanges(req.body, current);
+    if (changes.length && !db.isEnabled()) {
+      return fail('MySQL is not connected, so feature toggles cannot be saved right now.', submitted);
+    }
+    for (const change of changes) {
+      await setToggle('feature_toggles', change.feature, id, change.enabled, actor);
+    }
+    return goNext(setupWizard.applyAction(state, stepId, 'save', actor));
+  }
+
+  const built = setupWizard.buildStepPatch(stepId, req.body, { channels, roles, guildId: id });
+  if (!built.ok) {
+    const ctx = await wizardStepContext(id, step);
+    return fail(built.errors.join(' '), { ...ctx.values, ...submitted });
+  }
+
+  if (step.special === 'reactionroles') {
+    const { channelId, messageId, emojiUnicode, roleId } = built.special;
+    if (!channelId) {
+      // Blank form: only a valid "already set up, move on" when
+      // mappings already exist — otherwise it would mark an empty
+      // step as set.
+      const { existingCount } = await wizardStepContext(id, step);
+      if (!existingCount) return fail('Add a reaction-role mapping below, or Skip this step.', submitted);
+      return goNext(setupWizard.applyAction(state, stepId, 'save', actor));
+    }
+    if (!db.isEnabled()) return fail('Database unavailable — reaction roles cannot be saved right now.', submitted);
+    const { resolveEmojiInput, addMapping } = require('./utils/reactionRoles');
+    let emoji;
+    try {
+      emoji = resolveEmojiInput('', emojiUnicode);
+    } catch (e) {
+      return fail(e.message, submitted);
+    }
+    try {
+      await addMapping(
+        { guildId: id, channelId, messageId, emoji, roleId, exclusive: false, botUserId: config.clientId },
+        reactionRolesDiscord(),
+      );
+    } catch (e) {
+      return fail(e.message, submitted);
+    }
+    await staffUtils.audit(actor, 'reaction-role.add', messageId, `guild=${id} channel=${channelId} emoji=${emoji} role=${roleId} via=setup-wizard`).catch(() => {});
+    return goNext(setupWizard.applyAction(state, stepId, 'save', actor));
+  }
+
+  if (step.special === 'tempvc') {
+    const categoryId = built.special.categoryId;
+    const name = (built.special.name || '➕ Join to Create').slice(0, 100);
+    if (!categoryId) {
+      const { existingCount } = await wizardStepContext(id, step);
+      if (!existingCount) return fail('Pick a category to create the hub in, or Skip this step.', submitted);
+      return goNext(setupWizard.applyAction(state, stepId, 'save', actor));
+    }
+    if (!db.isEnabled()) return fail('Database unavailable — temp VC hubs cannot be saved right now.', submitted);
+    // Same creation path as POST /api/guilds/:id/tempvc-hubs: create
+    // the Discord channel, register the hub, delete the channel again
+    // if the save fails so no orphan hub is left behind.
+    const { listHubs, migrateLegacyHub, registerHub, MAX_HUBS } = require('./utils/tempvc');
+    await migrateLegacyHub(id, await getGuildSettings(id));
+    const hubs = await listHubs(id);
+    if (hubs.length >= MAX_HUBS) return fail(`This server already has the maximum of ${MAX_HUBS} temp VC hubs.`, submitted);
+    let created;
+    try {
+      created = await discordApi.post(`/guilds/${id}/channels`, { name, type: 2, parent_id: categoryId }, { headers: botHeaders() });
+    } catch (e) {
+      const detail = e.response?.data?.message || e.message;
+      return fail(e.response?.status === 403
+        ? 'Discord refused: the bot needs the Manage Channels permission in this server.'
+        : `Discord refused the channel create: ${detail}`, submitted);
+    }
+    const channelId = created?.data?.id;
+    if (!channelId) return fail('Discord did not return a channel id.', submitted);
+    const { error: hubError } = await registerHub(id, channelId, categoryId, 1);
+    if (hubError) {
+      await discordApi.delete(`/channels/${channelId}`, { headers: botHeaders() }).catch(() => {});
+      return fail(`Could not save the hub: ${hubError.sqlMessage || hubError.message}`, submitted);
+    }
+    await staffUtils.audit(actor, 'tempvc-hub.add', channelId, `guild=${id} category=${categoryId} name=${name} via=setup-wizard`).catch(() => {});
+    return goNext(setupWizard.applyAction(state, stepId, 'save', actor));
+  }
+
+  // Settings-patch steps, in a fixed order. Each patch is the exact
+  // key set its settings tab saves; a failed (DB-down) save stops the
+  // step unmarked so the admin can retry instead of believing it saved.
+  const dbDown = 'MySQL is not connected, so these settings cannot be saved durably right now — nothing was marked done.';
+  if (built.patches.log) {
+    const { saved } = await require('./utils/logChannels')
+      .setLogChannels(id, { master: built.patches.log.masterChannelId || '' });
+    if (!saved) return fail(dbDown, submitted);
+  }
+  if (built.patches.premium) {
+    const { saved } = await require('./utils/premiumSettings').setPremiumSettings(id, built.patches.premium);
+    if (!saved) return fail(dbDown, submitted);
+  }
+  if (built.patches.automod) {
+    const { saved } = await require('./utils/automod').setSettings(id, built.patches.automod);
+    if (!saved) return fail(dbDown, submitted);
+  }
+  if (built.patches.guild) {
+    const { saved } = await setGuildSettings(id, built.patches.guild);
+    if (!saved) return fail(dbDown, submitted);
+  }
+  return goNext(setupWizard.applyAction(state, stepId, 'save', actor));
+});
+
 // --- Per-server settings pages (one per module) --------------------------------
 const MODULES = ['general', 'identity', 'moderation', 'logs', 'tickets', 'transcripts', 'serverstats', 'streams', 'music', 'leveling', 'reactionroles', 'gameservers', 'commands', 'applications', 'invites', 'welcome', 'automod', 'suggestions', 'economy', 'starboard', 'customcommands', 'faq', 'scheduled', 'roles', 'verification', 'counting', 'tempvc', 'birthdays', 'analytics', 'settings-backup', 'giveaways', 'ai', 'modmail', 'games', 'emojis', 'media', 'threads', 'confessions', 'events', 'embeds', 'embed-creator', 'polls', 'announcements'];
 
@@ -1038,6 +1337,12 @@ app.get('/guilds/:id/:module', requireAuth, requireGuildAccess, async (req, res)
   let ticketRatingStats = null;
   let inviteRewardList = [];
   let inactiveMembers = null;
+  // Setup wizard entry card (3.1.1) — General tab only, so other tabs
+  // never pay for the state read.
+  let wizardState = null;
+  if (module === 'general') {
+    wizardState = await setupWizard.getWizardState(id).catch(() => null);
+  }
   if (db.isEnabled()) {
     streamers = await db.query('SELECT * FROM streamers WHERE guild_id = ?', [id]) || [];
     tickets = await db.query('SELECT * FROM tickets WHERE guild_id = ? ORDER BY id DESC LIMIT 20', [id]) || [];
@@ -1394,6 +1699,11 @@ app.get('/guilds/:id/:module', requireAuth, requireGuildAccess, async (req, res)
     tempvcHubs, logChannels, logChannelsEffective, logChannelTypes,
     transcripts, transcriptQuery, transcriptsCapped,
     commonTimezones: scheduledMessagesUtil.COMMON_TIMEZONES,
+    wizardState,
+    wizardProgress: wizardState ? setupWizard.progress(wizardState) : null,
+    wizardCurrentTitle: wizardState
+      ? (setupWizard.stepById(wizardState.currentStep)?.title || 'Summary')
+      : null,
   });
 });
 
