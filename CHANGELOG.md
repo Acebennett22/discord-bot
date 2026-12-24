@@ -6,6 +6,16 @@ in `package.json` is the source of truth for the current release — every
 version below must match a `package.json` version, and the dashboard
 `/version` page renders from this file.
 
+## [3.2.2] - 2026-12-24
+
+### Changed — support server wired in
+- Support server invite (https://discord.gg/a6mDwgvD4q) added to
+  `docs/listing-copy.md` (TODO cleared) and
+  `docs/public-hosting.md`; `config.example.json` now defaults
+  `dashboard.supportServerUrl` to it. Existing installs: set
+  `dashboard.supportServerUrl` in config.json to the same invite
+  and restart the dashboard.
+
 ## [3.2.1] - 2026-12-24
 
 ### Fixed — public-hosting audit follow-ups

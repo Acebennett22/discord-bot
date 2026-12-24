@@ -69,7 +69,7 @@
     "_publicUrlNote": "Optional: public https:// URL of the dashboard behind a reverse proxy (e.g. https://bot.example.com). Leave empty for localhost-only. The setup wizard Dashboard step can set this; OAuth redirect/invite/setup links use it when set.",
     "supportWebhookUrl": "",
     "_supportWebhookNote": "Optional: Discord webhook URL for dashboard bug reports (/support). Leave empty to disable. Create it in the support server: Server Settings → Integrations → Webhooks → New Webhook → Copy Webhook URL, then paste it here.",
-    "supportServerUrl": "",
+    "supportServerUrl": "https://discord.gg/a6mDwgvD4q",
     "_supportServerNote": "Optional: public support server invite (https://discord.gg/...) shown on the landing page. Leave empty to link the /support page instead.",
     "inviteRedirect": false,
     "_inviteRedirectNote": "Set true ONLY after adding <publicUrl>/added as an OAuth2 redirect URI in the Developer Portal; then invites land on the /added page. Unregistered redirect breaks invites."

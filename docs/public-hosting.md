@@ -25,9 +25,11 @@ anything; listings are paste-ready in `docs/listing-copy.md`.
    present (dashboard login). Default authorization link: scopes
    `bot` + `applications.commands`, permissions = the invite integer
    below.
-4. **Support server**: create it, set `dashboard.supportServerUrl`
-   in config.json to its `https://discord.gg/...` invite, restart
-   dashboard. Until then the landing page links `/support`.
+4. **Support server**: created — https://discord.gg/a6mDwgvD4q. Set
+   `dashboard.supportServerUrl` in config.json to that invite and
+   restart the dashboard so the landing page links it (until then
+   it links `/support`). `config.example.json` already defaults
+   to this invite.
 5. **App Directory** (Developer Portal → App Directory): fill from
    `docs/listing-copy.md`, submit for review. Needs the ToS/privacy
    URLs above and a support server.

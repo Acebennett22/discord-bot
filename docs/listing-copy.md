@@ -12,8 +12,7 @@ Paste-ready copy for top.gg and the Discord App Directory.
 - **Privacy policy:** https://dashboard.blairsvillenetworksolutions.xyz/privacy
 - **Terms of service:** https://dashboard.blairsvillenetworksolutions.xyz/terms
 - **Donate:** https://blairsvillenetworksolutions.xyz/donate
-- **Support server:** TODO — create it, then fill in here and in
-  config.json `dashboard.supportServerUrl`.
+- **Support server:** https://discord.gg/a6mDwgvD4q
 
 Invite permissions `10223585979638` is the least-privilege set
 (audited 3.2.0): core messaging/reactions, manage
@@ -111,6 +110,6 @@ Social, Music
 
 - [ ] 512×512 avatar/banner for listings
       (`dashboard/public/img/oracle-raven-logo.png` is the logo).
-- [ ] Support server created + invite filled in above.
+- [x] Support server created + invite filled in above.
 - [ ] Screenshots: dashboard home, setup wizard, a ticket panel,
       rank card, analytics page.
