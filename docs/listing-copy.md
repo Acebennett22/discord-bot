@@ -40,7 +40,7 @@ web dashboard.
 
 ## Long description (top.gg / App Directory)
 
-**Oracle Raven does the jobs of five bots, from one dashboard.**
+**Oracle Raven covers moderation, community, and fun — from one dashboard.**
 
 Add it to your server, run the guided setup wizard, and everything
 is configured from the web — no commands to memorize, no config

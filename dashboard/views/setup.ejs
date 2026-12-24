@@ -101,7 +101,7 @@
 
     <% } else if (step.id === 'dashboard') { %>
       <h1>Dashboard</h1>
-      <p class="muted">The web GUI (Dyno-style) — Discord OAuth2 login, per-server settings.</p>
+      <p class="muted">The web dashboard — Discord OAuth2 login, per-server settings.</p>
       <form method="post" action="/setup/4"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <label>Port</label>
         <input type="number" name="port" id="dash-port" value="<%= data.port || 3010 %>">

@@ -1,4 +1,4 @@
-// Application forms + submissions (Appy-style), stored in MySQL.
+// Application forms + submissions, stored in MySQL.
 const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
 const db = require('./database');
 const { parseJsonArray } = require('./jsonColumns');

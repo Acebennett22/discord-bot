@@ -13,7 +13,7 @@ Oracle Raven is an all-in-one Discord bot with 50 top-level commands: moderation
 
 ## Long description
 
-**Oracle Raven does the jobs of five bots, from one dashboard.**
+**Oracle Raven covers moderation, community, and fun — from one dashboard.**
 
 Add it to your server, run `/utility setup`, and everything is configured
 from the web — no commands to memorize, no config files to edit.

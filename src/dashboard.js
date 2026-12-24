@@ -1,4 +1,4 @@
-// Web dashboard (Dyno-style): Discord OAuth2 login, per-server settings pages.
+// Web dashboard: Discord OAuth2 login, per-server settings pages.
 // Runs SEPARATELY from the bot:  npm run dashboard   (default http://localhost:3010)
 // Reads/writes the same MySQL guild_settings / streamers / tickets tables the
 // bot uses — the bot picks up dashboard changes within 60s (guildSettings TTL).
@@ -3674,7 +3674,7 @@ app.post('/api/guilds/:id/automod', requireAuth, requireGuildAccess, async (req,
 });
 
 // --- Log channels API (1.16.20) ---
-// Master log channel + one per-type override per log type (Dyno-style).
+// Master log channel + one per-type override per log type.
 // GET returns the raw settings plus the effective channel each type
 // resolves to. POST accepts, per type, a channel id, 'master' (fall back
 // to the master channel), or 'off' (never log that type); the master

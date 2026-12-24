@@ -1,4 +1,4 @@
-// Bump reminders: DISBOARD-style bumps. A bump is recorded when someone
+// Bump reminders for server-listing bumps. A bump is recorded when someone
 // types !d bump, or when the DISBOARD bot (302050872383242240) posts a
 // successful bump. Two hours after the last bump the bot posts a reminder
 // in the configured channel. All state lives in MySQL (bump_settings).

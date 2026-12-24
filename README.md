@@ -324,7 +324,7 @@ Members set their birthday with `/birthday set <month> <day> [year]` — real da
 
 `/reactionroles add` now takes optional `required_role`, `min_days`, and `min_level`. When a member clicks to take a role, the bot checks first: missing the required role, fewer days in the server than `min_days`, or a leveling level below `min_level` all block the grant, and the member gets an ephemeral embed naming **exactly** which requirement they missed. Removing a role never checks requirements. `/reactionroles list` and the dashboard Reaction Roles tab show each mapping's requirements. Stored in new `reaction_roles` columns (`required_role_id`, `min_days_in_server`, `min_level`).
 
-## Tickets (Ticket Tool-style)
+## Tickets
 
 1. Run `/utility setup` (admin): set ticket category, support role, ticket log channel.
 2. Run `/ticket setup` in the channel where the panel should live.
@@ -332,7 +332,7 @@ Members set their birthday with `/birthday set <month> <day> [year]` — real da
 4. **Close** locks the channel, asks for a reason, generates an **HTML transcript** (`transcripts/`, messages with author/avatar/timestamp/content/attachments), sends it to the ticket log channel + DMs it to the creator, and **deletes the channel after 60 seconds** unless reopened from the log channel's **Reopen** button.
 5. Slash equivalents: `/ticket close`, `/ticket add`, `/ticket remove`, `/ticket claim` — all permission-checked (creator, support role, or admin).
 
-## Server Stats (ServerStats-style)
+## Server Stats
 
 `/utility serverstats-setup` (admin) creates a **📊 Server Stats** category with display-only voice channels (Connect denied) like `👥 Members: 1,234`, `🟢 Online: 567`, `🤖 Bots: 12`, `🏆 Boosts: 8`. `/utility serverstats-toggle` enables/disables individual stats (members, online, bots, boosts, channels, roles). Channels refresh every `serverStats.updateIntervalMinutes` (default 10), on joins/leaves, and on presence changes (debounced); renames only happen when the value actually changed. Channel IDs are stored in `guild_settings`, so they survive restarts and work per-shard (only the owning shard updates them). **Online needs the Guild Presences intent** (enabled in `index.js` + the Developer Portal).
 
@@ -384,7 +384,7 @@ Checked against `ownerId` in `config.json` (anyone else gets an ephemeral owner-
 
 **Health/uptime DM alerts (3.1.0):** the owner (`ownerId`) gets one DM per incident plus one recovery DM when a shard's gateway disconnect stays open past `health.alerts.disconnectGraceSeconds` (default 120s), a shard process dies and its respawn is not ready within `shardDeathGraceSeconds` (180s — watched by the shard manager over REST, since a dead worker cannot DM), or error-level log entries spike past `errorThreshold` inside `errorWindowSeconds` (10 in 300s, per shard). Incidents starting within `startupGraceSeconds` of process start are held, so deploy restarts and brief reconnects stay silent; failed DMs retry for up to an hour. Thresholds live under `health.alerts` in `config.json` (see `config.example.json`); `enabled: false` turns them off, and an empty `ownerId` disables them. `/owner restart` — under the ShardingManager it respawns the current shard; unsharded it destroys the client and exits so a **process manager** (pm2/systemd/Docker) can restart it (without one, start it again manually). `/owner reload <command>` hot-reloads one command file (slash *definitions* still need `npm run deploy`). `/owner shutdown` — graceful shutdown (closes DB pool, exits 0). `/owner eval <code>` — evaluates JS, output truncated to 1900 chars in a code block. **Security warning: /owner eval can run anything — owner-only for a reason. Never set ownerId to anyone else.**
 
-## Dashboard (Dyno-style web GUI)
+## Dashboard (web GUI)
 
 `npm run dashboard` → http://localhost:3010. **Auth:** Discord OAuth2 (same app as the bot). Log in, and the dashboard fetches your guilds — it shows **only guilds where you have Manage Guild AND the bot is a member**. No login = no access.
 **Setup:** in the Developer Portal → OAuth2, add redirect URI `http://localhost:3010/callback` (or your `dashboard.redirectUri`), copy the **Client Secret** → `config.json` `dashboard.clientSecret`, and set a long random `dashboard.sessionSecret`. Fill `dashboard.port` (default 3010).
@@ -424,7 +424,7 @@ The dashboard has a **Staff** area, visible only to the bot owner (`ownerId`) an
 - **Broadcast (owner only):** send an embed announcement to one server + channel, or to a channel *name* in every server. Requires a confirm checkbox, sends are spaced out for rate limits, and every broadcast is logged to `broadcasts` + `staff_audit`.
 - **Errors page:** see the Error Logging section below. **Backups page:** see Backups below.
 
-## Applications (Appy-style)
+## Applications
 
 `/application create` (admin) creates a form: pick the review channel + optional role-to-grant, then a modal asks for name, description, and up to 5 questions (one per line). `/application list` (staff), `/application open` / `/application close` (admin, by form ID). Members run `/application apply` — a select menu of open forms, then a modal with the form's questions. On submit the application is saved as `pending` and an embed with the answers + **Accept / Deny** buttons is posted to the review channel. Accept grants the configured role, DMs the applicant, and marks it accepted; Deny asks for a reason via modal and DMs the denial + reason. Slash equivalents: `/application accept <id> [note]`, `/application deny <id> [reason]`, `/application view <id>` (staff), `/application status` (your own). Reviewers = admins or the `applicationReviewerRoleId` role (set in the dashboard → Applications, stored in `guild_settings`). Dashboard Applications tab: list/create/open/close forms and a review queue with Accept/Deny buttons (role grant + DM done via Discord REST). Tables: `application_forms`, `applications`.
 

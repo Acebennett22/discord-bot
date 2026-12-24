@@ -1,4 +1,4 @@
-// Verify 1.16.20: per-type log channels + a master log channel (Dyno-style).
+// Verify 1.16.20: per-type log channels + a master log channel.
 // The REAL dashboard (src/dashboard.js) boots on a test port with a mocked
 // config, an in-memory fake database, and a stubbed Discord API (axios).
 // Checks: the 1.16.18 responsive layout + module picker, the 1.16.17 Temp

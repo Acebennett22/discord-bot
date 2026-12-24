@@ -1,5 +1,5 @@
 // Discord timestamp markdown -> readable local time (2.0.5).
-// Timestamp polls (options pasted from tools like sesh.fyi/timestamp) store
+// Timestamp polls (options pasted from timestamp-generator tools) store
 // options as raw `<t:1765413600:F>` markdown. Discord renders that natively
 // in the embed, but the dashboard Polls tab showed the literal `<t:...>`
 // text. This renders it in the browser instead, so each viewer sees their

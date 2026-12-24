@@ -1,4 +1,4 @@
-// ServerStats-style live stat channels: display-only voice channels whose
+// Live stat channels: display-only voice channels whose
 // names show live counts, e.g. "👥 Members: 1,234".
 // Only the shard that owns the guild updates it. Renames only happen when the
 // value actually changed (rate-limit safe), and updates are debounced.

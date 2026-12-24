@@ -280,7 +280,7 @@
 
     <% if (module === 'logs') { %>
     <h1>📋 Log Channels</h1>
-    <p class="muted">Where each kind of log goes. Pick a channel per type (Dyno-style), or leave it on <strong>Use master</strong> to send it to the master log channel. <strong>Off</strong> silences that type entirely. If no master channel is set and a type has no channel of its own, that type is not logged anywhere. Existing log channel settings were carried over automatically — member logs, message logs, moderation logs, ticket logs, invite logs, anti-nuke logs, and automod logs keep going where they already did.</p>
+    <p class="muted">Where each kind of log goes. Pick a channel per type, or leave it on <strong>Use master</strong> to send it to the master log channel. <strong>Off</strong> silences that type entirely. If no master channel is set and a type has no channel of its own, that type is not logged anywhere. Existing log channel settings were carried over automatically — member logs, message logs, moderation logs, ticket logs, invite logs, anti-nuke logs, and automod logs keep going where they already did.</p>
     <form id="log-channels-form" method="post" action="/api/guilds/<%= guild.id %>/log-channels"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <label>Master log channel — the fallback for every type set to “Use master”</label>
       <select name="masterChannelId"><option value="">— none —</option>
@@ -395,7 +395,7 @@
 
     <% if (module === 'serverstats') { %>
     <h1>Server Stats</h1>
-    <p class="muted">Live stat channels, like the ServerStats bot.</p>
+    <p class="muted">Live stat channels that update on their own.</p>
     <p>Server Stats are <%= settings.serverStatsEnabled ? '✅ enabled' : '❌ disabled' %> in this server.</p>
     <p>Enabled channels: <%= Object.keys(settings.serverStatsChannels || {}).join(', ') || 'none' %></p>
     <form method="post" action="/api/guilds/<%= guild.id %>/settings"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
@@ -939,7 +939,7 @@
 
     <% if (module === 'applications') { %>
     <h1>Applications</h1>
-    <p class="muted">Appy-style application forms. Members apply with /application apply; submissions land in the review channel and here, in the review queue.</p>
+    <p class="muted">Application forms. Members apply with /application apply; submissions land in the review channel and here, in the review queue.</p>
     <form method="post" action="/api/guilds/<%= guild.id %>/settings"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <label>Application reviewer role (can review besides admins)</label>
       <select name="applicationReviewerRoleId"><option value="">— admins only —</option>

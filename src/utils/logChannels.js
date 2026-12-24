@@ -1,4 +1,4 @@
-// Per-type log channels + a master log channel (1.16.20, Dyno-style).
+// Per-type log channels + a master log channel (1.16.20).
 //
 // Every log the bot emits belongs to one of LOG_TYPES. Each type has its own
 // channel setting, and there is one master channel every type falls back to:
