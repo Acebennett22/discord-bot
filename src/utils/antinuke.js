@@ -15,14 +15,10 @@
 //     destruction, but only toward a much higher threshold (3x the normal
 //     one, minimum 15), so a cleanup of a few channels is safe while a
 //     real nuke still trips it.
-// INTEGRATION REQUIRED (not done here — this file only reads the settings):
-//   guild_settings columns antinuke_enabled TINYINT DEFAULT 0,
-//   antinuke_action VARCHAR(16) DEFAULT 'kick', antinuke_threshold INT
-//   DEFAULT 5, antinuke_log_channel_id VARCHAR(32) DEFAULT '',
-//   antinuke_whitelist_roles JSON DEFAULT '[]', plus matching DEFAULTS /
-//   COLUMNS / mapping entries in src/utils/guildSettings.js, plus the
-//   antinuke_events table (see report). Until then the settings read below
-//   fall back to the defaults via `??`.
+// Settings keys are antinuke* (lowercase n) everywhere — guildSettings
+// DEFAULTS, the dashboard, /staff antinuke-setup|status, and the reader
+// below. (2.2.34: the bot-side readers used a mis-cased variant, so
+// dashboard/DB config never reached this enforcer.)
 const db = require('./database');
 const { getGuildSettings } = require('./guildSettings');
 const { resolveLogChannel } = require('./logChannels');
@@ -98,11 +94,11 @@ function parseWhitelist(value) {
 async function getAntinukeSettings(guildId) {
   const settings = await getGuildSettings(guildId);
   return {
-    enabled: settings.antInukeEnabled ?? false,
-    action: settings.antInukeAction || DEFAULT_ACTION,
-    threshold: settings.antInukeThreshold ?? DEFAULT_THRESHOLD,
-    logChannelId: settings.antInukeLogChannelId || '',
-    whitelistRoles: parseWhitelist(settings.antInukeWhitelistRoles),
+    enabled: settings.antinukeEnabled ?? false,
+    action: settings.antinukeAction || DEFAULT_ACTION,
+    threshold: settings.antinukeThreshold ?? DEFAULT_THRESHOLD,
+    logChannelId: settings.antinukeLogChannelId || '',
+    whitelistRoles: parseWhitelist(settings.antinukeWhitelistRoles),
   };
 }
 

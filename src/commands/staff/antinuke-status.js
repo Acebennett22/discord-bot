@@ -16,10 +16,10 @@ module.exports = {
     if (!interaction.guild) return interaction.reply({ephemeral, embeds: [errorEmbed('Server only', 'Anti-nuke status is per server.')] });
     if (!(await staff.isStaff(interaction.user.id))) return interaction.reply({ephemeral, embeds: [errorEmbed('Staff only', 'This command is for the bot owner and approved staff.')] });
     const settings = await getGuildSettings(interaction.guildId);
-    const whitelist = parseWhitelist(settings.antInukeWhitelistRoles);
-    const enabled = settings.antInukeEnabled ?? false;
-    const action = settings.antInukeAction || 'kick';
-    const threshold = settings.antInukeThreshold ?? 5;
+    const whitelist = parseWhitelist(settings.antinukeWhitelistRoles);
+    const enabled = settings.antinukeEnabled ?? false;
+    const action = settings.antinukeAction || 'kick';
+    const threshold = settings.antinukeThreshold ?? 5;
     // 1.16.20: effective anti-nuke log channel (per-type, else master).
     const antinukeLogChannelId = await resolveLogChannel(interaction.guildId, 'antinuke');
 

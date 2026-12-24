@@ -6,6 +6,34 @@ in `package.json` is the source of truth for the current release — every
 version below must match a `package.json` version, and the dashboard
 `/version` page renders from this file.
 
+## [2.2.34] - 2026-12-24
+
+### Fixed
+- Anti-nuke settings actually reach the enforcer now. The dashboard and
+  `guildSettings` stored `antinukeEnabled/Action/Threshold/
+  LogChannelId/WhitelistRoles`, but `utils/antinuke.js` and
+  `/staff antinuke-setup|status` read/wrote a mis-cased variant of
+  those keys, so dashboard config never took effect and command-side
+  changes lived only in the 60s settings cache. All readers/writers
+  now use the `antinuke*` keys. **Check your anti-nuke settings after
+  deploying** — a server that enabled it only from Discord may have
+  it off in the database, and vice versa.
+- `check-deploy.js` no longer hardcodes stale command counts
+  (271/273 vs the actual ~321 flat commands, so it always failed).
+  Expected flat/grouped/leaf/context counts are derived from
+  `loadFlatCommands`/`buildConsolidated`, and it runs without a real
+  token in `config.json`. New `npm run check-deploy` script.
+
+### Added
+- `setGuildSettings` warns in the console and ignores any patch key
+  that isn't in `DEFAULTS`, instead of caching it for 60s and then
+  silently dropping it — the exact failure mode behind the anti-nuke
+  casing bug. No existing caller passes unknown keys.
+
+### Deploy notes
+- `git pull`, restart bot + dashboard. No `npm run deploy` (no
+  command definitions changed), no `npm install`, no database changes.
+
 ## [2.2.33] - 2026-12-24
 
 ### Security

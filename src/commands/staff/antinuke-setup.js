@@ -33,40 +33,37 @@ module.exports = {
 
     const current = await getGuildSettings(interaction.guildId);
     if (enabled === null && action === null && threshold === null && !whitelistRole) {
-      const whitelist = parseWhitelist(current.antInukeWhitelistRoles);
+      const whitelist = parseWhitelist(current.antinukeWhitelistRoles);
       // 1.16.20: effective anti-nuke log channel (per-type, else master).
       const antinukeLogChannelId = await resolveLogChannel(interaction.guildId, 'antinuke');
       // H-10: say plainly what protects routine moderation when nothing
       // is whitelisted, so an admin enabling anti-nuke is not surprised.
-      const noWhitelistNote = (current.antInukeEnabled && !whitelist.length)
-        ? `\n\n⚠️ No roles are whitelisted. Routine moderation is still safe: bans/kicks by someone with Ban/Kick Members are never counted, and administrators only trip anti-nuke at **${adminThreshold(current.antInukeThreshold ?? 5)}+** destructive actions in 60s. Whitelist a role to exempt it entirely.`
+      const noWhitelistNote = (current.antinukeEnabled && !whitelist.length)
+        ? `\n\n⚠️ No roles are whitelisted. Routine moderation is still safe: bans/kicks by someone with Ban/Kick Members are never counted, and administrators only trip anti-nuke at **${adminThreshold(current.antinukeThreshold ?? 5)}+** destructive actions in 60s. Whitelist a role to exempt it entirely.`
         : '';
-      return interaction.reply({ephemeral, embeds: [infoEmbed('🛡️ Anti-nuke settings', `**Enabled:** ${current.antInukeEnabled ?? false ? 'Yes' : 'No'}\n**Action:** ${current.antInukeAction || 'kick'}\n**Threshold:** ${current.antInukeThreshold ?? 5} destructive actions in 60s\n**Whitelisted roles:** ${whitelist.length ? whitelist.map((id) => `<@&${id}>`).join(', ') : 'None'}\n**Log channel:** ${antinukeLogChannelId ? `<#${antinukeLogChannelId}>` : 'Not set (falls back to the master log channel)'}\n\nRe-run with options to change any of these.${noWhitelistNote}`)] });
+      return interaction.reply({ephemeral, embeds: [infoEmbed('🛡️ Anti-nuke settings', `**Enabled:** ${current.antinukeEnabled ?? false ? 'Yes' : 'No'}\n**Action:** ${current.antinukeAction || 'kick'}\n**Threshold:** ${current.antinukeThreshold ?? 5} destructive actions in 60s\n**Whitelisted roles:** ${whitelist.length ? whitelist.map((id) => `<@&${id}>`).join(', ') : 'None'}\n**Log channel:** ${antinukeLogChannelId ? `<#${antinukeLogChannelId}>` : 'Not set (falls back to the master log channel)'}\n\nRe-run with options to change any of these.${noWhitelistNote}`)] });
     }
 
     const patch = {};
-    if (enabled !== null) patch.antInukeEnabled = enabled;
-    if (action !== null) patch.antInukeAction = action;
-    if (threshold !== null) patch.antInukeThreshold = threshold;
+    if (enabled !== null) patch.antinukeEnabled = enabled;
+    if (action !== null) patch.antinukeAction = action;
+    if (threshold !== null) patch.antinukeThreshold = threshold;
     if (whitelistRole) {
-      const whitelist = parseWhitelist(current.antInukeWhitelistRoles);
+      const whitelist = parseWhitelist(current.antinukeWhitelistRoles);
       if (!whitelist.includes(whitelistRole.id)) whitelist.push(whitelistRole.id);
-      patch.antInukeWhitelistRoles = whitelist;
+      patch.antinukeWhitelistRoles = whitelist;
     }
-    // NOTE: setGuildSettings only persists keys it knows about — the new
-    // antinuke_* columns/DEFAULTS must be added to src/utils/guildSettings.js
-    // (see integration report) or these changes live in the 60s cache only.
     const { saved, settings } = await setGuildSettings(interaction.guildId, patch);
-    const whitelist = parseWhitelist(settings.antInukeWhitelistRoles);
+    const whitelist = parseWhitelist(settings.antinukeWhitelistRoles);
     const lines = [];
     if (enabled !== null) lines.push(`Enabled: **${enabled ? 'Yes' : 'No'}**`);
     if (action !== null) lines.push(`Action: **${action}**`);
     if (threshold !== null) lines.push(`Threshold: **${threshold}** destructive actions in 60s`);
     if (whitelistRole) lines.push(`Whitelisted role added: <@&${whitelistRole.id}> (total: ${whitelist.length})`);
     // H-10: warn when anti-nuke is on with nothing whitelisted.
-    const noWhitelistNote = (settings.antInukeEnabled && !whitelist.length)
-      ? `\n\n⚠️ No roles are whitelisted. Routine moderation is still safe: bans/kicks by someone with Ban/Kick Members are never counted, and administrators only trip anti-nuke at **${adminThreshold(settings.antInukeThreshold ?? 5)}+** destructive actions in 60s.`
+    const noWhitelistNote = (settings.antinukeEnabled && !whitelist.length)
+      ? `\n\n⚠️ No roles are whitelisted. Routine moderation is still safe: bans/kicks by someone with Ban/Kick Members are never counted, and administrators only trip anti-nuke at **${adminThreshold(settings.antinukeThreshold ?? 5)}+** destructive actions in 60s.`
       : '';
-    return interaction.reply({ephemeral, embeds: [successEmbed('Anti-nuke updated', `${lines.join('\n')}\n\nCurrent: enabled **${settings.antInukeEnabled ?? false ? 'Yes' : 'No'}** · action **${settings.antInukeAction || 'kick'}** · threshold **${settings.antInukeThreshold ?? 5}**${saved ? '' : '\n⚠️ Database unavailable — these settings are cached in memory only and will be lost on restart.'}${noWhitelistNote}`)] });
+    return interaction.reply({ephemeral, embeds: [successEmbed('Anti-nuke updated', `${lines.join('\n')}\n\nCurrent: enabled **${settings.antinukeEnabled ?? false ? 'Yes' : 'No'}** · action **${settings.antinukeAction || 'kick'}** · threshold **${settings.antinukeThreshold ?? 5}**${saved ? '' : '\n⚠️ Database unavailable — these settings are cached in memory only and will be lost on restart.'}${noWhitelistNote}`)] });
   },
 };

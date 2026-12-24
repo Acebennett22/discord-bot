@@ -1,9 +1,14 @@
 // Pre-flight check for `npm run deploy`: validates the exact payload
 // deploy-commands.js sends (the CONSOLIDATED list since 1.15.0) against
-// Discord's documented limits, and verifies every one of the 271 flat
-// commands is reachable through exactly one (parent, group?, subcommand)
-// path.
-const { buildConsolidated } = require('./src/handlers/consolidate');
+// Discord's documented limits, and verifies every flat command is
+// reachable through exactly one (parent, group?, subcommand) path.
+// Expected counts are derived from the flat command files themselves
+// (loadFlatCommands + PARENT_MAP), never hardcoded — adding a command
+// must not require editing this file.
+// This validator needs no real token: loading command modules pulls in
+// config, which exits on placeholder credentials unless setup mode is on.
+process.env.ALLOW_PLACEHOLDER_CONFIG ??= '1';
+const { buildConsolidated, loadFlatCommands, PARENT_MAP, UTILITY_TOOLS } = require('./src/handlers/consolidate');
 
 const { topLevel, flatCount, childCount, parentCount } = buildConsolidated();
 const all = topLevel.map((c) => ({ file: c.data.name, json: c.data.toJSON(), isParent: !!c.isParent }));
@@ -61,9 +66,28 @@ for (const { file, json: j } of all) {
   checkOpts(j.options, '');
 }
 
-if (leafCount !== 271) problems.push(`LEAF COUNT ${leafCount} != 271 chat-input children (some flat commands unreachable or duplicated)`);
-if (contextCount !== 2) problems.push(`CONTEXT MENU COUNT ${contextCount} != 2`);
-if (flatCount !== 273) problems.push(`FLAT COUNT ${flatCount} != 273`);
+// Derive the expected counts from the flat files: context-menu commands
+// stay top-level; a grouped chat child contributes one parent option,
+// except a lifted child (grouped, named exactly like its parent —
+// birthday/tempvc), which contributes one option per lifted subcommand;
+// a standalone chat command contributes itself.
+const flat = loadFlatCommands();
+let expectedLeafCount = 0;
+let expectedContextCount = 0;
+let expectedGroupedCount = 0;
+for (const { folder, json } of flat) {
+  if ((json.type ?? 1) !== 1) { expectedContextCount++; continue; }
+  if (PARENT_MAP[folder] === null) { expectedLeafCount += 1; continue; }
+  expectedGroupedCount++;
+  const parentName = folder === 'utility' && UTILITY_TOOLS.has(json.name) ? 'tools' : PARENT_MAP[folder];
+  const isGrouped = (json.options || []).some((o) => o.type === 1 || o.type === 2);
+  expectedLeafCount += (isGrouped && json.name === parentName) ? (json.options || []).length : 1;
+}
+if (leafCount !== expectedLeafCount) problems.push(`LEAF COUNT ${leafCount} != ${expectedLeafCount} derived chat-input children (some flat commands unreachable or duplicated)`);
+if (contextCount !== expectedContextCount) problems.push(`CONTEXT MENU COUNT ${contextCount} != ${expectedContextCount} derived`);
+if (flatCount !== flat.length) problems.push(`FLAT COUNT ${flatCount} != ${flat.length} flat command files`);
+if (childCount !== expectedGroupedCount) problems.push(`GROUPED COUNT ${childCount} != ${expectedGroupedCount} derived grouped children`);
+if ((byType[1] || 0) > 100) problems.push(`CHAT_INPUT COUNT ${byType[1]} over Discord's 100 global limit`);
 
 console.log(`top-level commands: ${all.length} (${parentCount} parents, ${all.length - parentCount} standalone/context)`);
 console.log(`grouped subcommands: ${childCount} (flat chat children reachable: ${leafCount})`);

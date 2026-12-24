@@ -267,8 +267,19 @@ async function getGuildSettings(guildId) {
 }
 
 async function setGuildSettings(guildId, patch) {
+  // 2.2.34: warn on (and drop) keys DEFAULTS doesn't know. Only known
+  // keys are persisted below, so an unknown key — e.g. the old
+  // mis-cased anti-nuke keys — used to live in the 60s cache, look
+  // saved, then silently vanish. No caller passes legit dynamic keys
+  // (serverBackup already filters restores to DEFAULTS), so dropping
+  // them cannot break an existing caller; the warning names the bug.
+  const cleanPatch = {};
+  for (const [key, value] of Object.entries(patch || {})) {
+    if (key in DEFAULTS) cleanPatch[key] = value;
+    else console.warn(`[guildSettings] setGuildSettings: unknown key "${key}" for guild ${guildId} — not in DEFAULTS, ignored (it would not persist).`);
+  }
   const current = await getGuildSettings(guildId);
-  const next = { ...current, ...patch };
+  const next = { ...current, ...cleanPatch };
   cache.set(guildId, { settings: next, at: Date.now() });
   if (!db.isEnabled()) return { saved: false, settings: next };
   const values = [
