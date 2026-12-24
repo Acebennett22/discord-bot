@@ -7,6 +7,8 @@ const errorLogger = require('../utils/errorLogger');
 const { ephemeralReplies } = require('../utils/ephemeral');
 const { isOwner } = require('../utils/ownerCheck');
 const { isGuildBlacklisted, isUserBlacklisted } = require('../utils/blacklist');
+const { isCommandEnabled } = require('../utils/featureToggles');
+const db = require('../utils/database');
 
 module.exports = {
   name: Events.InteractionCreate,
@@ -17,6 +19,29 @@ module.exports = {
     if (!isOwner(interaction.user.id) && (await isUserBlacklisted(interaction.user.id) || await isGuildBlacklisted(interaction.guildId))) return;
     const command = client.commands.get(interaction.commandName);
     if (!command) return;
+    // Command/feature toggles (2.2.36): context-menu commands used to skip
+    // this check entirely, so disabling Bookmark/Translate message (per
+    // guild or globally, or via the bookmarks/translate feature) in the
+    // dashboard did nothing. Owner bypass mirrors interactionCreate.
+    if (!isOwner(interaction.user.id)) {
+      const toggle = await isCommandEnabled(interaction.commandName, interaction.guildId);
+      if (!toggle.enabled) {
+        const why = toggle.reason === 'feature'
+          ? `The **${toggle.feature}** feature is disabled${interaction.guildId ? ' in this server' : ''}.`
+          : 'This command is disabled.';
+        await interaction.reply({ ephemeral, embeds: [errorEmbed('Disabled', why)] }).catch(() => {});
+        await db.logCommand({
+          guildId: interaction.guildId,
+          userId: interaction.user?.id ?? 'unknown',
+          username: interaction.user?.tag,
+          commandName: interaction.commandName,
+          channelId: interaction.channelId,
+          success: false,
+          errorMessage: `Disabled (${toggle.reason || 'disabled'})`,
+        }).catch(() => {});
+        return;
+      }
+    }
     try {
       await command.execute(interaction);
     } catch (err) {

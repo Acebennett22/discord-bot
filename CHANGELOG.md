@@ -6,6 +6,50 @@ in `package.json` is the source of truth for the current release — every
 version below must match a `package.json` version, and the dashboard
 `/version` page renders from this file.
 
+## [2.2.36] - 2026-12-24
+
+### Fixed
+- Context-menu command toggles now actually disable: the dashboard
+  catalog is scanned from filenames, so it saved toggles as
+  `bookmark-message` / `translate-message`, while the bot only ever
+  checked slash commands — `contextMenuInteraction.js` never called
+  `isCommandEnabled` at all. It now enforces command + feature toggles
+  (owner bypass, disabled reply, and command-log entry, mirroring
+  `interactionCreate`), and `isCommandEnabled` checks both the display
+  name (`Bookmark message`) and the dashboard filename key, so toggles
+  already saved in the dashboard take effect. `Translate message` is
+  now mapped to the `translate` feature (only `Bookmark message` was).
+- `admin` and `moderation` added to `FEATURES` in `featureToggles.js`:
+  commands were mapped to them (`serverbackup`, `slowmode`, `snipe`,
+  …) but they were missing from the list the dashboard validates
+  against, so those features could never be toggled from Staff →
+  Features.
+
+### Changed
+- Per-guild command prefix is now labelled **not active yet** in
+  Bot Identity settings, and the misleading "applies when the bot
+  restarts" note is gone — the prefix is only stored; the bot does
+  not respond to prefix commands.
+- Removed the dead `ticketPanelChannelId` guild setting (no UI ever
+  set it and nothing read it): dropped from `guildSettings.js`
+  defaults/read/write. The `guild_settings.ticket_panel_channel_id`
+  column is left in place — the startup self-heal only adds columns,
+  there is no safe drop pattern, and an unused nullable column is
+  harmless.
+- Removed dead exports (verified unused by grep): `warns.clearWarns`,
+  `musicQueue.setFilterOnly`, `messageHandled.markHandled` (the atomic
+  `tryClaim` replaced it), `polls.saveVotes` (the atomic
+  `setVote`/`removeVote` replaced it), and the write-only
+  `parent.perms` Set in the consolidate router (per-child `perms` is
+  what the permission gate reads). Old `tmp/verify-*` scripts that
+  referenced `markHandled`/`saveVotes` were left untouched.
+
+### Deploy notes
+- `git pull`, restart bot + dashboard. No `npm install`, no
+  `npm run deploy` (no command definitions changed), no database
+  changes. Existing dashboard toggles for Bookmark/Translate message
+  start working as soon as the bot restarts.
+
 ## [2.2.35] - 2026-12-24
 
 ### Fixed

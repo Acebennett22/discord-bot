@@ -117,19 +117,15 @@ async function getPollByMessage(messageId) {
   return poll;
 }
 
-async function saveVotes(poll) {
-  await db.query('UPDATE polls SET votes = ? WHERE id = ?', [JSON.stringify(poll.votes), poll.id]);
-}
-
 // Atomic single-vote writes (code-review finding M-11): voting used to be
-// read-modify-write through saveVotes — load the whole votes JSON, change
+// read-modify-write — load the whole votes JSON, change
 // one entry, save it back — so two votes landing at the same instant could
 // lose one. These update just that user's entry in a single statement
 // (JSON_SET adds or replaces the key, JSON_REMOVE drops it), so concurrent
 // votes can't clobber each other. The caller's in-memory poll is stale
-// after this — re-read the poll before rendering a tally. saveVotes stays
-// exported for compatibility but is no longer used by either vote path
-// (button and reaction both use setVote/removeVote now).
+// after this — re-read the poll before rendering a tally. (The old
+// whole-blob saveVotes was removed in 2.2.36; both vote paths use
+// setVote/removeVote.)
 async function setVote(poll, userId, idx) {
   await db.query(
     'UPDATE polls SET votes = JSON_SET(COALESCE(votes, ?), ?, ?) WHERE id = ?',
@@ -281,4 +277,4 @@ function generatePollChart(poll, counts) {
   return canvas.toBuffer('image/png');
 }
 
-module.exports = { NUMBER_EMOJIS, TIMESTAMP_MARKDOWN, hasTimestampOption, desiredPollButtons, syncPollKind, tallyVotes, pollEmbed, pollVoteRow, getPollByMessage, saveVotes, setVote, removeVote, refreshPollMessage, renderPollMessage, endPoll, generatePollChart, canvasAvailable, parseJsonArray, parseJsonObject };
+module.exports = { NUMBER_EMOJIS, TIMESTAMP_MARKDOWN, hasTimestampOption, desiredPollButtons, syncPollKind, tallyVotes, pollEmbed, pollVoteRow, getPollByMessage, setVote, removeVote, refreshPollMessage, renderPollMessage, endPoll, generatePollChart, canvasAvailable, parseJsonArray, parseJsonObject };

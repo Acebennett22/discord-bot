@@ -487,13 +487,6 @@ function applyFilter(guildId, filter) {
   return true;
 }
 
-function setFilterOnly(guildId, filter) {
-  const queue = queues.get(guildId);
-  if (!queue) return false;
-  queue.filter = filter;
-  return true;
-}
-
 function skip(guildId) {
   const queue = queues.get(guildId);
   if (!queue || !queue.playing) return false;
@@ -547,4 +540,4 @@ function clearQueue(guildId) {
   return cleared;
 }
 
-module.exports = { getQueue, addTrack, joinVoice, skip, stop, pause, resume, destroyQueue, getNowPlaying, applyFilter, setFilterOnly, clearQueue, ensureJoined, createQueue };
+module.exports = { getQueue, addTrack, joinVoice, skip, stop, pause, resume, destroyQueue, getNowPlaying, applyFilter, clearQueue, ensureJoined, createQueue };

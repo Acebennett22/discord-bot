@@ -69,12 +69,13 @@ const COMMAND_FEATURES = {
   'ticket-ratings': 'tickets',
   'levelup-channel': 'leveling',
   'invitereward': 'invites', 'myinviterewards': 'invites',
-  'bookmark': 'bookmarks', 'Bookmark message': 'bookmarks',
+  'bookmark': 'bookmarks', 'Bookmark message': 'bookmarks', 'bookmark-message': 'bookmarks',
+  'Translate message': 'translate', 'translate-message': 'translate',
   'autopublish': 'announcements',
   'reengage-setup': 'reengage', 'reengage-optout': 'reengage', 'reengage-preview': 'reengage',
 };
 
-const FEATURES = ['media', 'temproles', 'quotes', 'confessions','music', 'tickets', 'leveling', 'giveaways', 'streams', 'gameservers', 'serverstats', 'reactionroles', 'applications', 'invites', 'welcome', 'automod', 'suggestions', 'economy', 'starboard', 'customcommands', 'modlog', 'afk', 'polls', 'autorole', 'scheduler', 'faq', 'presence', 'casino', 'trading', 'bottracking', 'verification', 'counting', 'tempvc', 'birthdays', 'weather', 'ai', 'colorroles', 'modmail', 'fun', 'translate', 'emojis', 'countdowns', 'events', 'statusroles', 'embeds', 'bookmarks', 'announcements', 'reengage'];
+const FEATURES = ['admin', 'moderation', 'media', 'temproles', 'quotes', 'confessions','music', 'tickets', 'leveling', 'giveaways', 'streams', 'gameservers', 'serverstats', 'reactionroles', 'applications', 'invites', 'welcome', 'automod', 'suggestions', 'economy', 'starboard', 'customcommands', 'modlog', 'afk', 'polls', 'autorole', 'scheduler', 'faq', 'presence', 'casino', 'trading', 'bottracking', 'verification', 'counting', 'tempvc', 'birthdays', 'weather', 'ai', 'colorroles', 'modmail', 'fun', 'translate', 'emojis', 'countdowns', 'events', 'statusroles', 'embeds', 'bookmarks', 'announcements', 'reengage'];
 
 async function isEnabled(table, key, guildId) {
   if (!db.isEnabled()) return true;
@@ -89,8 +90,16 @@ async function isEnabled(table, key, guildId) {
   return true;
 }
 
+// Context-menu commands arrive under their display name ('Bookmark
+// message') but the dashboard catalog is scanned from filenames, so its
+// toggles are saved as 'bookmark-message' / 'translate-message' (2.2.36).
+// Check both keys so a dashboard disable actually disables.
+const COMMAND_ALIASES = { 'Bookmark message': 'bookmark-message', 'Translate message': 'translate-message' };
+
 async function isCommandEnabled(commandName, guildId) {
   if (!(await isEnabled('command_toggles', commandName, guildId))) return { enabled: false, reason: 'command' };
+  const alias = COMMAND_ALIASES[commandName];
+  if (alias && !(await isEnabled('command_toggles', alias, guildId))) return { enabled: false, reason: 'command' };
   const feature = COMMAND_FEATURES[commandName];
   if (feature && !(await isEnabled('feature_toggles', feature, guildId))) return { enabled: false, reason: 'feature', feature };
   return { enabled: true };

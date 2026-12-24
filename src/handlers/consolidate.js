@@ -241,13 +241,13 @@ function optionTier(parentName, option, lifted) {
 function buildConsolidated() {
   const flat = loadFlatCommands();
   const topLevel = [];
-  const parents = new Map(); // parentName -> { children: Map, perms: Set, options: [] }
+  const parents = new Map(); // parentName -> { children: Map, options: [] }
   const collisions = [];
   const seenFlat = new Set();
   let groupedChildCount = 0;
 
   const getParent = (name) => {
-    if (!parents.has(name)) parents.set(name, { children: new Map(), perms: new Set(), options: [] });
+    if (!parents.has(name)) parents.set(name, { children: new Map(), options: [] });
     return parents.get(name);
   };
 
@@ -288,7 +288,6 @@ function buildConsolidated() {
 
     const isGrouped = (childJson.options || []).some((o) => o.type === 1 || o.type === 2);
     const entry = { module, flatName: json.name, perms: json.default_member_permissions ?? null };
-    parent.perms.add(entry.perms);
     groupedChildCount += 1;
 
     // Lifted child (2.2.32): grouped and named exactly like the parent

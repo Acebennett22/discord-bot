@@ -21,7 +21,7 @@ async function handleVote(reaction, user, added) {
     if (idx === -1) return;
     const poll = await getPollByMessage(message.id);
     if (!poll || poll.ended || idx >= poll.options.length) return;
-    // 2.0.0 (M-11): votes used to be read-modify-write through saveVotes —
+    // 2.0.0 (M-11): votes used to be read-modify-write —
     // load the whole votes JSON, change one entry, save it back — so two
     // votes landing at the same instant lost one. Write the single entry
     // atomically (JSON_SET / JSON_REMOVE, same as the 1.17.1 button path),

@@ -46,13 +46,4 @@ function getWarns(guildId, userId) {
   return readWarns()[key(guildId, userId)] || [];
 }
 
-function clearWarns(guildId, userId) {
-  const data = readWarns();
-  const k = key(guildId, userId);
-  const count = (data[k] || []).length;
-  delete data[k];
-  writeWarns(data);
-  return count;
-}
-
-module.exports = { addWarn, getWarns, clearWarns };
+module.exports = { addWarn, getWarns };

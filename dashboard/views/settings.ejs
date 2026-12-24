@@ -114,9 +114,9 @@
       <form id="identity-form"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <label>Nickname in this server (1–32 characters; blank clears it)</label>
         <input type="text" name="nickname" maxlength="32" value="<%= identity?.nickname || '' %>" placeholder="Bot's global name">
-        <label>Command prefix (optional, up to 32 characters; blank = none)</label>
+        <label>Command prefix — not active yet (optional, up to 32 characters; blank = none)</label>
         <input type="text" name="prefix" maxlength="32" value="<%= settings.prefix || '' %>" placeholder="e.g. !">
-        <p class="muted">The prefix is stored for later — slash commands are unchanged, and the bot does not respond to prefix commands yet. A new prefix applies when the bot restarts.</p>
+        <p class="muted"><strong>Not active yet:</strong> the prefix is only stored for later — slash commands are unchanged, and the bot does not respond to prefix commands. Saving a prefix here changes nothing until prefix commands are built.</p>
         <br><button class="btn" type="submit">Save nickname &amp; prefix</button>
       </form>
       <p id="identity-result" class="muted"></p>
