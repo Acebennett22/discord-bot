@@ -99,12 +99,18 @@
       {
         "type": 3,
         "name": "version",
-        "description": "Version to post, e.g. 2.0.2. Leave empty for the current version.",
+        "description": "Version to post, e.g. 2.0.2 — or \"all\" for the full history. Empty = current version.",
         "required": false
+      },
+      {
+        "name": "all",
+        "description": "Post the full changelog history from the beginning, oldest to newest.",
+        "required": false,
+        "type": 5
       }
     ],
     "name": "changelog-refresh",
-    "description": "Re-post a changelog to the changelog channel (a specific version, or the current one).",
+    "description": "Post the changelog to the changelog channel: current version, one version, or all history.",
     "dm_permission": false,
     "type": 1
   },

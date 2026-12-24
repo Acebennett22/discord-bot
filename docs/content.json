@@ -53,6 +53,10 @@
    "q": "How do I update the bot?"
   },
   {
+   "a": "Pick a changelog channel on the dashboard Log Channels tab and new versions post there automatically. To fill it with the full history from the beginning, an admin with Manage Server runs /changelog-refresh all:true \u2014 it posts every version oldest to newest, skips versions already in the channel, and can be re-run safely to resume. /changelog-refresh on its own re-posts the current version, and version:2.0.2 posts one specific version.",
+   "q": "How do I get changelog posts in my server?"
+  },
+  {
    "a": "An admin runs /verify setup with a channel, the role to grant, and a mode \u2014 Button or Captcha (a quick math question in a modal). New members are DM'd where to verify. Toggle it with /verify toggle, or use the dashboard Verification tab.",
    "q": "How do I set up verification?"
   },

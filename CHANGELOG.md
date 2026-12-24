@@ -6,6 +6,23 @@ in `package.json` is the source of truth for the current release — every
 version below must match a `package.json` version, and the dashboard
 `/version` page renders from this file.
 
+## [3.2.6] - 2026-12-24
+
+### Added — full changelog history backfill
+- `/changelog-refresh all:true` (or `version:all`) posts the entire
+  changelog history from the beginning, oldest to newest, into the
+  server's configured changelog channel — for a new server or a new
+  #changelog channel. Public command: any admin with Manage Server
+  can run it in their own server; it only posts to that server's
+  changelog channel (dashboard Log Channels tab). Entries are packed
+  into chunked embed messages within Discord's limits and sends are
+  paced, with progress reported while it runs. Versions already
+  posted in the channel are detected and skipped, so re-running
+  resumes instead of duplicating; if sending fails partway, the reply
+  says where it stopped. One backfill per server at a time.
+- Deploy: `git pull`, `npm run deploy` (command definition changed —
+  new `all` option), restart the bot and dashboard.
+
 ## [3.2.5] - 2026-12-24
 
 ### Changed — role panels restyled, embed stays in sync

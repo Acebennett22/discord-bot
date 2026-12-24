@@ -1,6 +1,6 @@
 # Oracle Raven — top.gg slash command import
 
-Generated from the deployed command definitions (`buildConsolidated()` in `src/handlers/consolidate.js`) at bot version 3.2.3. Regenerate after any command change — do not hand-edit.
+Generated from the deployed command definitions (`buildConsolidated()` in `src/handlers/consolidate.js`) at bot version 3.2.6. Regenerate after any command change — do not hand-edit.
 
 ## Import (JSON)
 
@@ -40,11 +40,11 @@ Admin only: give the bot its own nickname in this server.
 
 ## /changelog-refresh
 
-Re-post a changelog to the changelog channel (a specific version, or the current one).
+Post the changelog to the changelog channel: current version, one version, or all history.
 
 | Name | Description | Usage |
 | --- | --- | --- |
-| changelog-refresh | Re-post a changelog to the changelog channel (a specific version, or the current one). | `/changelog-refresh [version]` |
+| changelog-refresh | Post the changelog to the changelog channel: current version, one version, or all history. | `/changelog-refresh [version] [all]` |
 
 ## /dnd
 

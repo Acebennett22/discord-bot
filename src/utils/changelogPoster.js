@@ -382,6 +382,198 @@ async function refreshChangelogForGuild(guild, opts = {}) {
   return { ...result, version, deletedCount };
 }
 
+// --- Full-history backfill (3.2.6) -------------------------------------
+// /changelog-refresh all:true (or version:all) posts EVERY entry in
+// CHANGELOG.md, oldest to newest, into the guild's configured changelog
+// channel — for a new server (or a new #changelog channel) that wants the
+// whole history from the beginning, not just the current version. Any
+// server admin with Manage Server can run it in their own server; it only
+// ever posts to that server's configured channel.
+//
+// Safety properties:
+// - Duplicates are skipped: the channel's history is scanned first for
+//   the bot's own "What's new in vX" embeds, and versions already there
+//   are not posted again. That makes the command resumable — if a run
+//   stops partway, running it again continues where it left off.
+// - Rate-limit safe: entries are packed into chunked messages (several
+//   embeds per message, within Discord's 10-embed / 6000-char limits)
+//   and sends are paced with a delay between messages.
+// - One run per guild at a time (in-memory guard); a second invocation
+//   while one is running is refused instead of double-posting.
+// - The watermark only moves forwards, and only on a complete run.
+const HISTORY_MAX_EMBEDS_PER_MESSAGE = 10;
+const HISTORY_MAX_CHARS_PER_MESSAGE = 5900; // Discord caps a message's embeds at 6000 chars total.
+const HISTORY_DEFAULT_DELAY_MS = 1500;
+const HISTORY_DEFAULT_MAX_SCAN_MESSAGES = 3000;
+const activeHistoryRuns = new Set();
+
+function embedCharCount(embedJson) {
+  return (embedJson.title || '').length
+    + (embedJson.description || '').length
+    + (embedJson.footer?.text || '').length;
+}
+
+// Pack entries (already in posting order) into message-sized chunks:
+// at most HISTORY_MAX_EMBEDS_PER_MESSAGE embeds and
+// HISTORY_MAX_CHARS_PER_MESSAGE total embed characters per message. A
+// single entry larger than the char budget still gets its own message
+// (summaries are capped well under it, so this is just belt-and-braces).
+function chunkHistoryEntries(entries) {
+  const chunks = [];
+  let chunk = [];
+  let chars = 0;
+  for (const entry of entries || []) {
+    const size = embedCharCount(buildChangelogEmbed(entry).toJSON());
+    if (chunk.length && (chunk.length >= HISTORY_MAX_EMBEDS_PER_MESSAGE || chars + size > HISTORY_MAX_CHARS_PER_MESSAGE)) {
+      chunks.push(chunk);
+      chunk = [];
+      chars = 0;
+    }
+    chunk.push(entry);
+    chars += size;
+  }
+  if (chunk.length) chunks.push(chunk);
+  return chunks;
+}
+
+// Scan the changelog channel for versions the bot already posted there
+// (embed title "📣 What's new in vX" on the bot's own messages), paging
+// backwards through history. Returns a Set of version strings. Throws if
+// the history cannot be read — the caller aborts rather than risk
+// duplicating the whole history blind.
+async function scanPostedVersions(channel, botId, opts = {}) {
+  const maxScan = opts.maxScanMessages ?? HISTORY_DEFAULT_MAX_SCAN_MESSAGES;
+  const posted = new Set();
+  let before;
+  let scanned = 0;
+  while (scanned < maxScan) {
+    const batch = await channel.messages.fetch({ limit: 100, ...(before ? { before } : {}) });
+    const messages = typeof batch?.values === 'function' ? [...batch.values()] : [...(batch || [])];
+    if (!messages.length) break;
+    for (const msg of messages) {
+      if (botId ? msg.author?.id !== botId : !msg.author?.bot) continue;
+      for (const embed of msg.embeds || []) {
+        const match = /^📣 What's new in v(\d+\.\d+\.\d+)$/.exec(embed.title || '');
+        if (match) posted.add(match[1]);
+      }
+    }
+    scanned += messages.length;
+    before = messages[messages.length - 1]?.id;
+    if (messages.length < 100 || !before) break;
+  }
+  return posted;
+}
+
+const sleep = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
+
+// Post the full changelog history to one guild's configured channel.
+// opts (tests / command): { entries, getSettings, setSettings, delayMs,
+// sleep, maxScanMessages, onProgress }. onProgress receives
+// { postedCount, totalToPost, skippedCount, total } after each message.
+// Returns a status object; never throws for a per-guild problem.
+async function postAllChangelogHistory(guild, opts = {}) {
+  if (activeHistoryRuns.has(guild.id)) {
+    return { status: 'skipped', reason: 'already-running', postedCount: 0, skippedCount: 0, total: 0 };
+  }
+  activeHistoryRuns.add(guild.id);
+  try {
+    const getSettings = opts.getSettings || guildSettings.getGuildSettings;
+    const setSettings = opts.setSettings || guildSettings.setGuildSettings;
+    const rawEntries = opts.entries || loadChangelog();
+    // Oldest to newest, one entry per version.
+    const seen = new Set();
+    const entries = [...rawEntries]
+      .sort((a, b) => compareVersions(a.version, b.version))
+      .filter((e) => (seen.has(e.version) ? false : seen.add(e.version)));
+    let settings;
+    try {
+      settings = await getSettings(guild.id);
+    } catch (err) {
+      console.warn(`[changelog] ${guild.id}: could not read settings for history backfill, skipping:`, err?.message || err);
+      return { status: 'failed', reason: 'settings-read-failed', postedCount: 0, skippedCount: 0, total: entries.length };
+    }
+    const channelId = settings?.changelogChannelId || '';
+    if (!channelId) return { status: 'skipped', reason: 'no-channel', postedCount: 0, skippedCount: 0, total: entries.length };
+    let channel;
+    try {
+      channel = await guild.channels.fetch(channelId);
+    } catch (err) {
+      console.warn(`[changelog] ${guild.id}: changelog channel ${channelId} could not be fetched (deleted?):`, err?.message || err);
+      return { status: 'skipped', reason: 'channel-missing', postedCount: 0, skippedCount: 0, total: entries.length };
+    }
+    if (!channel || typeof channel.isTextBased !== 'function' || !channel.isTextBased()) {
+      return { status: 'skipped', reason: 'channel-not-text', postedCount: 0, skippedCount: 0, total: entries.length };
+    }
+    let alreadyPosted;
+    try {
+      alreadyPosted = await scanPostedVersions(channel, guild.client?.user?.id || null, opts);
+    } catch (err) {
+      console.warn(`[changelog] ${guild.id}: could not scan #${channelId} history for duplicates, aborting backfill:`, err?.message || err);
+      return { status: 'failed', reason: 'history-scan-failed', postedCount: 0, skippedCount: 0, total: entries.length, channelId, channelName: channel.name || null };
+    }
+    const todo = entries.filter((e) => !alreadyPosted.has(e.version));
+    const skippedCount = entries.length - todo.length;
+    const chunks = chunkHistoryEntries(todo);
+    const delayMs = opts.delayMs ?? HISTORY_DEFAULT_DELAY_MS;
+    const doSleep = opts.sleep || sleep;
+    let postedCount = 0;
+    for (let i = 0; i < chunks.length; i++) {
+      const chunk = chunks[i];
+      const payload = { embeds: chunk.map((e) => buildChangelogEmbed(e).toJSON()) };
+      // Versions-history link button on the final message only.
+      if (i === chunks.length - 1) payload.components = buildChangelogComponents().map((row) => row.toJSON());
+      try {
+        await channel.send(payload);
+      } catch (err) {
+        console.warn(`[changelog] ${guild.id}: history backfill stopped at v${chunk[0].version}:`, err?.message || err);
+        return {
+          status: postedCount ? 'partial' : 'failed',
+          reason: 'send-failed',
+          failedVersion: chunk[0].version,
+          postedCount,
+          skippedCount,
+          remainingCount: todo.length - postedCount,
+          total: entries.length,
+          channelId,
+          channelName: channel.name || null,
+        };
+      }
+      postedCount += chunk.length;
+      if (typeof opts.onProgress === 'function') {
+        try {
+          await opts.onProgress({ postedCount, totalToPost: todo.length, skippedCount, total: entries.length });
+        } catch { /* progress reporting must never break the backfill */ }
+      }
+      if (i < chunks.length - 1 && delayMs > 0) await doSleep(delayMs);
+    }
+    // Complete: move the watermark forwards to the newest entry so the
+    // next startup does not re-post it. Never backwards.
+    const newest = entries[entries.length - 1]?.version || null;
+    const stored = settings?.lastChangelogVersion || null;
+    if (newest && (!stored || compareVersions(newest, stored) > 0)) {
+      try {
+        await setSettings(guild.id, { lastChangelogVersion: newest });
+      } catch (err) {
+        console.warn(`[changelog] ${guild.id}: history posted but recording v${newest} failed:`, err?.message || err);
+      }
+    }
+    console.log(`[changelog] History backfill in ${guild.name || guild.id}: ${postedCount} posted, ${skippedCount} already there, ${entries.length} total.`);
+    return {
+      status: 'posted',
+      postedCount,
+      skippedCount,
+      remainingCount: 0,
+      total: entries.length,
+      firstVersion: entries[0]?.version || null,
+      lastVersion: newest,
+      channelId,
+      channelName: channel.name || null,
+    };
+  } finally {
+    activeHistoryRuns.delete(guild.id);
+  }
+}
+
 // Startup entry point (called from premiumReady via safeStart). opts is
 // for tests: { version, entries, getSettings, setSettings } — production
 // passes nothing and reads the running version from package.json and the
@@ -428,6 +620,9 @@ module.exports = {
   postChangelogNow,
   deletePreviousVersionPosts,
   refreshChangelogForGuild,
+  postAllChangelogHistory,
+  chunkHistoryEntries,
+  scanPostedVersions,
   postChangelogsOnStartup,
   isValidChangelogChannelId,
   VERSION_HISTORY_URL,
