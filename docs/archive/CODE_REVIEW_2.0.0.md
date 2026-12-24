@@ -1,5 +1,13 @@
 # Code Review — Oracle Raven (discord-bot) — for 2.0.0
 
+> **ARCHIVED / HISTORICAL (moved here in the 3.1.0 cleanup).** This audit
+> was written against 1.16.23 (2026-12-06) to scope the 2.0.0 release.
+> Its findings were addressed across 1.17.0 / 2.0.0 and the 2.x line —
+> do not treat anything below as a current bug list, and do not
+> re-implement fixes from it without re-verifying against current code.
+> Kept for the reasoning and the finding IDs (H-/M-/L-) that code
+> comments still cite.
+
 - **Repo:** `~/workspace/discord-bot/` (Acebennett22/discord-bot, private), main @ **1.16.23, commit f7be316**
 - **Date:** 2026-12-06
 - **Method:** five parallel audit passes (core runtime, tickets/economy, dashboard/backup, moderation/safety, music/voice/features) plus a targeted verification of the poll-votes bug. Every finding below is grounded in a quoted call site; speculative items are marked UNCONFIRMED with the check that would confirm them.

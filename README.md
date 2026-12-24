@@ -1,10 +1,12 @@
-# Ace's Discord Bot
+# Oracle Raven
 
-A multi-file JavaScript Discord bot built with **discord.js v14** (CommonJS) — moderation, music, server status/monitoring, fun/games, tickets, streams, leveling, Steam, giveaways, reaction roles, game-server status, and a web dashboard, all in one command-handler project. Everything is stored in **MySQL** (with a JSON fallback for warns) and the bot works across **many servers, sharded**.
+Ace's multi-server Discord bot — **discord.js v14** (CommonJS, Node.js >= 22.12) — moderation, music, tickets, leveling/economy, streams, giveaways, reaction roles, game-server status, D&D, Norse/fun content, and a full web dashboard, all in one command-handler project. 321 flat command files consolidate into **50 top-level commands** (39 parents like `/mod`, `/music`, `/utility` + 9 standalones + 2 context menus) so Discord's 100-command cap is never the limit. State lives in **MySQL** (warns keep a JSON primary store mirrored to MySQL, so they work with no DB), settings are per-server, and the bot runs **sharded** across many servers.
 
-> **Embed standard:** EVERY slash-command reply is an embed. Use `src/utils/embeds.js` — `successEmbed(title, description)` (green), `errorEmbed(title, description)` (red), `infoEmbed(title, description, fields)` / `statsEmbed(...)` (brand color from `config.json` `embedColor`, timestamp + `Vikings Hall • /utility help` footer on every embed). Do not reply with plain text as the main response. Role-mention pings (stream-live, giveaway winners) may still appear as message content *alongside* an embed, since pings don't work reliably inside embeds.
+The 2.x line consolidated the command surface under parent commands, added per-server ephemeral-reply and feature toggles, dashboard feature suggestions (`/suggest feature`), blacklists, D&D character sheets/initiative, and a one-catalog command system (help, docs, and dashboard all derive from the same consolidated set). 3.1.0 is the cleanup release on top of it: shared time/message helpers instead of per-feature copies, schema self-heal for every column that used to need a manual `ALTER TABLE`, and docs/clutter pruning. See `CHANGELOG.md` for the full history.
+
+> **Embed standard:** EVERY slash-command reply is an embed. Use `src/utils/embeds.js` — `successEmbed(title, description)` (green), `errorEmbed(title, description)` (red), `infoEmbed(title, description, fields)` / `statsEmbed(...)` (brand color from `config.json` `embedColor`, timestamp + `Oracle Raven • /utility help` footer on every embed). Do not reply with plain text as the main response. Role-mention pings (stream-live, giveaway winners) may still appear as message content *alongside* an embed, since pings don't work reliably inside embeds.
 >
-> **Public replies (since 1.15.7):** EVERY slash-command reply, followUp, and deferReply is PUBLIC (visible to everyone in the channel) — the `ephemeral: true` flag is gone. The only exceptions are replies that would expose private data (birthdays, verification, modmail, reports, personal lists, owner output) or per-click confirmations that would spam the channel or spoil a game (giveaway/reaction-role/role-menu/RSVP/heist/suggestion-vote/wordle/trivia confirmations). /utility help and /fun trivia are public but their menus/buttons are invoker-only via a collector filter.
+> **Reply visibility:** most slash-command replies follow the per-server **ephemeral toggle** (dashboard → General settings, **on by default** since 2.1.8 — only the invoker sees the reply; turn it off to make replies public in that server). Replies that are the shared artifact stay public regardless (quotes, giveaway/stream announcements, role-mention pings), and private-data replies (birthdays, verification, modmail, reports, personal lists, owner output) stay ephemeral regardless. `/utility help` and `/fun trivia` menus/buttons are invoker-only via a collector filter.
 
 ## Wiki
 
@@ -14,8 +16,8 @@ User-facing docs live on the dashboard at **`/docs`** (also linked from the head
 
 | Category | Commands |
 | --- | --- |
-| Moderation | `/mod kick`, `/mod ban`, `/mod timeout`, `/mod warn` (add/list, JSON-backed + DB mirror), `/mod clear`, `/mod unban`, `/utility setup` (per-server settings), `/mod tempban`, `/mod tempban-list`, `/mod tempban-cancel` (v1.9.1), `/mod purge` (v1.9.2 — by user / contains text) |
-| Music | `/music play`, `/music skip`, `/music stop`, `/music queue`, `/music pause`, `/music resume`, `/music filter`, `/music lyrics`, `/music nowplaying`, `/music playlist` (save/load/list/delete/rename — saved queues, per-user per-server) — `@discordjs/voice` + `play-dl`, DJ-role enforcement, Spotify track links matched on YouTube |
+| Moderation | `/mod kick`, `/mod ban`, `/mod timeout`, `/mod warn` (add/list, JSON primary + MySQL mirror with moderator id), `/mod clear`, `/mod unban`, `/utility setup` (per-server settings), `/mod tempban`, `/mod tempban-list`, `/mod tempban-cancel` (v1.9.1), `/mod purge` (v1.9.2 — by user / contains text) |
+| Music | `/music play`, `/music skip`, `/music stop`, `/music queue`, `/music pause`, `/music resume`, `/music filter`, `/music lyrics`, `/music nowplaying`, `/music playlist` (save/load/list/delete/rename — saved queues, per-user per-server) — `@discordjs/voice` + `@distube/ytdl-core`, DJ-role enforcement, Spotify track links matched on YouTube |
 | Status / monitoring | `/utility ping` (shard-aware, lists every shard), `/utility uptime`, `/utility serverinfo`, `/utility userinfo`, `/utility status`, `/utility botstats`, `/utility mystats`, `/utility shards`, `/utility topcommands`, `/utility topusers`, `/utility guildstats`, `/utility globalstats` (owner), `/utility hostinfo` (owner — host OS/CPU/memory/disk/runtime specs) |
 | Fun & games | `/fun 8ball`, `/fun coinflip`, `/fun dice`, `/fun rps`, `/fun trivia` (built-in bank, no external API), `/fun trivia-daily`, `/fun trivia-leaderboard` — daily server-wide trivia, first correct answer wins 50 coins (v1.10.2); `/fun ship`, `/fun hug`, `/fun kiss`, `/fun slap` — social actions (v1.13.8) |
 | Tickets | `/ticket setup`, `/ticket close`, `/ticket add`, `/ticket remove`, `/ticket claim` — panel + modals + HTML transcripts |
@@ -35,7 +37,9 @@ User-facing docs live on the dashboard at **`/docs`** (also linked from the head
 | Announcements | `/tools announce` (admin — post an announcement in a channel: title, description, optional color hex, image URL, footer, role ping, plain-text mode) |
 | Welcome | `/welcome setup`, `/welcome toggle`, `/welcome goodbye-setup`, `/welcome goodbye-toggle`, `/welcome test` — templated join/leave embeds (`{user}` `{username}` `{server}` `{membercount}`), `/welcome dm set\|toggle` — private welcome DM (v1.9.3) |
 | Automod | `/automod view`, `/automod setup`, `/automod words add\|remove\|list`, `/automod exempt add-role\|remove-role\|add-channel\|remove-channel\|list`, `/automod antispam`, `/automod content-filter` — spam, banned words, link/invite blocking, duplicate/caps/mention/link-spam detectors, per-rule content filter (v1.14.4, v1.14.5) |
-| Suggestions | `/suggest server` (modal), `/suggest setup`, `/suggest status` — 👍/👎 voting, staff Approve/Deny/Implement |
+| Suggestions | `/suggest server` (modal), `/suggest setup`, `/suggest status` — 👍/👎 voting, staff Approve/Deny/Implement; `/suggest feature` — suggestions for the bot itself, voted on in Discord + the dashboard `/suggest` page, staff review (new/reviewed/planned/added/declined) |
+| D&D & Norse | `/dnd character …`, `/dnd initiative …` — character sheets + channel initiative tracker; `/norse …` — runes, daily, lore |
+| Safety/admin (2.x) | Server/user blacklists (dashboard Staff → Blacklist + `/owner blacklist-*`), per-server command/feature toggles, context-menu toggles, dashboard local accounts + staff audit |
 | Economy | `/economy balance`, `/economy daily`, `/economy work`, `/economy pay`, `/economy leaderboard`, `/economy shop`, `/economy shop-add`, `/economy deposit`, `/economy withdraw`, `/economy quest`, `/economy roleshop` — wallet + bank, shop roles, `/economy lottery buy\|status\|winners` — weekly draw (v1.9.4, quests v1.13.9, role shop v1.13.10) |
 | Casino | `/casino slots`, `/casino blackjack`, `/casino roulette`, `/casino gamble-coinflip`, `/casino gamble-dice`, `/casino heist` — group heist, 40% + 10%/extra crew member (cap 90%), bet back x2 on success (v1.10.3) — same wallet balance, min bet 10 / max 10,000 |
 | Milestones | `/utility milestones`, `/utility milestone-setup` — round member-count celebrations + 100-coin trigger bonus (v1.10.4) |
@@ -67,42 +71,46 @@ User-facing docs live on the dashboard at **`/docs`** (also linked from the head
 discord-bot/
 ├── config.json / config.example.json   # THE config (gitignored) — see below
 ├── index.js                            # Client setup + handlers (unsharded entry)
-├── package.json
-├── README.md
-├── transcripts/                        # Generated ticket transcripts (HTML)
+├── package.json                        # Node >= 22.12; start/dashboard/deploy scripts
+├── README.md / CHANGELOG.md            # This file; release history (dashboard /version)
+├── check-deploy.js                     # Pre-flight: consolidated payload vs Discord limits
+├── docs/                               # content.json (wiki guides/FAQ), deployment/, archive/
 ├── dashboard/
-│   ├── views/  (EJS: home, settings, added, staff, setup, partials/header+footer)
-│   └── public/style.css + favicon.svg
-├── deploy/nginx/ace-bot.conf + README.md  # Nginx reverse-proxy template
+│   ├── views/  (EJS: home, settings, staff, setup, docs, suggest, support, …)
+│   └── public/ (style.css, app.js, js/, img/, favicon.svg)
 ├── scripts/backup-db.js, restore-db.js # Daily MySQL backup + restore
-├── logs/bot-errors.log                 # Error log file (gitignored)
 ├── sql/schema.sql + sql/premium.sql    # All MySQL tables (fresh install runs both)
+├── tmp/verify-*.js                     # Historical per-release verification scripts
 └── src/
     ├── shardManager.js                 # Production entry (ShardingManager)
     ├── deploy-commands.js              # Global registration (guild only for dev)
-    ├── dashboard.js                    # Express + Discord OAuth2 dashboard
-    ├── handlers/  commandHandler.js, eventHandler.js
-    ├── commands/  moderation/ music/ utility/ fun/ tickets/ streams/
-    │              leveling/ steam/ giveaways/ reactionroles/ gameservers/ owner/
-    │              applications/ invites/ staff/
-    ├── events/    ready, interactionCreate, ticketInteraction, giveawayInteraction,
-    │              reactionRoleInteraction, applicationInteraction, inviteEvents,
-    │              guildMemberAdd, guildMemberRemove, presenceUpdate, messageCreate (XP)
-    ├── utils/     config.js, database.js, embeds.js, warns.js, musicQueue.js,
-    │              guildSettings.js, tickets.js, transcript.js, serverStats.js,
-    │              streamNotifier.js, leveling.js, steam.js, giveaways.js,
-    │              reactionRoles.js, gameServers.js, djCheck.js, ownerCheck.js,
-    │              staff.js, featureToggles.js, applications.js, inviteTracker.js,
-    │              errorLogger.js, liveChannelTemplate.js
-    └── data/      warns.json, trivia.json
+    ├── dashboard.js                    # Express + Discord OAuth2 dashboard (port 3010)
+    ├── handlers/  commandHandler.js, eventHandler.js, consolidate.js
+    │              (flat files -> parent commands; the one command catalog)
+    ├── commands/  46 folders, 321 flat files: admin/ ai/ applications/ automod/
+    │              birthdays/ bitchy/ botidentity/ casino/ changelog/ counting/
+    │              customcommands/ dnd/ economy/ emojis/ evil/ facts/ faq/ fun/
+    │              games/ gameservers/ giveaways/ invites/ kinky/ leveling/ love/
+    │              media/ moderation/ modmail/ music/ norse/ owner/ polls/
+    │              reactionroles/ roles/ staff/ starboard/ steam/ sticky/ streams/
+    │              suggestions/ tempvc/ tickets/ utility/ verification/ weather/
+    │              welcome/
+    ├── events/    58 listeners: ready + premiumReady (startup sweeps/checkers),
+    │              interactionCreate, messageCreate (XP/automod), guild/member,
+    │              and one interaction handler per button/modal feature
+    ├── utils/     ~140 modules: config.js, database.js (pool + schema self-heal),
+    │              embeds.js, ephemeral.js, guildSettings.js, time.js (shared
+    │              duration/uptime/message-ref helpers), safeStart.js, warns.js,
+    │              musicQueue.js/youtube.js, tickets.js, leveling.js, economy.js, …
+    └── data/      trivia.json, words.json (warns.json is runtime, gitignored)
 ```
 
 ## Setup
 
 ### First-run setup wizard (recommended — no manual config.json editing)
 
-1. **Install dependencies:** `npm install`
-2. **Start the dashboard:** `npm run dashboard`
+1. **Install dependencies:** Node.js **>= 22.12** (see `engines` in `package.json`), then `npm install`
+2. **Start the dashboard:** `npm run dashboard` (port 3010 by default)
 3. **Open the wizard:** on first run the dashboard prints a one-time setup link to the console and writes the token to `setup-token.txt` — open `http://localhost:3010/setup?token=<token>` (or `https://your-domain/setup?token=<token>` behind a reverse proxy). The token is single-use: presenting it starts your setup session and invalidates it.
 4. **Follow the 8 steps:** Welcome → Discord (token/client ID/secret/owner ID, with a **Test connection** button — an invalid token can't be saved) → Database (MySQL connection test + optional auto-run of `sql/schema.sql` + `sql/premium.sql`) → Dashboard (port, session secret with a generate button, optional public URL for domain/reverse-proxy installs, redirect URI auto-filled) → Streaming APIs (optional) → Steam API (optional) → Backups & misc (backup time, 30-day retention, embed color, queue size, sharding) → Review & finish (secrets masked) → **Save** writes `config.json` (mode 0600, preserving fields the wizard didn't ask about) and sets `setupComplete: true`, disabling the wizard. Then run `npm run deploy`, `npm start`, `npm run dashboard` as shown on the finish screen.
 5. **Re-running setup:** after first setup the wizard only opens for the bot owner (logged-in owner session). To re-run from scratch, set `setupComplete: false` in `config.json` and restart the dashboard for a fresh one-time token.
@@ -134,7 +142,7 @@ discord-bot/
      "dashboard": { "clientSecret": "", "redirectUri": "http://localhost:3010/callback", "sessionSecret": "CHANGE_ME_TO_A_LONG_RANDOM_STRING", "port": 3010, "invitePermissions": 1099951041558, "publicUrl": "" }
    }
    ```
-3. **MySQL:** create the database, then run **both** schema files (either order — `economy_users` is defined identically in both): `mysql -u <user> -p discord_bot < sql/schema.sql` and `mysql -u <user> -p discord_bot < sql/premium.sql`. Fill in the `database` section. **Fallback:** if MySQL is unconfigured or unreachable, the bot logs a warning at startup and keeps running — commands still work, logging/stats/tickets/streams/giveaways/leveling are skipped.
+3. **MySQL:** create the database, then run **both** schema files (either order — `economy_users` is defined identically in both): `mysql -u <user> -p discord_bot < sql/schema.sql` and `mysql -u <user> -p discord_bot < sql/premium.sql`. Fill in the `database` section. On **existing** installs you do not need to run the commented `ALTER TABLE` notes in the schema files by hand — the bot self-heals missing columns/tables on startup (`runMigrations` in `src/utils/database.js` checks `INFORMATION_SCHEMA` and adds only what's absent), so re-running the schema files + restarting is enough; manual ALTERs error as duplicates once a column exists. **Fallback:** if MySQL is unconfigured or unreachable, the bot logs a warning at startup and keeps running — commands still work, logging/stats/tickets/streams/giveaways/leveling are skipped.
 4. **Register commands:** `npm run deploy` (global by default; set `guildId` only for fast dev testing — guild commands appear instantly, global can take ~1 hour).
 5. **Start:** `npm start` (sharded, production) or `npm run start:unsharded`. Dev: `npm run dev`. Dashboard separately: `npm run dashboard`.
 
@@ -152,7 +160,7 @@ Create an application, add a Bot, copy its **token** → `config.json` `token` a
 - Commands register **globally** by default, so the bot works in every server it joins. `guildId` in config is only for fast dev testing.
 - Per-server settings (welcome/log channels, ticket category/role/log, warn threshold/action, DJ role, embed color, server-stats channels, level roles) live in MySQL `guild_settings`, edited with `/utility setup` or the dashboard. The bot caches them for 60s, so dashboard changes are picked up without a restart.
 - **Sharding:** `npm start` runs `src/shardManager.js` (ShardingManager spawning `index.js` workers). `sharding.mode: "auto"` (default) lets Discord recommend the count — roughly **1 shard per 1,000 guilds** — so it scales with usage and you don't need to hand-tune it. Set `mode: "manual"` + `totalShards: N` only with a specific reason. `npm run start:unsharded` runs one process (fine for 1 server).
-- Per-shard state is independent: music queues live in memory per shard, warns/stats/logs live in MySQL so cross-shard stats come from the DB. `/utility shards` is the detailed shard overview; `/utility ping` lists every shard's ping + guild count, with ▶ marking the shard that answered.
+- Per-shard state is independent: music queues live in memory per shard, stats/logs live in MySQL so cross-shard stats come from the DB (warns are the exception — JSON primary store mirrored to MySQL; see "MySQL — what is logged"). `/utility shards` is the detailed shard overview; `/utility ping` lists every shard's ping + guild count, with ▶ marking the shard that answered.
 
 ## MySQL — what is logged
 
@@ -160,7 +168,7 @@ Every slash command is logged to `command_logs` (success/failure) from `interact
 
 ## Music
 
-Join voice, then `/music play <song name or YouTube URL>`. Uses `play-dl` (no API key). Queue capped by `music.maxQueueSize` (default 25). If DJ mode is on (`/music dj-setup` or dashboard → Music), only the DJ role + admins can use the music control commands (`/music skip`, `/music stop`, `/music pause`, `/music resume`, `/music filter`, `/music queue-clear`); everyone else gets an ephemeral error naming the DJ role. `/music play`, `/music lyrics`, `/music queue` and `/music nowplaying` stay open to everyone while "gate only control commands" is on (the default) — turn it off and every music command needs the DJ role. DJ mode can't be enabled without a DJ role set. YouTube availability can vary — failed tracks are skipped with an embed. The queue manager is `src/utils/musicQueue.js` (the one place to swap the stream source, e.g. to yt-dlp).
+Join voice, then `/music play <song name or YouTube URL>`. Uses `@distube/ytdl-core` via `src/utils/youtube.js` (no API key). Queue capped by `music.maxQueueSize` (default 25). If DJ mode is on (`/music dj-setup` or dashboard → Music), only the DJ role + admins can use the music control commands (`/music skip`, `/music stop`, `/music pause`, `/music resume`, `/music filter`, `/music queue-clear`); everyone else gets an ephemeral error naming the DJ role. `/music play`, `/music lyrics`, `/music queue` and `/music nowplaying` stay open to everyone while "gate only control commands" is on (the default) — turn it off and every music command needs the DJ role. DJ mode can't be enabled without a DJ role set. YouTube availability can vary — failed tracks are skipped with an embed. The queue manager is `src/utils/musicQueue.js` (the one place to swap the stream source, e.g. to yt-dlp).
 
 **Music extras (v1.2.4):**
 - **Spotify links:** `/music play` accepts an `open.spotify.com` track link. The track is resolved to title + artist via Spotify's public oEmbed endpoint (no key) and matched on YouTube. **Spotify audio itself is never streamed** — there is no public Spotify audio API, so this is a lookup, not a Spotify stream. Playlist/album links only resolve to their top YouTube result, since a playlist can't be expanded without a Spotify API key.
@@ -285,7 +293,7 @@ Members set their birthday with `/birthday set <month> <day> [year]` — real da
 
 ## Poll charts, ticket ratings, level-up announcements, invite rewards, AFK auto-create, bookmarks, auto-publish, re-engagement, rank card (v1.8.x)
 
-- **Poll results chart (v1.8.1):** when a poll ends, the results message includes a bar chart (node-canvas — already installed for the welcome cards) with each option's vote count and percentage. `/tools poll-results <message_id or link>` shows any poll's results with the chart, live or ended. Final tallies are stored in `polls.final_counts` so results survive restarts (add the column on existing installs: `ALTER TABLE polls ADD COLUMN final_counts JSON NULL;`). Dashboard Polls tab shows past polls with charts.
+- **Poll results chart (v1.8.1):** when a poll ends, the results message includes a bar chart (node-canvas — already installed for the welcome cards) with each option's vote count and percentage. `/tools poll-results <message_id or link>` shows any poll's results with the chart, live or ended. Final tallies are stored in `polls.final_counts` so results survive restarts (existing installs get the column from the startup schema self-heal — no manual ALTER). Dashboard Polls tab shows past polls with charts.
 - **Ticket ratings (v1.8.2):** when a ticket closes, the creator is DM'd a 1–5 star prompt (buttons) with an optional comment modal. If their DMs are closed the prompt is skipped silently and the skip is logged. `/ticket ratings` (staff) shows the average, count, and recent ratings with comments; dashboard Staff → Tickets page has the average card + ratings table. Ratings in `ticket_ratings`.
 - **Auto-role on level — announcement side (v1.8.3):** level role rewards already auto-grant on level-up (v1.3.5) — this version adds the announcement channel. `/level channel set <channel>` (admin) picks where the bot posts an embed when someone levels up **and gains a role**; `/level channel view` / `clear` manage it. `/level rewards` already shows which roles auto-grant at which levels. Channel in `guild_settings.levelup_channel_id`; dashboard Leveling tab has the dropdown + reward roles list.
 - **Invite rewards (v1.8.4):** `/invite reward add <invites> <role|coins> <value>` (admin), `/invite reward list`, `/invite reward remove <invites>`. When a member's valid invite count reaches a configured milestone, the reward (role or coins to their economy wallet) grants automatically — once per milestone — and they're DM'd, plus a post in the invite log channel if set. Fake joins never count. `/invite myrewards` shows progress to the next reward. Milestones in `invite_rewards`, grants in `invite_reward_grants`; dashboard Invites tab lists them with add/remove.
@@ -293,7 +301,7 @@ Members set their birthday with `/birthday set <month> <day> [year]` — real da
 - **Message bookmarks (v1.8.6):** `/tools bookmark add <message_id or link> [note]` saves a message to your own list (only messages in channels you can read); `/tools bookmark list` lists yours (ephemeral, with jump links); `/tools bookmark remove <id>` removes one. A message context-menu command "Bookmark message" is also registered. **Only a 500-character excerpt is stored** — never the full message body. Bookmarks in `bookmarks`.
 - **Auto-publish announcements (v1.8.7):** `/tools autopublish add|remove|list` (admin) manages announcement channels that auto-publish. Messages posted in a configured announcement channel (type GUILD_ANNOUNCEMENT) are crossposted automatically. Bot messages and already-published messages are skipped; failures go to the error log. Channels in `guild_settings.autopublish_channels` (JSON); dashboard Announcements tab.
 - **Inactive-member re-engagement (v1.8.8):** `/tools reengage-setup enable [days] [channel]` (admin) turns on a daily job (10:00) that DMs members inactive for N days (default 30) a friendly "we miss you" message — at most once per member per 30 days, never bots, never members who joined less than N days ago, never members who opted out with `/tools reengage-optout`. `/tools reengage-preview` (admin) shows who would be messaged without sending anything. Activity is read from the data the bot actually records: `user_levels.last_xp_at` (last message that earned XP), `voice_sessions` (last voice session), `user_stats.last_seen` (last slash-command use). Logs in `reengage_logs`, opt-outs in `reengage_optouts`; dashboard Analytics page shows the inactive count.
-- **Rank card image (v1.8.9):** `/level rank` now posts a 900×300 rank card image (avatar, username, level, XP progress bar, leaderboard rank, total messages) in the same theme as the welcome card, reusing the canvas setup — the text embed is the fallback if canvas fails. Total messages counts every message since this feature was added (`user_levels.messages`; add the column on existing installs: `ALTER TABLE user_levels ADD COLUMN messages INT UNSIGNED NOT NULL DEFAULT 0;`). Dashboard Leveling tab has a rank card preview with sample data.
+- **Rank card image (v1.8.9):** `/level rank` now posts a 900×300 rank card image (avatar, username, level, XP progress bar, leaderboard rank, total messages) in the same theme as the welcome card, reusing the canvas setup — the text embed is the fallback if canvas fails. Total messages counts every message since this feature was added (`user_levels.messages`; existing installs get the column from the startup schema self-heal — no manual ALTER). Dashboard Leveling tab has a rank card preview with sample data.
 
 ## Reaction roles with requirements (v1.2.6)
 
@@ -322,7 +330,7 @@ Members set their birthday with `/birthday set <month> <day> [year]` — real da
 - **Check now (v1.14.0):** `/stream check <platform> <channel>` forces an immediate live check for a watched streamer instead of waiting for the next poll. A fresh offline → live transition posts the announcement to the notify channel; TikTok/Facebook return the manual-only note.
 - **Dashboard:** the Streams tab manages watchers in the GUI — list (live dot, platform, notify channel, ping role, live channel), add form, edit notify/ping/live channel per streamer, and a **Refresh** button that re-checks that streamer now. Same `streamers` table as Discord, so both stay in sync.
 - **Live channel name:** `/stream add` (and the dashboard) take an optional `live_channel` — a voice or text channel whose **name** updates on transitions. Live: renamed to the template (default `🔴 LIVE: {name}`); offline: restored to its original name (stored in `streamers.live_channel_original_name` when first renamed — never guessed). Only one streamer per live channel (both Discord and dashboard refuse a clash). Renames happen only on state changes, never every check; Discord allows ~2 renames per 10 min per channel, so a failed rename is logged and retried on the next check instead of crashing.
-- **Per-server template:** the template is stored in the **database** (`guild_settings.live_channel_name_template`) — set it on the dashboard Streams tab (with live preview) or with `/stream template view|set|reset` (admin). Placeholders: `{name}` (required), `{game}`, `{title}`; max 100 chars, one line. `config.json` `streams.liveChannelNameTemplate` is only the global fallback for servers that never set their own. Migration for existing installs: `ALTER TABLE guild_settings ADD COLUMN live_channel_name_template VARCHAR(100) NULL; ALTER TABLE streamers ADD COLUMN live_channel_id VARCHAR(32) NULL, ADD COLUMN live_channel_original_name VARCHAR(100) NULL;`
+- **Per-server template:** the template is stored in the **database** (`guild_settings.live_channel_name_template`) — set it on the dashboard Streams tab (with live preview) or with `/stream template view|set|reset` (admin). Placeholders: `{name}` (required), `{game}`, `{title}`; max 100 chars, one line. `config.json` `streams.liveChannelNameTemplate` is only the global fallback for servers that never set their own. Existing installs get `guild_settings.live_channel_name_template` and `streamers.live_channel_id` / `live_channel_original_name` from the startup schema self-heal — no manual ALTER.
 
 ## Leveling / XP
 
@@ -435,7 +443,7 @@ Welcome and goodbye messages are per server, stored in `guild_settings` (`welcom
 **Welcome DMs (v1.9.3)** are a separate per-server setting, stored in `guild_settings` (`welcome_dm_enabled`, `welcome_dm_message`). On `guildMemberAdd` (after the channel welcome) the bot DMs the new member an embed with the template; placeholders: `{user}` (mention), `{username}`, `{server}`. If DMs are disabled, no message is set, or the member's DMs are closed, nothing is sent — closed DMs are logged via the error logger and skipped, never fatal.
 - Commands (all admin, all replies ephemeral): `/welcome dm set <message>` (sets the DM template and enables DMs, shows a preview), `/welcome dm toggle <enabled>`.
 - Dashboard Welcome tab: DM message field with live preview, enable toggle, and a test button that DMs the admin a preview.
-- Existing installs: the new `guild_settings` columns are in `sql/schema.sql`, but `CREATE TABLE IF NOT EXISTS` won't add columns to an existing table — run the `ALTER TABLE` in the migration note at the bottom of `schema.sql` once.
+- Existing installs: the `guild_settings` welcome-DM columns are added by the startup schema self-heal (`src/utils/database.js`) — no manual ALTER needed.
 
 ## Automod
 
