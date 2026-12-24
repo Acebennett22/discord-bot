@@ -6,6 +6,67 @@ in `package.json` is the source of truth for the current release — every
 version below must match a `package.json` version, and the dashboard
 `/version` page renders from this file.
 
+## [3.2.0] - 2026-12-24
+
+### Added — public hosting prep
+- **Public landing page**: the logged-out dashboard home now shows
+  feature cards, a two-minute get-started, and support/donate/
+  privacy/terms links. Optional `dashboard.supportServerUrl`
+  (discord.gg invite) shows a Support server link; unset links
+  `/support`.
+- **Least-privilege invite**: default `dashboard.invitePermissions`
+  is now **1427526511862** (audited against actual feature use:
+  adds View Audit Log for anti-nuke, Add Reactions, Read Message
+  History, Move Members, Manage Threads/Emojis, Manage Server for
+  invite tracking; still no Administrator, no Mention Everyone).
+  An existing config.json value overrides the default — update it
+  there too. `GuildInvites` gateway intent added (invite
+  create/delete events never fired without it).
+- **Data retention + purge**: removing the bot records the
+  departure; the guild's data (every `guild_id` table discovered
+  live, child tables, transcript/backup/avatar files, warns.json
+  keys) is purged after `publicHosting.dataRetentionDays`
+  (default 30) unless re-added first. Daily shard-0 sweep;
+  `/owner purge-guild guild_id confirm:true` purges immediately
+  for privacy requests. Guild blacklist and global feature
+  suggestions survive (origin metadata scrubbed).
+- **Abuse limits**: command rate limits (10/10s burst, 30/min per
+  user, 120/min per guild, `config.rateLimits`, owner exempt);
+  music 5 queued tracks per person (`music.maxTracksPerUser`,
+  playlist loads exempt); in-server suggestions 3/hour/user;
+  Discord feature suggestions 5/hour/user (matching dashboard);
+  AI is now opt-in per guild for `/ai ask` too (was: any guild
+  could spend the operator key) with per-user (20/day) and
+  bot-wide (500/day) caps (`ai.userDailyLimit`,
+  `ai.globalDailyLimit`).
+- **Anti-nuke default-safe**: ON for brand-new guilds (existing
+  guilds keep their setting).
+- **Privacy fix**: deleted/edited message content is now stored
+  only when the guild configured a message log channel (the code
+  previously stored it regardless; the privacy page already
+  promised opt-in). Message logs older than 90 days are deleted
+  by the daily sweep. Privacy/Terms updated (economy, analytics,
+  feature suggestions, 30-day purge, contact email, rate limits,
+  virtual-currency and donation terms).
+- **Docs**: `docs/public-hosting.md` (manual Developer Portal /
+  App Directory / top.gg steps, abuse controls, retention,
+  sharding thresholds) and `docs/listing-copy.md` (paste-ready
+  top.gg + App Directory copy, tags, links). Nothing submitted.
+- **Sharding**: daily DB backup now shard-0 only (was: every shard
+  dumped the same DB). Sharding itself already auto-scales.
+
+### Deploy notes
+- `git pull`, `npm run deploy` (new `/owner purge-guild`), restart
+  bot + dashboard. No `npm install`, no manual SQL
+  (`departed_guilds` self-heals; mirrored in `sql/schema.sql`).
+- In config.json: update `dashboard.invitePermissions` to
+  1427526511862 (or delete the key), optionally set
+  `dashboard.supportServerUrl`, `publicHosting.dataRetentionDays`,
+  `rateLimits`, `ai.globalDailyLimit`/`userDailyLimit`.
+- Manual (Ace): Developer Portal Public Bot ON + privileged
+  intents, ToS/privacy URLs, support server, App Directory and
+  top.gg submissions — see `docs/public-hosting.md`.
+
 ## [3.1.2] - 2026-12-24
 
 ### Changed — donations default to the BNS donate page

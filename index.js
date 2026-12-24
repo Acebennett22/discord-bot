@@ -43,6 +43,7 @@ const client = new Client({
     GatewayIntentBits.GuildVoiceStates,
     GatewayIntentBits.GuildPresences,
     GatewayIntentBits.MessageContent,
+    GatewayIntentBits.GuildInvites, // invite tracker create/delete events (3.2.0: was missing)
   ],
   // Partials let reaction handlers (starboard, polls) work on messages
   // sent before the bot started / not in cache.

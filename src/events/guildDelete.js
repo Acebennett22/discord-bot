@@ -7,6 +7,7 @@
 const { Events } = require('discord.js');
 const { announceGuildChange, setBotLogClient } = require('../utils/botLogs');
 const { isGuildBlacklisted } = require('../utils/blacklist');
+const { recordGuildDeparture } = require('../utils/guildData');
 
 module.exports = {
   name: Events.GuildDelete,
@@ -14,6 +15,9 @@ module.exports = {
     if (!guild.available) return;
     setBotLogClient(client);
     console.log(`[guilds] Left ${guild.name} (${guild.id}).`);
+    // Public hosting retention: schedule this guild's data purge
+    // (default 30 days; re-adding cancels — guildCreate).
+    await recordGuildDeparture(guild.id, guild.name).catch(() => {});
     const blacklisted = await isGuildBlacklisted(guild.id).catch(() => false);
     await announceGuildChange(guild, false, blacklisted ? 'Left a **blacklisted** server.' : undefined);
   },

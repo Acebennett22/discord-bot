@@ -13,6 +13,26 @@
     <p class="muted" style="margin-top:16px">Only servers where you have Manage Guild permission — and where the bot is a member — are shown after login.</p>
     <p class="muted"><a href="/docs">Read the wiki — how to set the bot up →</a> · <a href="/version">See what's new in the changelog →</a></p>
   </section>
+  <section aria-label="Features">
+    <h2>Everything your server needs, one bot</h2>
+    <div class="grid">
+      <div class="card card-block"><h3>🛡️ Moderation &amp; automod</h3><p>Warnings, tempbans, verification gates, anti-nuke protection, spam/invite/content filters, and a full mod log.</p></div>
+      <div class="card card-block"><h3>🎫 Tickets &amp; modmail</h3><p>Ticket panels with claiming, ratings, and HTML transcripts, plus modmail so members can reach staff privately.</p></div>
+      <div class="card card-block"><h3>🎵 Music &amp; streams</h3><p>Music with filters, lyrics, playlists and DJ mode, plus live alerts for Twitch, YouTube, Kick, Facebook, and TikTok.</p></div>
+      <div class="card card-block"><h3>🏆 Leveling &amp; economy</h3><p>XP, prestige and rank cards, a coin economy with jobs, crates, trading, a role shop, heists, and casino games.</p></div>
+      <div class="card card-block"><h3>🎉 Community</h3><p>Giveaways, polls, reaction roles, suggestions with voting, starboard, counting, birthdays, trivia, and custom commands.</p></div>
+      <div class="card card-block"><h3>🧭 Setup wizard &amp; dashboard</h3><p>Add the bot, run the guided setup wizard, and configure everything from the web — no commands to memorize, no config files.</p></div>
+    </div>
+  </section>
+  <section class="card card-block" aria-label="Get started">
+    <h2 style="margin-top:0">Get started in two minutes</h2>
+    <ol>
+      <li><a href="/invite" target="_blank" rel="noopener">Add Oracle Raven to your server</a> — you need Manage Server permission there.</li>
+      <li>Log in here with Discord and pick your server.</li>
+      <li>Run the setup wizard — skip anything you don't want; change it later any time.</li>
+    </ol>
+    <p class="muted">Free to use. <a href="/privacy">Privacy Policy</a> · <a href="/terms">Terms of Service</a> · <a href="/donate">💜 Donate</a> · <% if (typeof supportServerUrl !== 'undefined' && supportServerUrl) { %><a href="<%= supportServerUrl %>" target="_blank" rel="noopener">Support server</a><% } else { %><a href="/support">Get support</a><% } %></p>
+  </section>
 <% } else { %>
   <h1>Your servers</h1>
   <p class="muted">Pick a server to manage its settings.</p>

@@ -1914,3 +1914,13 @@ CREATE TABLE IF NOT EXISTS feature_suggestion_posts (
   PRIMARY KEY (suggestion_id, guild_id),
   INDEX idx_feature_suggestion_posts_guild (guild_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Public hosting retention (3.2.0): guilds the bot was removed from;
+-- data purged after purge_after unless re-added (see utils/guildData.js).
+CREATE TABLE IF NOT EXISTS departed_guilds (
+  guild_id VARCHAR(32) NOT NULL,
+  guild_name VARCHAR(128) NULL,
+  left_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  purge_after TIMESTAMP NOT NULL,
+  PRIMARY KEY (guild_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

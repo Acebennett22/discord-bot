@@ -1,7 +1,7 @@
 <%- include('partials/header') %>
 <section class="hero">
   <h1>Privacy Policy</h1>
-  <p>What Oracle Raven collects, what it does with it, and how to ask for it to be removed. Last updated <strong>December 8, 2026</strong>.</p>
+  <p>What Oracle Raven collects, what it does with it, and how to ask for it to be removed. Last updated <strong>December 24, 2026</strong>.</p>
   <div class="actions">
     <a class="btn ghost" href="/docs">Wiki</a>
     <a class="btn ghost" href="/terms">Terms of Service</a>
@@ -25,6 +25,10 @@
     <li><strong>Per-server settings</strong> — the configuration your server's admins choose on the dashboard or with setup commands: welcome messages, ticket panels, automod rules, log channels, role menus, and similar.</li>
     <li><strong>Command logs</strong> — which command was used, by which user ID and username, in which server and channel, whether it worked, and when.</li>
     <li><strong>Levels and activity</strong> — XP, level, message counts, and prestige per user per server, plus when each user was last seen.</li>
+    <li><strong>Economy and games</strong> — coin balances, jobs, inventory, shop purchases, casino/heist/lottery activity, trivia and Wordle scores, and similar game state per user per server. Coins have no real-world value.</li>
+    <li><strong>Server analytics</strong> — daily counters per server (messages, commands, joins/leaves) used for the dashboard analytics charts. Counters only — analytics does not store message text.</li>
+    <li><strong>Feature suggestions</strong> — suggestions submitted through the dashboard or /suggest, with the submitter's Discord ID/username and votes, so staff can review them and voters can't vote twice.</li>
+    <li><strong>Scheduled messages and reminders</strong> — the text and timing of announcements/reminders you schedule, until they are sent or deleted.</li>
     <li><strong>Moderation records</strong> — warnings (who warned whom and why), automod actions, verification attempts, and invite tracking.</li>
     <li><strong>Tickets</strong> — who opened a ticket, its subject, and a transcript file containing the messages in the ticket once it closes, so that server's admins can review it later on the dashboard.</li>
     <li><strong>Modmail</strong> — direct messages sent to the bot for staff, stored so moderators can read and reply to them.</li>
@@ -38,7 +42,7 @@
 <div class="card card-block" data-searchable>
   <h2 style="margin-top:0">What we do not store</h2>
   <ul>
-    <li><strong>Deleted and edited messages</strong> ("snipe") are kept in the bot's memory only, for a short time, and are gone when the bot restarts. They are never written to the database.</li>
+    <li><strong>Deleted and edited messages</strong> for "snipe" are kept in the bot's memory only, for a short time. Separately, <strong>only in servers whose admins configured a message log channel</strong>, deleted/edited message content is stored for that server's modlog and deleted after 90 days. Servers without a message log channel have no deleted/edited content stored.</li>
     <li><strong>AI chat history</strong> is kept in memory only (the last 10 messages in a channel) and is never written to the database. Only counts of AI usage are stored.</li>
     <li>We do not store your Discord password, your email address, or your payment details. The bot has no payments.</li>
   </ul>
@@ -59,12 +63,13 @@
 
 <div class="card card-block" data-searchable>
   <h2 style="margin-top:0">How long we keep data</h2>
-  <p>Data is kept while the bot is in your server and while it is needed for the features above. We do not publish a fixed deletion schedule. The database is backed up on the host server as part of normal operation.</p>
+  <p>Data is kept while the bot is in your server and while it is needed for the features above. <strong>If the bot is removed from your server, that server's data is automatically purged 30 days after removal</strong> (settings, levels, economy, tickets and transcripts, warns, analytics, and the rest of the per-server records above). Re-adding the bot within those 30 days cancels the purge and keeps your setup. The database is backed up on the host server as part of normal operation; backups rotate on a 30-day cycle, so purged data ages out of backups within that window.</p>
+  <p>Error logs used to debug the bot store the error, the command name, and Discord IDs — not message content. Command logs store which command ran, not what you typed into it.</p>
 </div>
 
 <div class="card card-block" data-searchable>
   <h2 style="margin-top:0">Getting your data removed</h2>
-  <p>There is no self-service delete button yet. To ask for your data (or your server's data) to be removed, send a request through the <a href="/support">Report a bug</a> page on this dashboard and say it is a privacy request — include your Discord username and, if it is about a server, the server name. We will remove what we hold for you or your server.</p>
+  <p>Removing the bot from your server starts the automatic 30-day purge above. To ask for data to be removed sooner — yours, or your server's — send a request through the <a href="/support">Report a bug</a> page on this dashboard and say it is a privacy request, or email <a href="mailto:quotes@blairsvillenetworksolutions.xyz">quotes@blairsvillenetworksolutions.xyz</a>. Include your Discord username and, if it is about a server, the server name and ID. Server owners can also ask for an immediate purge of their server's data.</p>
 </div>
 
 <div class="card card-block" data-searchable>

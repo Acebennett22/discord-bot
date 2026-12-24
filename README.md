@@ -156,7 +156,7 @@ npm run format -- src/utils/time.js   # Prettier, per file (see below)
      "steam": { "apiKey": "YOUR_STEAM_API_KEY_HERE" },
      "streams": { "checkIntervalMinutes": 5, "twitch": { "clientId": "", "clientSecret": "" }, "youtube": { "apiKey": "" }, "announceOfflineMessage": false },
      "gameServers": { "checkIntervalMinutes": 5, "mcStatusIntervalSeconds": 300, "custom": [] },
-     "dashboard": { "clientSecret": "", "redirectUri": "http://localhost:3010/callback", "sessionSecret": "CHANGE_ME_TO_A_LONG_RANDOM_STRING", "port": 3010, "invitePermissions": 1099951041558, "publicUrl": "" }
+     "dashboard": { "clientSecret": "", "redirectUri": "http://localhost:3010/callback", "sessionSecret": "CHANGE_ME_TO_A_LONG_RANDOM_STRING", "port": 3010, "invitePermissions": 1427526511862, "publicUrl": "" }
    }
    ```
 3. **MySQL:** create the database, then run **both** schema files (either order — `economy_users` is defined identically in both): `mysql -u <user> -p discord_bot < sql/schema.sql` and `mysql -u <user> -p discord_bot < sql/premium.sql`. Fill in the `database` section. On **existing** installs you do not need to run the commented `ALTER TABLE` notes in the schema files by hand — the bot self-heals missing columns/tables on startup (`runMigrations` in `src/utils/database.js` checks `INFORMATION_SCHEMA` and adds only what's absent), so re-running the schema files + restarting is enough; manual ALTERs error as duplicates once a column exists. **Fallback:** if MySQL is unconfigured or unreachable, the bot logs a warning at startup and keeps running — commands still work, logging/stats/tickets/streams/giveaways/leveling are skipped.
@@ -393,8 +393,8 @@ Checked against `ownerId` in `config.json` (anyone else gets an ephemeral owner-
 
 ## Invite link & permissions
 
-The invite URL is `https://discord.com/oauth2/authorize?client_id=<clientId>&permissions=1099951041558&scope=bot%20applications.commands`, built from config (`dashboard.invitePermissions`, default **1099951041558**). Permissions included and why:
-- Manage Channels (16) — ticket + stat channels; Manage Roles (268435456) — leveling/reaction-role grants; Kick (2), Ban (4), Moderate Members/timeout (1099511627776) — moderation; Manage Messages (8192) — /mod clear; View Channels (1024), Send Messages (2048), Embed Links (16384), Attach Files (32768) — reading/sending embeds + transcripts; Connect (1048576), Speak (2097152), Use Voice Activity (33554432) — music voice; Manage Nicknames (134217728) — nickname moderation. Change the integer in `config.json` `dashboard.invitePermissions` without editing code.
+The invite URL is `https://discord.com/oauth2/authorize?client_id=<clientId>&permissions=1427526511862&scope=bot%20applications.commands`, built from config (`dashboard.invitePermissions`, default **1427526511862**). Permissions included and why:
+- View Channels, Send Messages, Embed Links, Attach Files, Read Message History, Add Reactions, Use External Emojis — core messaging/reaction roles/starboard; Manage Messages — /mod clear + automod; Manage Channels — tickets, temp voice, stat channels, lockdown; Manage Roles — leveling/reaction-role/verification grants; Kick, Ban, Moderate Members (timeout), Manage Nicknames, Change Nickname — moderation; View Audit Log — anti-nuke + modlog actor lookup; Manage Server — invite tracking; Manage Emojis — emoji add/steal; Manage Threads, Create Public Threads, Send Messages in Threads — thread/media features; Connect, Speak, Use Voice Activity, Move Members — music + temp voice/AFK moves. **Administrator and Mention Everyone are deliberately not requested** (3.2.0 least-privilege audit). Change the integer in `config.json` `dashboard.invitePermissions` without editing code — note an existing config.json value overrides the new default, so update it there too.
 
 ## /utility ping (shard-aware)
 

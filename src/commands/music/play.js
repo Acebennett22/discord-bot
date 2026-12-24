@@ -17,7 +17,7 @@ module.exports = {
     const query = interaction.options.getString('query');
     await interaction.deferReply({ ephemeral });
     try {
-      const result = await addTrack(interaction.guildId, voiceChannel, interaction.channel, query);
+      const result = await addTrack(interaction.guildId, voiceChannel, interaction.channel, query, { requestedBy: interaction.user.id });
       if (!result.added) return interaction.editReply({embeds: [errorEmbed('Could not play', result.reason)] });
       result.track.requestedBy = interaction.user.id;
       const queue = getQueue(interaction.guildId);

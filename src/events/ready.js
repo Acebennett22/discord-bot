@@ -14,6 +14,7 @@ const { announceStartup, notifyError, setBotLogClient } = require('../utils/botL
 const { sweepBlacklistedGuilds } = require('../utils/blacklist');
 const { startNorseDaily } = require('../utils/norseDaily');
 const { setErrorListener } = require('../utils/errorLogger');
+const { startGuildDataSweep } = require('../utils/guildData');
 
 // 2.0.0 (M-05): shared startup guard — see utils/safeStart.js.
 const safeStart = makeSafeStart('ready');
@@ -71,7 +72,16 @@ module.exports = {
       setInterval(sweep, 60_000).unref?.();
     });
     safeStart('norse daily verse', () => startNorseDaily(client));
+    // Guild-data retention purge (public hosting): daily, shard 0 /
+    // unsharded only so shards don't race the same deletes.
+    safeStart('guild data sweep', () => {
+      if (!client.shard || client.shard.ids.includes(0)) startGuildDataSweep(client);
+    });
     // Daily DB backup (node-cron, default 03:00, 30-day retention).
-    safeStart('backup schedule', () => startBackupSchedule());
+    // Shard 0 / unsharded only — every shard running it would dump
+    // the same database N times at once (public-hosting sharding).
+    safeStart('backup schedule', () => {
+      if (!client.shard || client.shard.ids.includes(0)) startBackupSchedule();
+    });
   },
 };

@@ -347,7 +347,7 @@ async function playNext(guildId) {
   }
 }
 
-async function addTrack(guildId, voiceChannel, textChannel, query) {
+async function addTrack(guildId, voiceChannel, textChannel, query, options = {}) {
   const maxQueue = (config.music && config.music.maxQueueSize) || 25;
   let queue = queues.get(guildId);
   if (!queue) {
@@ -359,6 +359,16 @@ async function addTrack(guildId, voiceChannel, textChannel, query) {
 
   if (queue.queue.length >= maxQueue) {
     return { added: false, reason: `Queue is full (max ${maxQueue} tracks).` };
+  }
+  // Public-hosting abuse cap: one user can't fill the whole queue.
+  // Playlist loads bypass (loading your own saved playlist is the point).
+  const maxPerUser = (config.music && config.music.maxTracksPerUser) || 5;
+  if (options.requestedBy && !options.bypassUserCap) {
+    const mine = queue.queue.filter((t) => t.requestedBy === options.requestedBy).length
+      + (queue.playing?.requestedBy === options.requestedBy ? 1 : 0);
+    if (mine >= maxPerUser) {
+      return { added: false, reason: `You already have ${mine} tracks in the queue (max ${maxPerUser} per person) — let some play first.` };
+    }
   }
 
   // Resolve the query: direct URL, Spotify link (looked up on YouTube —
@@ -390,7 +400,7 @@ async function addTrack(guildId, voiceChannel, textChannel, query) {
     if (info?.durationInSec) durationSec = info.durationInSec;
   }
 
-  const track = { title, url, durationSec, requestedBy: null };
+  const track = { title, url, durationSec, requestedBy: options.requestedBy || null };
   queue.queue.push(track);
   // L-36: a track arriving while idle cancels the pending destroy.
   clearIdleTimer(queue);

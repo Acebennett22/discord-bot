@@ -159,6 +159,7 @@ async function getGuildSettings(guildId) {
       // milestones never fired. The helpers accept both shapes.
       const statChannels = parseJsonObject(r.server_stats_channels, {});
       settings = {
+        _fromDb: true, // row exists — distinguishes brand-new guilds (public-hosting defaults)
         welcomeChannelId: r.welcome_channel_id || '',
         welcomeMessage: r.welcome_message || DEFAULT_WELCOME_MESSAGE,
         welcomeEnabled: r.welcome_enabled !== 0,

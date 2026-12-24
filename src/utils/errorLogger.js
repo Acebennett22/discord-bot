@@ -37,7 +37,8 @@ const MAX_WARN_LOG_BYTES = 5 * 1024 * 1024;
 // a purge-all can never be undone by a queued backfill. Entries logged
 // after the purge are unaffected.
 const PURGE_MARKER_FILE = path.join(LOG_DIR, '.error-logs-purged-at');
-const REDACT_KEYS = /token|password|passwd|secret|api[-_]?key|apikey|auth|credential|private[-_]?key/i;
+// Public hosting: also never persist raw message content in error context.
+const REDACT_KEYS = /token|password|passwd|secret|api[-_]?key|apikey|auth|credential|private[-_]?key|^content$|message[-_]?content/i;
 const MAX_QUEUE = 500;
 // Paths (from the project root) of every secret the config holds. Read
 // lazily at log time so tests can inject fake values via the config object.

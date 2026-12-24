@@ -719,6 +719,12 @@ async function runMigrations(dbName) {
     console.warn('[db] Migration: could not ensure scheduled_messages table:', err.message);
   }
   try {
+    const { DEPARTED_CREATE } = require('./guildData');
+    await pool.execute(DEPARTED_CREATE);
+  } catch (err) {
+    console.warn('[db] Migration: could not ensure departed_guilds table:', err.message);
+  }
+  try {
     await pool.execute(GUILD_SETUP_WIZARD_CREATE);
   } catch (err) {
     console.warn('[db] Migration: could not ensure guild_setup_wizard table:', err.message);

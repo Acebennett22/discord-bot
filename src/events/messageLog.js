@@ -62,13 +62,15 @@ module.exports = [
     async execute(message) {
       if (!message.guild || message.author?.bot || !db.isEnabled()) return;
       try {
+        // Public hosting privacy: only store deleted/edited content when
+        // the guild actually configured a message log channel (opt-in).
+        const channel = await modlogChannel(message.guild);
+        if (!channel) return;
         const content = redact(message.content || '');
         await db.query(
           "INSERT INTO message_logs (guild_id, message_id, channel_id, user_id, content, action) VALUES (?, ?, ?, ?, ?, 'deleted')",
           [message.guild.id, message.id, message.channelId, message.author.id, content || null],
         );
-        const channel = await modlogChannel(message.guild);
-        if (!channel) return;
         // H-13 (d): the log post does not block on the actor lookup —
         // post with 'unknown', then edit in the resolved deleter (the
         // audit entry may lag the gateway event by a second or two).
@@ -87,14 +89,14 @@ module.exports = [
       if (!newMessage.guild || newMessage.author?.bot || !db.isEnabled()) return;
       if (!oldMessage.content || oldMessage.content === newMessage.content) return;
       try {
+        const channel = await modlogChannel(newMessage.guild);
+        if (!channel) return;
         const oldContent = redact(oldMessage.content);
         const newContent = redact(newMessage.content || '');
         await db.query(
           "INSERT INTO message_logs (guild_id, message_id, channel_id, user_id, content, action, old_content, new_content) VALUES (?, ?, ?, ?, ?, 'edited', ?, ?)",
           [newMessage.guild.id, newMessage.id, newMessage.channelId, newMessage.author.id, newContent || null, oldContent, newContent],
         );
-        const channel = await modlogChannel(newMessage.guild);
-        if (!channel) return;
         const jump = `https://discord.com/channels/${newMessage.guild.id}/${newMessage.channelId}/${newMessage.id}`;
         await channel.send({
           embeds: [infoEmbed('✏️ Message edited',
@@ -119,6 +121,8 @@ module.exports = [
       const list = [...(messages?.values?.() || [])];
       if (!list.length) return;
       try {
+        const channel = await modlogChannel(guild);
+        if (!channel) return;
         // Who did it: a bulk delete writes one MESSAGE_BULK_DELETE audit
         // entry whose target is the channel.
         const deletedBy = await resolveActor(guild, AuditLogEvent.MessageBulkDelete, channelId);
@@ -135,8 +139,6 @@ module.exports = [
           "INSERT INTO message_logs (guild_id, message_id, channel_id, user_id, content, action) VALUES (?, ?, ?, ?, ?, 'bulk_deleted')",
           [guild.id, ids[0], channelId, deleterId, summary.slice(0, 2000)],
         );
-        const channel = await modlogChannel(guild);
-        if (!channel) return;
         // Preserve what content the cache actually has (redacted, capped)
         // — usually nothing, since bulk-deleted messages are rarely cached.
         const excerpts = cached.slice(0, 3).map((m) => `• ${excerpt(redact(m.content), 200)}`).join('\n');

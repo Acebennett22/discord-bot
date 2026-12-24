@@ -35,6 +35,16 @@ module.exports = {
       if (!db.isEnabled()) {
         return interaction.reply({ ephemeral, embeds: [errorEmbed('Database unavailable', 'Could not save your suggestion — try again in a few minutes.')] });
       }
+      // Spam limit (public hosting): submissions fan out to every
+      // configured server, so cap at 5/hour per user — same as the
+      // dashboard limiter.
+      const recent = await db.query(
+        'SELECT COUNT(*) AS n FROM feature_suggestions WHERE submitter_id = ? AND created_at > DATE_SUB(NOW(), INTERVAL 1 HOUR)',
+        [interaction.user.id],
+      ).catch(() => null);
+      if (recent?.[0]?.n >= 5) {
+        return interaction.reply({ ephemeral, embeds: [errorEmbed('Slow down', 'You can submit up to 5 feature suggestions per hour — try again later.')] });
+      }
       await interaction.deferReply({ ephemeral });
       const id = await feature.createFeatureSuggestion({
         submitterId: interaction.user.id,

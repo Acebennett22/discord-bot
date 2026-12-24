@@ -91,7 +91,7 @@ config.staffUserIds = config.staffUserIds || [];
 config.dashboard = config.dashboard || {};
 config.dashboard.port = config.dashboard.port || 3010;
 config.dashboard.redirectUri = config.dashboard.redirectUri || 'http://localhost:3010/callback';
-config.dashboard.invitePermissions = config.dashboard.invitePermissions || 1099951041558;
+config.dashboard.invitePermissions = config.dashboard.invitePermissions || 1427526511862;
 config.dashboard.publicUrl = (config.dashboard.publicUrl || '').replace(/\/$/, '');
 // 2.1.0: optional Discord webhook for dashboard bug reports (/support).
 // Empty = no webhook, reports only land in the database + /staff/support.

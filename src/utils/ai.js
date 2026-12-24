@@ -30,6 +30,15 @@ function dailyLimit() {
   return config.ai?.dailyLimit ?? 100;
 }
 
+// Public-hosting cost caps: per-guild limit alone scales with guild
+// count, so also cap per-user and globally per day.
+function globalDailyLimit() {
+  return config.ai?.globalDailyLimit ?? 500;
+}
+function userDailyLimit() {
+  return config.ai?.userDailyLimit ?? 20;
+}
+
 async function getDailyUsage(guildId) {
   if (!db.isEnabled()) return { count: 0, tokens: 0 };
   const rows = await db.query(
@@ -69,6 +78,22 @@ async function askAI({ guildId, guildName, userId, channelId, question }) {
   if (usage.count >= dailyLimit()) {
     return { ok: false, error: `This server's daily AI limit (${dailyLimit()} questions) has been reached. Try again tomorrow.` };
   }
+  if (db.isEnabled()) {
+    const rows = await db.query(
+      `SELECT COUNT(*) AS total,
+              SUM(CASE WHEN user_id = ? THEN 1 ELSE 0 END) AS mine
+         FROM ai_usage WHERE DATE(created_at) = CURDATE()`,
+      [userId],
+    ).catch(() => null);
+    if (rows?.[0]) {
+      if (Number(rows[0].mine || 0) >= userDailyLimit()) {
+        return { ok: false, error: `You've reached your daily AI limit (${userDailyLimit()} questions). Try again tomorrow.` };
+      }
+      if (Number(rows[0].total || 0) >= globalDailyLimit()) {
+        return { ok: false, error: 'The bot-wide daily AI limit has been reached. Try again tomorrow.' };
+      }
+    }
+  }
   lastRequestByUser.set(userId, now);
   const history = getHistory(channelId);
   const messages = [
@@ -101,4 +126,4 @@ async function askAI({ guildId, guildName, userId, channelId, question }) {
   return { ok: true, reply: reply.slice(0, 4000) };
 }
 
-module.exports = { isAiConfigured, aiModel, dailyLimit, getDailyUsage, askAI, getHistory };
+module.exports = { isAiConfigured, aiModel, dailyLimit, globalDailyLimit, userDailyLimit, getDailyUsage, askAI, getHistory };

@@ -25,6 +25,16 @@ module.exports = {
       if (!channel?.isTextBased()) {
         return interaction.reply({ephemeral, embeds: [errorEmbed('Suggestions channel unavailable', 'The configured suggestions channel could not be found — ask an admin to re-run /suggest setup.')] });
       }
+      // Spam limit (public hosting): 3 suggestions/hour per user per guild.
+      if (db.isEnabled()) {
+        const rows = await db.query(
+          'SELECT COUNT(*) AS n FROM suggestions WHERE guild_id = ? AND user_id = ? AND created_at > DATE_SUB(NOW(), INTERVAL 1 HOUR)',
+          [interaction.guildId, interaction.user.id],
+        ).catch(() => null);
+        if (rows?.[0]?.n >= 3) {
+          return interaction.reply({ ephemeral, embeds: [errorEmbed('Slow down', 'You can submit up to 3 suggestions per hour in this server — try again later.')] });
+        }
+      }
       await interaction.deferReply({ ephemeral });
       const id = await sugg.createSuggestion(interaction.guildId, interaction.user.id, channelId, title, text);
       if (!id) return interaction.editReply({embeds: [errorEmbed('Database unavailable', 'Could not save your suggestion — try again.')] });

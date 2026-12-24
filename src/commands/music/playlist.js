@@ -68,7 +68,7 @@ module.exports = {
       await interaction.deferReply({ ephemeral });
       let added = 0; let failed = 0;
       for (const t of tracks) {
-        const res = await addTrack(interaction.guildId, voiceChannel, interaction.channel, t.url).catch(() => null);
+        const res = await addTrack(interaction.guildId, voiceChannel, interaction.channel, t.url, { requestedBy: interaction.user.id, bypassUserCap: true }).catch(() => null);
         if (res?.added) added++; else failed++;
       }
       return interaction.editReply({embeds: [added

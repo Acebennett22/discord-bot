@@ -16,8 +16,19 @@
   "embedColor": "#5865F2",
   "donateUrl": "",
   "_donateUrlNote": "Optional: donations link override (Ko-fi, PayPal, Cash App, ...). Shown as a button on the dashboard /donate page and by /utility donate in Discord. Leave empty to use the default, https://blairsvillenetworksolutions.xyz/donate. If set, must be a full https:// URL.",
+  "publicHosting": {
+    "dataRetentionDays": 30,
+    "_note": "Days after the bot is removed from a server before that server's data is automatically purged (re-adding the bot cancels the purge). 0 = purge immediately on removal. Owner can purge sooner with /owner purge-guild."
+  },
+  "rateLimits": {
+    "userPerMinute": 30,
+    "guildPerMinute": 120,
+    "burstPer10Seconds": 10,
+    "_note": "Command abuse limits. Owner is exempt."
+  },
   "music": {
-    "maxQueueSize": 25
+    "maxQueueSize": 25,
+    "maxTracksPerUser": 5
   },
   "database": {
     "host": "localhost",
@@ -52,12 +63,14 @@
     "redirectUri": "http://localhost:3010/callback",
     "sessionSecret": "CHANGE_ME_TO_A_LONG_RANDOM_STRING",
     "port": 3010,
-    "invitePermissions": 1099951041558,
+    "invitePermissions": 1427526511862,
     "_getItHere": "https://discord.com/developers/applications — same Discord application: OAuth2 tab for the Client Secret; the redirect URI must match dashboard.redirectUri.",
     "publicUrl": "",
     "_publicUrlNote": "Optional: public https:// URL of the dashboard behind a reverse proxy (e.g. https://bot.example.com). Leave empty for localhost-only. The setup wizard Dashboard step can set this; OAuth redirect/invite/setup links use it when set.",
     "supportWebhookUrl": "",
-    "_supportWebhookNote": "Optional: Discord webhook URL for dashboard bug reports (/support). Leave empty to disable. Create it in the support server: Server Settings → Integrations → Webhooks → New Webhook → Copy Webhook URL, then paste it here."
+    "_supportWebhookNote": "Optional: Discord webhook URL for dashboard bug reports (/support). Leave empty to disable. Create it in the support server: Server Settings → Integrations → Webhooks → New Webhook → Copy Webhook URL, then paste it here.",
+    "supportServerUrl": "",
+    "_supportServerNote": "Optional: public support server invite (https://discord.gg/...) shown on the landing page. Leave empty to link the /support page instead."
   },
   "health": {
     "port": 3011,
@@ -135,7 +148,10 @@
     "apiKey": "YOUR_OPENAI_API_KEY_HERE",
     "model": "gpt-4o-mini",
     "baseUrl": "https://api.openai.com/v1",
-    "dailyLimit": 100
+    "dailyLimit": 100,
+    "globalDailyLimit": 500,
+    "userDailyLimit": 20,
+    "_note": "AI is opt-in per guild (/ai setup or dashboard) and runs on the operator key. dailyLimit = per guild/day, userDailyLimit = per user/day, globalDailyLimit = bot-wide/day cost cap."
   },
   "milestones": [
     100,

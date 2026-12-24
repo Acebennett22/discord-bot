@@ -8,6 +8,7 @@ const errorLogger = require('../utils/errorLogger');
 const { ephemeralReplies } = require('../utils/ephemeral');
 const { isOwner } = require('../utils/ownerCheck');
 const { isGuildBlacklisted, isUserBlacklisted } = require('../utils/blacklist');
+const { checkCommandRateLimit } = require('../utils/commandRateLimit');
 
 // Owner override (2.2.29): the bot owner runs any command in any guild.
 // Every per-command permission gate in the codebase reads
@@ -88,6 +89,16 @@ module.exports = {
         errorMessage: 'Blacklisted',
       });
       return;
+    }
+    // Abuse limits (public hosting): per-user burst/minute + per-guild
+    // minute caps. Owner exempt. No DB log row for a limited attempt —
+    // writing one per spam attempt would defeat the point.
+    if (!owner) {
+      const rate = checkCommandRateLimit({ userId: interaction.user.id, guildId: interaction.guildId });
+      if (!rate.ok) {
+        await interaction.reply({ ephemeral: true, embeds: [errorEmbed('Slow down', `You're using commands too fast — try again in ${rate.retryAfterSeconds}s.`)] }).catch(() => {});
+        return;
+      }
     }
     if (owner) applyOwnerOverride(interaction);
     // Owner override also bypasses command/feature toggles.

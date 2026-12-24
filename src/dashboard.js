@@ -213,8 +213,15 @@ const botRest = () => ({
   patch: (url, data) => discordApi.patch(url, data, { headers: botHeaders() }),
 });
 
+// Optional public support-server invite (config dashboard.supportServerUrl).
+// Only https://discord.gg / discord.com/invite links are shown publicly.
+function supportServerUrl() {
+  const url = String(config.dashboard?.supportServerUrl || '').trim();
+  return /^https:\/\/(discord\.gg|discord\.com\/invite)\/[A-Za-z0-9-]+$/.test(url) ? url : '';
+}
+
 function inviteUrl() {
-  const perms = (config.dashboard && config.dashboard.invitePermissions) || 1099951041558;
+  const perms = (config.dashboard && config.dashboard.invitePermissions) || 1427526511862;
   return `https://discord.com/oauth2/authorize?client_id=${config.clientId}&permissions=${perms}&scope=bot%20applications.commands`;
 }
 
@@ -851,7 +858,7 @@ app.get('/', async (req, res) => {
     let botStatus = null;
     const health = await fetchBotHealth(healthPort(config), { timeoutMs: 1000 });
     if (health && health.online) botStatus = { online: true, version: health.version || null };
-    return res.render('home', { user: null, guilds: [], inviteUrl: inviteUrl(), isStaff: false, botAvatarUrl: await getBotAvatarUrl(), botStatus });
+    return res.render('home', { user: null, guilds: [], inviteUrl: inviteUrl(), isStaff: false, botAvatarUrl: await getBotAvatarUrl(), botStatus, supportServerUrl: supportServerUrl() });
   }
   res.redirect('/servers');
 });

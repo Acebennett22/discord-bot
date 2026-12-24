@@ -1,7 +1,7 @@
 # Oracle Raven — top.gg listing draft
 
-> DRAFT ONLY. Nothing here has been submitted or published. Fill in the
-> TODOs at the bottom, then paste into top.gg.
+> SUPERSEDED by `docs/listing-copy.md` (3.2.0 public-hosting pack,
+> top.gg + App Directory). Kept for history. Nothing submitted.
 
 ## Tagline
 
@@ -64,7 +64,7 @@ messages. 50 top-level commands in total, documented in the built-in wiki.
 
 ## Links
 
-- **Invite:** https://discord.com/oauth2/authorize?client_id=1571612707994472659&permissions=1099951041558&scope=bot%20applications.commands
+- **Invite:** https://discord.com/oauth2/authorize?client_id=1571612707994472659&permissions=1427526511862&scope=bot%20applications.commands
 - **Dashboard / website:** https://dashboard.blairsvillenetworksolutions.xyz
 - **Wiki:** https://dashboard.blairsvillenetworksolutions.xyz/docs
 - **Changelog:** https://dashboard.blairsvillenetworksolutions.xyz/version
@@ -80,5 +80,5 @@ messages. 50 top-level commands in total, documented in the built-in wiki.
 - [ ] Decide the top.gg category tags (e.g. Moderation, Music, Fun,
       Utility, Leveling).
 - [ ] Confirm the invite permissions in the link above are the ones to
-      advertise (currently `1099951041558`, from `config.json`
+      advertise (currently `1427526511862`, from `config.json`
       `dashboard.invitePermissions`).
