@@ -1,4 +1,5 @@
 const { Events, ActivityType } = require('discord.js');
+const { makeSafeStart } = require('../utils/safeStart');
 const config = require('../utils/config');
 const { updateServerStats } = require('../utils/serverStats');
 const { startStreamChecker } = require('../utils/streamNotifier');
@@ -14,19 +15,8 @@ const { sweepBlacklistedGuilds } = require('../utils/blacklist');
 const { startNorseDaily } = require('../utils/norseDaily');
 const { setErrorListener } = require('../utils/errorLogger');
 
-// 2.0.0 (M-05): each starter runs in its own try/catch — one failing
-// subsystem (e.g. an invalid backups.time) must not skip the rest of
-// startup or reject the whole ClientReady handler.
-function safeStart(name, fn) {
-  try {
-    const result = fn();
-    if (result && typeof result.catch === 'function') {
-      result.catch((err) => console.error(`[ready] ${name} failed:`, err?.message || err));
-    }
-  } catch (err) {
-    console.error(`[ready] ${name} failed:`, err?.message || err);
-  }
-}
+// 2.0.0 (M-05): shared startup guard — see utils/safeStart.js.
+const safeStart = makeSafeStart('ready');
 
 module.exports = {
   name: Events.ClientReady,

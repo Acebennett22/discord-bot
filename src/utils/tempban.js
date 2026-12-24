@@ -5,23 +5,14 @@
 // until the DB is back (processExpiredTempbans re-reads the table each run).
 const db = require('./database');
 const { logError, logWarn } = require('./errorLogger');
+const { parseDuration } = require('./time'); // tempban durations also accept weeks ("2w")
 
 const CHECK_INTERVAL_MS = 5 * 60_000; // every 5 minutes
 
-// "7d" | "30d" | "12h" | "2w" | "90m" | "45s" -> milliseconds, or null.
-// Units: s = seconds, m = minutes, h = hours, d = days, w = weeks.
-function parseDuration(str) {
-  const m = /^(\d+)([smhdw])$/.exec(String(str || '').trim().toLowerCase());
-  if (!m) return null;
-  const n = parseInt(m[1], 10);
-  if (!Number.isFinite(n) || n <= 0) return null;
-  const mult = { s: 1000, m: 60_000, h: 3_600_000, d: 86_400_000, w: 7 * 86_400_000 }[m[2]];
-  return n * mult;
-}
 
 // Duration string -> expiry Date (from `from`, default now), or null.
 function getExpiry(durationStr, from = Date.now()) {
-  const ms = parseDuration(durationStr);
+  const ms = parseDuration(durationStr, { units: 'smhdw' });
   if (ms === null) return null;
   return new Date(from + ms);
 }
@@ -143,7 +134,6 @@ function startTempbanTimer(client) {
 
 module.exports = {
   CHECK_INTERVAL_MS,
-  parseDuration,
   getExpiry,
   recordTempban,
   getActiveTempbans,

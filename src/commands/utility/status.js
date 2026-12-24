@@ -3,11 +3,7 @@ const os = require('os');
 const { infoEmbed } = require('../../utils/embeds');
 const { version: BOT_VERSION } = require('../../../package.json');
 const { ephemeralReplies } = require('../../utils/ephemeral');
-
-function formatUptime(ms) {
-  const s = Math.floor(ms / 1000);
-  return `${Math.floor(s / 86400)}d ${Math.floor((s % 86400) / 3600)}h ${Math.floor((s % 3600) / 60)}m`;
-}
+const { formatUptime } = require('../../utils/time');
 
 module.exports = {
   data: new SlashCommandBuilder().setName('status').setDescription('Show bot and host status (memory, uptime, guilds).'),

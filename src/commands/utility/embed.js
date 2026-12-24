@@ -4,14 +4,7 @@ const db = require('../../utils/database');
 const { parseJsonObject } = require('../../utils/jsonColumns');
 const customEmbeds = require('../../utils/customEmbeds');
 const { ephemeralReplies } = require('../../utils/ephemeral');
-
-function parseMessageRef(ref) {
-  // Accepts a message ID or a discord.com message link.
-  const link = /discord\.com\/channels\/\d+\/(\d+)\/(\d+)/.exec(ref || '');
-  if (link) return { channelId: link[1], messageId: link[2] };
-  if (/^\d{17,20}$/.test((ref || '').trim())) return { channelId: null, messageId: ref.trim() };
-  return null;
-}
+const { parseMessageRef } = require('../../utils/time');
 
 module.exports = {
   data: new SlashCommandBuilder()

@@ -35,6 +35,7 @@ const { formatErrorContext } = require('./utils/formatErrorContext');
 const { healthPort } = require('./utils/healthServer');
 const { clientSocketAddress, isLocalRequest, ensureCsrfToken, requireCsrf, newOAuthState, verifyOAuthState, parseShardFilter } = require('./utils/dashboardSecurity');
 const blacklist = require('./utils/blacklist');
+const { formatUptime } = require('./utils/time');
 const featureSuggestions = require('./utils/featureSuggestions');
 
 // Command catalog for the Staff and per-guild Commands pages, from the
@@ -237,19 +238,9 @@ async function getBotAvatarUrl() {
   return fallback;
 }
 
-// Human uptime for the staff overview ("2h 14m", "3d 5h 2m"). Garbage in,
-// '—' out — never throws on a weird health payload.
-function formatUptime(seconds) {
-  if (!Number.isFinite(seconds) || seconds < 0) return '—';
-  const s = Math.floor(seconds);
-  const d = Math.floor(s / 86400);
-  const h = Math.floor((s % 86400) / 3600);
-  const m = Math.floor((s % 3600) / 60);
-  if (d > 0) return `${d}d ${h}h ${m}m`;
-  if (h > 0) return `${h}h ${m}m`;
-  if (m > 0) return `${m}m ${s % 60}s`;
-  return `${s}s`;
-}
+// Human uptime for the staff overview comes from utils/time.js
+// (style: 'dashboard', unit: 's', invalid: '—' — garbage in, '—' out,
+// never throws on a weird health payload).
 
 // (staffFlag / requireStaff / requireStaffWrite / requireAdmin /
 // requireOwner / actorId / getLocalAccount / canManageAccounts /
@@ -1408,7 +1399,8 @@ app.post('/api/guilds/:id/settings', requireAuth, requireGuildAccess, async (req
     if (!Number.isNaN(n) && n >= min && n <= max) patch[key] = n;
     else rejectOnce(key);
   };
-  if ('welcomeChannelId' in body) setChannel('welcomeChannelId', body.welcomeChannelId);
+  // welcomeChannelId is handled once, in the Welcome/goodbye block below
+  // (it used to be set twice in this handler — same value, dead repeat).
   if ('logChannelId' in body) setChannel('logChannelId', body.logChannelId);
   if ('ticketCategoryId' in body) setChannel('ticketCategoryId', body.ticketCategoryId);
   if ('ticketLogChannelId' in body) setChannel('ticketLogChannelId', body.ticketLogChannelId);
@@ -3624,7 +3616,7 @@ app.get('/staff', requireStaff, async (req, res) => {
   if (health) {
     const shards = health.shards || [];
     const ready = shards.filter((s) => s.ready).length;
-    const uptime = formatUptime(health.uptimeSeconds);
+    const uptime = formatUptime(health.uptimeSeconds, { style: 'dashboard', unit: 's', invalid: '—' });
     const version = health.version || '?';
     data.botConnected = true;
     data.botHealth = health;

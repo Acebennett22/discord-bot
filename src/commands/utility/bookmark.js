@@ -3,13 +3,7 @@ const { successEmbed, errorEmbed, infoEmbed } = require('../../utils/embeds');
 const db = require('../../utils/database');
 const bookmarks = require('../../utils/bookmarks');
 const { ephemeralReplies } = require('../../utils/ephemeral');
-
-function parseMessageRef(ref) {
-  const link = /discord\.com\/channels\/\d+\/(\d+)\/(\d+)/.exec(ref || '');
-  if (link) return { channelId: link[1], messageId: link[2] };
-  if (/^\d{17,20}$/.test((ref || '').trim())) return { channelId: null, messageId: ref.trim() };
-  return null;
-}
+const { parseMessageRef } = require('../../utils/time');
 
 module.exports = {
   data: new SlashCommandBuilder()

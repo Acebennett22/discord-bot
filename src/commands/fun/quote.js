@@ -2,14 +2,7 @@ const { SlashCommandBuilder, EmbedBuilder } = require('discord.js');
 const { successEmbed, errorEmbed, infoEmbed } = require('../../utils/embeds');
 const db = require('../../utils/database');
 const { ephemeralReplies } = require('../../utils/ephemeral');
-
-function parseMessageRef(ref, guildId) {
-  // Accept a message ID or a Discord message link.
-  const link = /discord(?:app)?\.com\/channels\/(\d+)\/(\d+)\/(\d+)/.exec(ref || '');
-  if (link) return { guildId: link[1], channelId: link[2], messageId: link[3] };
-  if (/^\d{15,25}$/.test(ref || '')) return { guildId, channelId: null, messageId: ref };
-  return null;
-}
+const { parseMessageRef } = require('../../utils/time');
 
 function quoteEmbed(quote, author, quoter, channelId) {
   return new EmbedBuilder()
@@ -31,7 +24,8 @@ module.exports = {
   async execute(interaction) {
     const ephemeral = await ephemeralReplies(interaction.guildId);
     if (!db.isEnabled()) return interaction.reply({ephemeral, embeds: [errorEmbed('Database unavailable', 'Quotes need MySQL.')] });
-    const ref = parseMessageRef(interaction.options.getString('message'), interaction.guildId);
+    // Quote's old copy accepted 15-25 digit bare IDs (others: 17-20).
+    const ref = parseMessageRef(interaction.options.getString('message'), interaction.guildId, { minIdLength: 15, maxIdLength: 25 });
     if (!ref) return interaction.reply({ephemeral, embeds: [errorEmbed('Invalid message', 'Give a message ID or a full Discord message link.')] });
     if (ref.guildId !== interaction.guildId) return interaction.reply({ephemeral, embeds: [errorEmbed('Different server', 'You can only quote messages from this server.')] });
     const channel = ref.channelId

@@ -2,6 +2,7 @@
 // the client is ready. Separate from ready.js so premium features don't
 // touch the core startup path.
 const { Events } = require('discord.js');
+const { makeSafeStart } = require('../utils/safeStart');
 const { startScheduler } = require('../utils/scheduler');
 const { startPresence } = require('../utils/presence');
 const { startBirthdayChecker } = require('../utils/birthdays');
@@ -24,19 +25,8 @@ const { runStartupSweep } = require('../utils/startupSweep');
 const { startTempVcSweep } = require('../utils/tempvc');
 const { postChangelogsOnStartup } = require('../utils/changelogPoster');
 
-// 2.0.0 (M-05): each starter runs in its own try/catch — one failing
-// subsystem must not skip the remaining starters or reject the whole
-// ClientReady handler.
-function safeStart(name, fn) {
-  try {
-    const result = fn();
-    if (result && typeof result.catch === 'function') {
-      result.catch((err) => console.error(`[premiumReady] ${name} failed:`, err?.message || err));
-    }
-  } catch (err) {
-    console.error(`[premiumReady] ${name} failed:`, err?.message || err);
-  }
-}
+// 2.0.0 (M-05): shared startup guard — see utils/safeStart.js.
+const safeStart = makeSafeStart('premiumReady');
 
 module.exports = {
   name: Events.ClientReady,

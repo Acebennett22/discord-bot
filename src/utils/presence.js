@@ -14,6 +14,7 @@ const fs = require('fs');
 const path = require('path');
 const db = require('./database');
 const config = require('./config');
+const { formatUptime } = require('./time');
 
 const CONFIG_PATH = path.join(__dirname, '..', '..', 'config.json');
 const PKG_PATH = path.join(__dirname, '..', '..', 'package.json');
@@ -62,16 +63,6 @@ function loadActivities() {
   return normalizeActivities(config.presence?.activities);
 }
 
-function formatUptime(ms) {
-  const s = Math.floor(ms / 1000);
-  const d = Math.floor(s / 86400);
-  const h = Math.floor((s % 86400) / 3600);
-  const m = Math.floor((s % 3600) / 60);
-  if (d > 0) return `${d}d ${h}h`;
-  if (h > 0) return `${h}h ${m}m`;
-  return `${m}m`;
-}
-
 async function getStats(client) {
   let guilds = client.guilds.cache.size;
   let users = client.guilds.cache.reduce((a, g) => a + (g.memberCount || 0), 0);
@@ -89,7 +80,7 @@ async function getStats(client) {
     guilds,
     users,
     commands: client.commands?.size ?? 0,
-    uptime: formatUptime(client.uptime || 0),
+    uptime: formatUptime(client.uptime || 0, { style: 'compact' }),
     version: getVersion(),
   };
 }

@@ -1,6 +1,7 @@
 const { SlashCommandBuilder, PermissionFlagsBits } = require('discord.js');
 const { successEmbed, errorEmbed, infoEmbed } = require('../../utils/embeds');
-const { parseDuration, grantTempRole, getActiveTempRoles, removeTempRole } = require('../../utils/tempRoles');
+const { grantTempRole, getActiveTempRoles, removeTempRole } = require('../../utils/tempRoles');
+const { parseDuration } = require('../../utils/time');
 const db = require('../../utils/database');
 const { ephemeralReplies } = require('../../utils/ephemeral');
 
@@ -31,7 +32,8 @@ module.exports = {
     if (sub === 'give') {
       const user = interaction.options.getUser('user');
       const role = interaction.options.getRole('role');
-      const ms = parseDuration(interaction.options.getString('duration'));
+      // Temp roles cap at 365 days (the old tempRoles copy's limit).
+      const ms = parseDuration(interaction.options.getString('duration'), { maxMs: 365 * 86_400_000 });
       if (!ms) return interaction.reply({ephemeral, embeds: [errorEmbed('Invalid duration', 'Use a duration like 24h or 7d (up to 365 days).')] });
       const member = await interaction.guild.members.fetch(user.id).catch(() => null);
       if (!member) return interaction.reply({ephemeral, embeds: [errorEmbed('Member not found', 'That user is not in this server.')] });

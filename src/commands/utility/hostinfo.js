@@ -5,6 +5,7 @@ const { infoEmbed, errorEmbed } = require('../../utils/embeds');
 const { requireOwner } = require('../../utils/ownerCheck');
 const { logWarn } = require('../../utils/errorLogger');
 const { ephemeralReplies } = require('../../utils/ephemeral');
+const { formatUptime } = require('../../utils/time');
 
 // Owner-only: host specs are sensitive (no hostname, IPs, paths or usernames).
 // Every stat is read defensively — one unreadable stat shows as
@@ -15,19 +16,6 @@ function formatBytes(bytes) {
   const gb = bytes / 1024 ** 3;
   if (gb >= 1) return `${gb.toFixed(2)} GB`;
   return `${(bytes / 1024 ** 2).toFixed(1)} MB`;
-}
-
-function formatUptime(ms) {
-  if (typeof ms !== 'number' || !Number.isFinite(ms) || ms < 0) return 'unavailable';
-  const s = Math.floor(ms / 1000);
-  const d = Math.floor(s / 86400);
-  const h = Math.floor((s % 86400) / 3600);
-  const m = Math.floor((s % 3600) / 60);
-  const parts = [];
-  if (d) parts.push(`${d}d`);
-  if (h || d) parts.push(`${h}h`);
-  parts.push(`${m}m`);
-  return parts.join(' ');
 }
 
 function safe(label, fn) {
@@ -94,7 +82,7 @@ module.exports = {
     const shardId = interaction.client.shard?.ids?.[0];
     const runtimeLine = safe('runtime', () => {
       const uptime = interaction.client.uptime ?? process.uptime() * 1000;
-      return `Node.js ${process.version}\nBot uptime: ${formatUptime(uptime)} · Shard: ${shardId ?? 'unsharded'} · PID: ${process.pid}`;
+      return `Node.js ${process.version}\nBot uptime: ${formatUptime(uptime, { style: 'host', invalid: 'unavailable' })} · Shard: ${shardId ?? 'unsharded'} · PID: ${process.pid}`;
     });
 
     return interaction.reply({ephemeral,

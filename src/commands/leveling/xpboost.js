@@ -3,13 +3,7 @@ const { successEmbed, errorEmbed, infoEmbed } = require('../../utils/embeds');
 const { getActiveBoost, startBoost, stopBoost } = require('../../utils/leveling');
 const db = require('../../utils/database');
 const { ephemeralReplies } = require('../../utils/ephemeral');
-
-function parseDuration(str) {
-  const m = /^(\d+)([smhd])$/.exec(String(str || '').trim().toLowerCase());
-  if (!m) return null;
-  const mult = { s: 1000, m: 60_000, h: 3_600_000, d: 86_400_000 }[m[2]];
-  return parseInt(m[1], 10) * mult;
-}
+const { parseDuration } = require('../../utils/time');
 
 module.exports = {
   data: new SlashCommandBuilder()

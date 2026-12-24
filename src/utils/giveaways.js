@@ -4,14 +4,6 @@ const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('
 const db = require('./database');
 const { successEmbed } = require('./embeds');
 
-function parseDuration(str) {
-  const m = /^(\d+)([smhd])$/.exec(String(str).trim().toLowerCase());
-  if (!m) return null;
-  const n = parseInt(m[1], 10);
-  const mult = { s: 1000, m: 60_000, h: 3_600_000, d: 86_400_000 }[m[2]];
-  return n * mult;
-}
-
 function giveawayEmbed(giveaway, entrants = 0, hasBoosterRole = false) {
   const reqs = [
     giveaway.required_role_id ? `Requires the <@&${giveaway.required_role_id}> role` : null,
@@ -197,4 +189,4 @@ function startGiveawayChecker(client) {
   setInterval(() => checkEndedGiveaways(client).catch(() => {}), 30_000);
 }
 
-module.exports = { parseDuration, giveawayEmbed, enterRow, pickWinners, pickWeightedWinners, computeBonusEntries, recordBonusEntry, getEntryWeights, getGiveawayWinners, recordGiveawayWinners, endGiveaway, checkEndedGiveaways, startGiveawayChecker };
+module.exports = { giveawayEmbed, enterRow, pickWinners, pickWeightedWinners, computeBonusEntries, recordBonusEntry, getEntryWeights, getGiveawayWinners, recordGiveawayWinners, endGiveaway, checkEndedGiveaways, startGiveawayChecker };

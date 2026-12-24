@@ -1,6 +1,7 @@
 const { SlashCommandBuilder, PermissionFlagsBits } = require('discord.js');
 const { successEmbed, errorEmbed } = require('../../utils/embeds');
-const { parseDuration, getExpiry, recordTempban, getActiveTempban } = require('../../utils/tempban');
+const { getExpiry, recordTempban, getActiveTempban } = require('../../utils/tempban');
+const { parseDuration } = require('../../utils/time');
 const { ephemeralReplies } = require('../../utils/ephemeral');
 
 module.exports = {
@@ -19,7 +20,7 @@ module.exports = {
     const reason = interaction.options.getString('reason') || 'No reason given';
     const deleteDays = interaction.options.getInteger('delete_days') || 0;
 
-    const ms = parseDuration(durationStr);
+    const ms = parseDuration(durationStr, { units: 'smhdw' });
     if (ms === null) {
       return interaction.reply({ephemeral, embeds: [errorEmbed('Tempban failed', 'Invalid duration. Use a number plus a unit, e.g. `12h`, `7d`, `2w`, `30d`.')] });
     }

@@ -1,7 +1,8 @@
 const { SlashCommandBuilder, PermissionFlagsBits } = require('discord.js');
 const { successEmbed, errorEmbed, infoEmbed } = require('../../utils/embeds');
 const db = require('../../utils/database');
-const { parseDuration, giveawayEmbed, enterRow, endGiveaway } = require('../../utils/giveaways');
+const { giveawayEmbed, enterRow, endGiveaway } = require('../../utils/giveaways');
+const { parseDuration } = require('../../utils/time');
 
 module.exports = {
   data: new SlashCommandBuilder()

@@ -4,14 +4,6 @@
 const db = require('./database');
 const { logWarn } = require('./errorLogger');
 
-function parseDuration(str) {
-  const m = /^(\d+)([smhd])$/.exec(String(str || '').trim().toLowerCase());
-  if (!m) return null;
-  const mult = { s: 1000, m: 60_000, h: 3_600_000, d: 86_400_000 }[m[2]];
-  const ms = parseInt(m[1], 10) * mult;
-  return ms > 0 && ms <= 365 * 86_400_000 ? ms : null;
-}
-
 function botCanManageRole(guild, role) {
   const botMember = guild.members.me;
   if (!botMember) return { ok: false, reason: 'The bot is not in this server.' };
@@ -70,4 +62,4 @@ async function getActiveTempRoles(guildId) {
   return await db.query('SELECT * FROM temp_roles WHERE guild_id = ? AND removed = 0 AND expires_at > NOW() ORDER BY expires_at', [guildId]) || [];
 }
 
-module.exports = { parseDuration, botCanManageRole, grantTempRole, removeTempRole, checkExpiredTempRoles, startTempRoleChecker, getActiveTempRoles };
+module.exports = { botCanManageRole, grantTempRole, removeTempRole, checkExpiredTempRoles, startTempRoleChecker, getActiveTempRoles };
