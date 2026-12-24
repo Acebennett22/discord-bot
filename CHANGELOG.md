@@ -6,6 +6,25 @@ in `package.json` is the source of truth for the current release — every
 version below must match a `package.json` version, and the dashboard
 `/version` page renders from this file.
 
+## [3.2.4] - 2026-12-24
+
+### Fixed — role panels in read-only channels
+- `/reactionroles setup` and `/role menu create` in a read-only
+  channel (@everyone denied Send Messages, no allow overwrite for
+  the bot's role) returned the generic "Something went wrong
+  running that command" — the channel deny blocks the bot too, so
+  posting the panel threw Missing Permissions. Both commands now
+  check the bot's effective View Channel / Send Messages / Embed
+  Links permissions in the target channel first and reply naming
+  what is missing and how to grant it. Role-menu create checks
+  before its database insert (and rolls the menu back if posting
+  still fails), so no orphan menu is left behind; reaction-roles
+  setup likewise reports a refused panel/button update instead of
+  the generic error. Deploy: `git pull`, restart the bot (no
+  command-definition change, no `npm run deploy` needed). To use
+  the panels in a read-only channel, grant the bot's role View
+  Channel, Send Messages, and Embed Links there.
+
 ## [3.2.3] - 2026-12-24
 
 ### Changed — wording cleanup

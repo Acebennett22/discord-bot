@@ -3,6 +3,7 @@ const { successEmbed, errorEmbed, infoEmbed } = require('../../utils/embeds');
 const db = require('../../utils/database');
 const menus = require('../../utils/roleMenus');
 const { ephemeralReplies } = require('../../utils/ephemeral');
+const { missingPanelPermissions, panelChannelError } = require('../../utils/panelChannel');
 
 module.exports = {
   data: new SlashCommandBuilder()
@@ -47,9 +48,20 @@ module.exports = {
       const title = interaction.options.getString('title');
       const description = interaction.options.getString('description');
       const channel = interaction.options.getChannel('channel') || interaction.channel;
+      // 3.2.4: check before the DB insert — a read-only target channel
+      // blocks the bot too, and the old order left an orphan menu row
+      // behind when channel.send() threw into the generic error.
+      const missing = missingPanelPermissions(channel, interaction.guild?.members?.me);
+      if (missing.length) return interaction.reply({ephemeral, embeds: [errorEmbed('Cannot post there', panelChannelError(channel, missing))] });
       const menuId = await menus.createMenu(interaction.guildId, channel.id, title, description);
       if (!menuId) return interaction.reply({ephemeral, embeds: [errorEmbed('Could not create menu', 'The database insert failed — try again.')] });
-      const posted = await channel.send({ embeds: [infoEmbed(`🎭 ${title}`, `${description || 'Pick a role from the menu below — select it again to remove it.'}\n\n*No roles yet — add some with /role menu add.*`)] });
+      let posted;
+      try {
+        posted = await channel.send({ embeds: [infoEmbed(`🎭 ${title}`, `${description || 'Pick a role from the menu below — select it again to remove it.'}\n\n*No roles yet — add some with /role menu add.*`)] });
+      } catch (err) {
+        await menus.deleteMenu(interaction.guildId, menuId).catch(() => {});
+        return interaction.reply({ephemeral, embeds: [errorEmbed('Cannot post there', `Discord refused the menu message in <#${channel.id}> (${err.message || 'unknown error'}), so the menu was not kept. Check my View Channel, Send Messages, and Embed Links permissions in that channel, then try again.`)] });
+      }
       await menus.updateMenuMessage(menuId, posted.id);
       return interaction.reply({ephemeral, embeds: [successEmbed('Role menu created', `🎭 Menu **#${menuId} — ${title}** posted in <#${channel.id}>. Add options with /role menu add (menu_id ${menuId}).`)] });
     }
