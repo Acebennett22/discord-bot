@@ -607,29 +607,50 @@
 
       <h2>Member growth — last <%= aDays %> days</h2>
       <% if (!analyticsData.memberChart.dots.length) { %><p class="muted">No member-count snapshots yet — the first one lands within an hour of the bot starting.</p><% } else { %>
-        <svg class="analytics-chart" viewBox="0 0 720 180" role="img" aria-label="Member count over the last <%= aDays %> days, from <%= aSummary.memberStart ?? 'unknown' %> to <%= aSummary.memberEnd ?? 'unknown' %>">
+        <figure class="chart-wrap">
+        <svg class="analytics-chart" viewBox="0 0 720 180" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Member count over the last <%= aDays %> days, from <%= aSummary.memberStart ?? 'unknown' %> to <%= aSummary.memberEnd ?? 'unknown' %>">
+          <% analyticsData.memberChart.ticks.forEach(t => { %><line class="chart-grid" x1="<%= analyticsData.memberChart.plot.left %>" x2="<%= analyticsData.memberChart.plot.right %>" y1="<%= t.y %>" y2="<%= t.y %>"></line><text class="chart-axis-label" x="<%= analyticsData.memberChart.plot.left - 6 %>" y="<%= t.y %>" text-anchor="end" dominant-baseline="middle"><%= t.label %></text><% }); %>
+          <line class="chart-axis" x1="<%= analyticsData.memberChart.plot.left %>" x2="<%= analyticsData.memberChart.plot.left %>" y1="<%= analyticsData.memberChart.plot.top %>" y2="<%= analyticsData.memberChart.plot.bottom %>"></line>
+          <line class="chart-axis" x1="<%= analyticsData.memberChart.plot.left %>" x2="<%= analyticsData.memberChart.plot.right %>" y1="<%= analyticsData.memberChart.plot.bottom %>" y2="<%= analyticsData.memberChart.plot.bottom %>"></line>
+          <text class="chart-axis-label" x="<%= analyticsData.memberChart.plot.left %>" y="172" text-anchor="start"><%= analyticsData.daily[0].date %></text>
+          <text class="chart-axis-label" x="<%= analyticsData.memberChart.plot.right %>" y="172" text-anchor="end"><%= analyticsData.daily[analyticsData.daily.length - 1].date %></text>
           <polyline points="<%= analyticsData.memberChart.points %>" fill="none" stroke="#57f287" stroke-width="2"></polyline>
           <% analyticsData.memberChart.dots.forEach(dot => { %><circle cx="<%= dot.x %>" cy="<%= dot.y %>" r="2.5" fill="#57f287"><title><%= analyticsData.daily[dot.index].date %>: <%= dot.value %> members<%= analyticsData.daily[dot.index].memberCountKnown ? '' : ' (carried forward — no snapshot that day)' %></title></circle><% }); %>
         </svg>
-        <p class="muted"><%= analyticsData.daily[0].date %> → <%= analyticsData.daily[analyticsData.daily.length - 1].date %> · low <%= analyticsData.memberChart.min %> · high <%= analyticsData.memberChart.max %></p>
+        <figcaption class="chart-legend muted"><span>low <%= analyticsData.memberChart.min %></span><span>high <%= analyticsData.memberChart.max %></span></figcaption>
+        </figure>
       <% } %>
 
       <h2>Messages &amp; commands per day</h2>
       <% if (!aSummary.messages && !aSummary.commands) { %><p class="muted">No messages or commands recorded in this range yet.</p><% } else { %>
-        <svg class="analytics-chart" viewBox="0 0 720 180" role="img" aria-label="Messages and commands per day for the last <%= aDays %> days">
+        <figure class="chart-wrap">
+        <svg class="analytics-chart" viewBox="0 0 720 180" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Messages and commands per day for the last <%= aDays %> days">
+          <% analyticsData.activityChart.ticks.forEach(t => { %><line class="chart-grid" x1="<%= analyticsData.activityChart.plot.left %>" x2="<%= analyticsData.activityChart.plot.right %>" y1="<%= t.y %>" y2="<%= t.y %>"></line><text class="chart-axis-label" x="<%= analyticsData.activityChart.plot.left - 6 %>" y="<%= t.y %>" text-anchor="end" dominant-baseline="middle"><%= t.label %></text><% }); %>
+          <line class="chart-axis" x1="<%= analyticsData.activityChart.plot.left %>" x2="<%= analyticsData.activityChart.plot.left %>" y1="<%= analyticsData.activityChart.plot.top %>" y2="<%= analyticsData.activityChart.plot.bottom %>"></line>
+          <line class="chart-axis" x1="<%= analyticsData.activityChart.plot.left %>" x2="<%= analyticsData.activityChart.plot.right %>" y1="<%= analyticsData.activityChart.plot.bottom %>" y2="<%= analyticsData.activityChart.plot.bottom %>"></line>
+          <text class="chart-axis-label" x="<%= analyticsData.activityChart.plot.left %>" y="172" text-anchor="start"><%= analyticsData.daily[0].date %></text>
+          <text class="chart-axis-label" x="<%= analyticsData.activityChart.plot.right %>" y="172" text-anchor="end"><%= analyticsData.daily[analyticsData.daily.length - 1].date %></text>
           <% analyticsData.activityChart.groups[0].forEach(bar => { %><rect x="<%= bar.x %>" y="<%= bar.y %>" width="<%= bar.width %>" height="<%= bar.height %>" fill="#5865f2"><title><%= analyticsData.daily[bar.index].date %>: <%= bar.value %> messages</title></rect><% }); %>
           <% analyticsData.activityChart.groups[1].forEach(bar => { %><rect x="<%= bar.x %>" y="<%= bar.y %>" width="<%= bar.width %>" height="<%= bar.height %>" fill="#fee75c"><title><%= analyticsData.daily[bar.index].date %>: <%= bar.value %> commands</title></rect><% }); %>
         </svg>
-        <p class="muted"><span class="legend-swatch" style="background:#5865f2"></span> messages · <span class="legend-swatch" style="background:#fee75c"></span> commands<% if (aSummary.peakMessagesDay) { %> · busiest message day <%= aSummary.peakMessagesDay.date %> (<%= aSummary.peakMessagesDay.messages_count %>)<% } %><% if (aSummary.peakCommandsDay) { %> · busiest command day <%= aSummary.peakCommandsDay.date %> (<%= aSummary.peakCommandsDay.commands_count %>)<% } %></p>
+        <figcaption class="chart-legend muted"><span class="legend-item"><span class="legend-swatch" style="background:#5865f2"></span>messages</span><span class="legend-item"><span class="legend-swatch" style="background:#fee75c"></span>commands</span><% if (aSummary.peakMessagesDay) { %><span>busiest message day <%= aSummary.peakMessagesDay.date %> (<%= aSummary.peakMessagesDay.messages_count %>)</span><% } %><% if (aSummary.peakCommandsDay) { %><span>busiest command day <%= aSummary.peakCommandsDay.date %> (<%= aSummary.peakCommandsDay.commands_count %>)</span><% } %></figcaption>
+        </figure>
       <% } %>
 
       <h2>Joins &amp; leaves per day</h2>
       <% if (!aSummary.joins && !aSummary.leaves) { %><p class="muted">No joins or tracked leaves in this range.</p><% } else { %>
-        <svg class="analytics-chart" viewBox="0 0 720 120" role="img" aria-label="Joins and leaves per day for the last <%= aDays %> days">
+        <figure class="chart-wrap">
+        <svg class="analytics-chart" viewBox="0 0 720 120" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Joins and leaves per day for the last <%= aDays %> days">
+          <% analyticsData.joinsChart.ticks.forEach(t => { %><line class="chart-grid" x1="<%= analyticsData.joinsChart.plot.left %>" x2="<%= analyticsData.joinsChart.plot.right %>" y1="<%= t.y %>" y2="<%= t.y %>"></line><text class="chart-axis-label" x="<%= analyticsData.joinsChart.plot.left - 6 %>" y="<%= t.y %>" text-anchor="end" dominant-baseline="middle"><%= t.label %></text><% }); %>
+          <line class="chart-axis" x1="<%= analyticsData.joinsChart.plot.left %>" x2="<%= analyticsData.joinsChart.plot.left %>" y1="<%= analyticsData.joinsChart.plot.top %>" y2="<%= analyticsData.joinsChart.plot.bottom %>"></line>
+          <line class="chart-axis" x1="<%= analyticsData.joinsChart.plot.left %>" x2="<%= analyticsData.joinsChart.plot.right %>" y1="<%= analyticsData.joinsChart.plot.bottom %>" y2="<%= analyticsData.joinsChart.plot.bottom %>"></line>
+          <text class="chart-axis-label" x="<%= analyticsData.joinsChart.plot.left %>" y="112" text-anchor="start"><%= analyticsData.daily[0].date %></text>
+          <text class="chart-axis-label" x="<%= analyticsData.joinsChart.plot.right %>" y="112" text-anchor="end"><%= analyticsData.daily[analyticsData.daily.length - 1].date %></text>
           <% analyticsData.joinsChart.groups[0].forEach(bar => { %><rect x="<%= bar.x %>" y="<%= bar.y %>" width="<%= bar.width %>" height="<%= bar.height %>" fill="#57f287"><title><%= analyticsData.daily[bar.index].date %>: +<%= bar.value %> joins</title></rect><% }); %>
           <% analyticsData.joinsChart.groups[1].forEach(bar => { %><rect x="<%= bar.x %>" y="<%= bar.y %>" width="<%= bar.width %>" height="<%= bar.height %>" fill="#ed4245"><title><%= analyticsData.daily[bar.index].date %>: −<%= bar.value %> leaves</title></rect><% }); %>
         </svg>
-        <p class="muted"><span class="legend-swatch" style="background:#57f287"></span> joins · <span class="legend-swatch" style="background:#ed4245"></span> leaves</p>
+        <figcaption class="chart-legend muted"><span class="legend-item"><span class="legend-swatch" style="background:#57f287"></span>joins</span><span class="legend-item"><span class="legend-swatch" style="background:#ed4245"></span>leaves</span></figcaption>
+        </figure>
       <% } %>
     <% } %>
     <h2>Top channels (<%= aDays %> days)</h2>

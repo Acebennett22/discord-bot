@@ -156,6 +156,34 @@ describe('SVG chart geometry', () => {
     assert.ok(groups[0][0].x < groups[1][0].x, 'second series sits right of the first in each group');
   });
 
+  test('default geometry keeps dots, bars and tick labels inside the viewBox', () => {
+    for (const days of [7, 30, 90]) {
+      const values = Array.from({ length: days }, (_, i) => (i * 137) % 5000);
+      const line = analytics.svgLine(values);
+      for (const d of line.dots) {
+        assert.ok(d.x - 2.5 >= 0 && d.x + 2.5 <= 720, `dot x in bounds (${days}d)`);
+        assert.ok(d.y - 2.5 >= 0 && d.y + 2.5 <= 180, `dot y in bounds (${days}d)`);
+      }
+      assert.ok(line.plot.left >= 40, 'left gutter reserved for tick labels');
+      assert.ok(180 - line.plot.bottom >= 20, 'bottom gutter reserved for date labels');
+      const bars = analytics.svgBarGroups([values, values.map((v) => v / 2)], { height: 120 });
+      for (const bar of bars.groups.flat()) {
+        assert.ok(bar.x >= bars.plot.left && bar.x + bar.width <= bars.plot.right + 0.1);
+        assert.ok(bar.y >= bars.plot.top && bar.y + bar.height <= bars.plot.bottom + 0.1);
+      }
+      for (const t of [...line.ticks, ...bars.ticks]) {
+        assert.ok(t.y >= 0 && t.y <= 180);
+        assert.ok(t.label.length <= 6, `tick label stays short: ${t.label}`);
+      }
+    }
+  });
+
+  test('tick labels compact big counts', () => {
+    assert.equal(analytics.chartTickLabel(950), '950');
+    assert.equal(analytics.chartTickLabel(12345), '12.3k');
+    assert.equal(analytics.chartTickLabel(3400000), '3.4M');
+  });
+
   test('all-zero bars stay flat instead of NaN', () => {
     const { groups, max } = analytics.svgBarGroups([
       [0, 0],

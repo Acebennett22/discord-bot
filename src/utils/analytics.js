@@ -265,51 +265,110 @@ function mergeChannelActivity(messageRows, commandRows, limit = 10) {
 
 // Inline-SVG geometry (no chart library). Values may contain nulls
 // (unknown member counts) — line points skip them, bars render 0.
-function svgLine(values, { width = 720, height = 180, padding = 8 } = {}) {
+//
+// The default padding reserves room INSIDE the viewBox for axis info:
+// y-axis tick labels on the left, date labels along the bottom, and
+// headroom at the top/right so line dots (r=2.5, stroke 2) and the
+// tallest bar never touch — let alone cross — the chart border.
+// `padding` may still be a single number (uniform, used by tests) or
+// a { top, right, bottom, left } object.
+const CHART_PADDING = { top: 14, right: 14, bottom: 26, left: 52 };
+
+function chartPlot(width, height, padding) {
+  const p =
+    padding == null
+      ? CHART_PADDING
+      : typeof padding === 'number'
+        ? { top: padding, right: padding, bottom: padding, left: padding }
+        : { ...CHART_PADDING, ...padding };
+  const left = Math.min(Math.max(0, p.left), width);
+  const top = Math.min(Math.max(0, p.top), height);
+  const right = Math.max(left, width - Math.max(0, p.right));
+  const bottom = Math.max(top, height - Math.max(0, p.bottom));
+  return { left, top, right, bottom, width: right - left, height: bottom - top };
+}
+
+// Short tick labels ("950", "1.2k", "3.4M") so a big count can never
+// outgrow the reserved left gutter and spill outside the chart.
+function chartTickLabel(value) {
+  const v = Number(value) || 0;
+  const abs = Math.abs(v);
+  const trim = (n) => String(Math.round(n * 10) / 10).replace(/\.0$/, '');
+  if (abs >= 1e9) return `${trim(v / 1e9)}B`;
+  if (abs >= 1e6) return `${trim(v / 1e6)}M`;
+  if (abs >= 1e4) return `${trim(v / 1e3)}k`;
+  return String(Math.round(v));
+}
+
+function yTicks(plot, min, max) {
+  const mid = min + (max - min) / 2;
+  return [max, mid, min].map((value) => ({
+    value,
+    label: chartTickLabel(value),
+    y: Math.round((plot.bottom - ((value - min) / (max - min || 1)) * plot.height) * 10) / 10,
+  }));
+}
+
+function svgLine(values, { width = 720, height = 180, padding } = {}) {
+  const plot = chartPlot(width, height, padding);
   const present = (values || []).filter((v) => v != null && Number.isFinite(Number(v))).map(Number);
-  if (!present.length) return { points: '', dots: [], min: 0, max: 0 };
+  if (!present.length)
+    return { points: '', dots: [], min: 0, max: 0, plot, ticks: yTicks(plot, 0, 1) };
   let min = Math.min(...present);
   let max = Math.max(...present);
   if (min === max) {
     min = Math.max(0, min - 1);
     max += 1;
   }
-  const innerW = width - padding * 2;
-  const innerH = height - padding * 2;
-  const stepX = values.length > 1 ? innerW / (values.length - 1) : 0;
+  const stepX = values.length > 1 ? plot.width / (values.length - 1) : 0;
   const dots = [];
   values.forEach((v, i) => {
     if (v == null || !Number.isFinite(Number(v))) return;
-    const x = Math.round((padding + i * stepX) * 10) / 10;
-    const y = Math.round((padding + innerH - ((Number(v) - min) / (max - min)) * innerH) * 10) / 10;
+    const x = Math.round((plot.left + i * stepX) * 10) / 10;
+    const y =
+      Math.round((plot.bottom - ((Number(v) - min) / (max - min)) * plot.height) * 10) / 10;
     dots.push({ x, y, value: Number(v), index: i });
   });
-  return { points: dots.map((d) => `${d.x},${d.y}`).join(' '), dots, min, max };
+  return {
+    points: dots.map((d) => `${d.x},${d.y}`).join(' '),
+    dots,
+    min,
+    max,
+    plot,
+    ticks: yTicks(plot, min, max),
+  };
 }
 
-function svgBarGroups(seriesList, { width = 720, height = 180, padding = 8, gap = 2 } = {}) {
+function svgBarGroups(seriesList, { width = 720, height = 180, padding, gap = 2 } = {}) {
+  const plot = chartPlot(width, height, padding);
   const lists = (seriesList || []).map((s) => (s || []).map((v) => num(v)));
   const count = Math.max(0, ...lists.map((s) => s.length));
   const max = Math.max(0, ...lists.flat());
-  if (!count) return { groups: lists.map(() => []), max: 0 };
-  const innerW = width - padding * 2;
-  const innerH = height - padding * 2;
-  const groupW = innerW / count;
+  if (!count) return { groups: lists.map(() => []), max: 0, plot, ticks: yTicks(plot, 0, 1) };
+  const groupW = plot.width / count;
   const barW = Math.max(1, (groupW - gap) / Math.max(1, lists.length));
   const groups = lists.map((values, seriesIndex) =>
     values.map((value, i) => {
-      const h = max ? (value / max) * innerH : 0;
+      const h = max ? (value / max) * plot.height : 0;
       return {
-        x: Math.round((padding + i * groupW + seriesIndex * barW) * 10) / 10,
-        y: Math.round((padding + innerH - h) * 10) / 10,
-        width: Math.round(Math.max(1, barW - 1) * 10) / 10,
+        x: Math.round((plot.left + i * groupW + seriesIndex * barW) * 10) / 10,
+        y: Math.round((plot.bottom - h) * 10) / 10,
+        // Clamp to the plot's right edge: at 90 days barW floors at 1
+        // and the last bars could otherwise cross the border.
+        width:
+          Math.round(
+            Math.max(
+              0,
+              Math.min(Math.max(1, barW - 1), plot.right - (plot.left + i * groupW + seriesIndex * barW)),
+            ) * 10,
+          ) / 10,
         height: Math.round(h * 10) / 10,
         value,
         index: i,
       };
     }),
   );
-  return { groups, max };
+  return { groups, max, plot, ticks: yTicks(plot, 0, Math.max(max, 1)) };
 }
 
 // --- Reads ----------------------------------------------------------------
@@ -438,5 +497,6 @@ module.exports = {
   mergeChannelActivity,
   svgLine,
   svgBarGroups,
+  chartTickLabel,
   clampDays,
 };
