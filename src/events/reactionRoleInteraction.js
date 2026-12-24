@@ -7,7 +7,7 @@
 // requirements.
 const { Events } = require('discord.js');
 const { isBlacklisted } = require('../utils/blacklist');
-const { getMappings, isMessageEnabled, exclusiveRemovals } = require('../utils/reactionRoles');
+const { getMappings, isMessageEnabled, exclusiveRemovals, buildRows, roleNameResolverFromGuild, panelEmbedFromExisting } = require('../utils/reactionRoles');
 const { successEmbed, errorEmbed } = require('../utils/embeds');
 const { getRank } = require('../utils/leveling');
 const { ephemeralReplies } = require('../utils/ephemeral');
@@ -47,6 +47,7 @@ module.exports = {
       return interaction.reply({ephemeral, embeds: [errorEmbed('Paused', 'Reaction roles are paused on this message right now.')] });
     }
     const mappings = await getMappings(interaction.message.id);
+    selfHealPanel(interaction, mappings);
     const mapping = mappings.find((m) => m.role_id === roleId);
     if (!mapping) return interaction.reply({ephemeral, embeds: [errorEmbed('Unavailable', 'That role is no longer available on this message.')] });
     const role = interaction.guild.roles.cache.get(roleId);
@@ -74,3 +75,18 @@ module.exports = {
     return interaction.reply({ embeds: [successEmbed('Role added', `➕ You now have the **${role.name}** role!${note}`)], ephemeral });
   },
 };
+
+// Panels posted before 3.2.5 have no embed fields — restyle them in
+// place on first click after deploy. Fire-and-forget.
+function selfHealPanel(interaction, mappings) {
+  const embed = interaction.message?.embeds?.[0];
+  if (!embed || embed.fields?.length) return;
+  (async () => {
+    await interaction.message.edit({
+      embeds: [panelEmbedFromExisting(embed, mappings, null, {
+        fallbackIconUrl: interaction.guild?.members?.me?.displayAvatarURL?.() || undefined,
+      })],
+      components: await buildRows(interaction.message.id, roleNameResolverFromGuild(interaction.guild)),
+    });
+  })().catch(() => {});
+}

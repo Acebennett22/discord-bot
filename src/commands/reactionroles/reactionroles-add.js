@@ -1,7 +1,7 @@
 const { SlashCommandBuilder, PermissionFlagsBits } = require('discord.js');
 const { successEmbed, errorEmbed } = require('../../utils/embeds');
 const db = require('../../utils/database');
-const { buildRows, roleNameResolverFromGuild } = require('../../utils/reactionRoles');
+const { buildRows, roleNameResolverFromGuild, getMappings, panelEmbedFromExisting } = require('../../utils/reactionRoles');
 const { ephemeralReplies } = require('../../utils/ephemeral');
 
 module.exports = {
@@ -40,7 +40,13 @@ module.exports = {
     if (error) return interaction.reply({ephemeral, embeds: [errorEmbed('Could not save pair', `The database refused the reaction-role pair: ${error.sqlMessage || error.message}`)] });
     const channel = interaction.guild.channels.cache.get(channelId) || await interaction.guild.channels.fetch(channelId).catch(() => null);
     const msg = channel ? await channel.messages.fetch(messageId).catch(() => null) : null;
-    if (msg) await msg.edit({ components: await buildRows(messageId, roleNameResolverFromGuild(interaction.guild)) }).catch(() => {});
+    if (msg) {
+      const mappings = await getMappings(messageId);
+      await msg.edit({
+        embeds: [panelEmbedFromExisting(msg.embeds?.[0], mappings, null, panelOpts(interaction))],
+        components: await buildRows(messageId, roleNameResolverFromGuild(interaction.guild)),
+      }).catch(() => {});
+    }
     const reqs = [
       requiredRole ? `requires <@&${requiredRole.id}>` : null,
       minDays !== null && minDays !== undefined ? `requires ${minDays}+ days in server` : null,
@@ -50,3 +56,7 @@ module.exports = {
     return interaction.reply({ephemeral, embeds: [successEmbed('Pair added', `${emoji} → **${role.name}** on message ${messageId}.${reqs ? `\nRequirements: ${reqs}.` : ''}`)] });
   },
 };
+
+function panelOpts(interaction) {
+  return { fallbackIconUrl: interaction.guild?.members?.me?.displayAvatarURL?.() || undefined };
+}

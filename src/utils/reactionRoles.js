@@ -3,6 +3,7 @@
 // can't be spoofed by reacting to the wrong message.
 const { ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
 const db = require('./database');
+const { buildReactionRoleEmbed, stripPanelList, PANEL_COLOR } = require('./rolePanelEmbed');
 
 function emojiLabel(emoji) {
   // Custom emoji <:name:id> -> show name; unicode -> itself.
@@ -283,12 +284,40 @@ async function deleteMappingRow({ guildId, messageId, emoji }) {
 // `guildId` lets the dashboard's REST adapter resolve role names for the
 // labels (1.15.36); without it (or without listGuildRoles on the adapter)
 // buttons fall back to role-ID labels instead of failing.
+// Rebuild a panel's embed from its stored mappings (3.2.5), keeping
+// the admin's title/intro (and a custom color if they set one via the
+// dashboard) while the role list, brand styling, logo thumbnail, and
+// footer are regenerated. `existing` is the live embed (REST JSON or
+// a discord.js Embed — both expose title/description/color).
+function panelEmbedFromExisting(existing, mappings, roleNames, opts = {}) {
+  const color = typeof existing?.color === 'number' && existing.color !== PANEL_COLOR
+    ? existing.color : undefined;
+  return buildReactionRoleEmbed({
+    title: existing?.title || 'Roles',
+    intro: stripPanelList(existing?.description) || undefined,
+    mappings,
+    roleNames,
+  }, { ...opts, color });
+}
+
 async function refreshMessageButtons(channelId, messageId, discord, guildId) {
   const resolver = (guildId && discord?.listGuildRoles)
     ? roleNameResolverFromRest(discord, guildId)
     : null;
   const components = (await buildRows(messageId, resolver)).map((row) => row.toJSON());
-  await discord.patchMessage(channelId, messageId, { components });
+  // Also rebuild the embed so its role list matches the buttons
+  // (3.2.5). If the live message can't be read, buttons alone still
+  // refresh — the old behavior — rather than failing the save.
+  const message = discord?.getMessage
+    ? await discord.getMessage(channelId, messageId).catch(() => null)
+    : null;
+  if (!message) {
+    await discord.patchMessage(channelId, messageId, { components });
+    return;
+  }
+  const mappings = await getMappings(messageId);
+  const embed = panelEmbedFromExisting((message.embeds || [])[0], mappings, null);
+  await discord.patchMessage(channelId, messageId, { embeds: [embed.toJSON()], components });
 }
 
 // Insert one mapping in the exact shape /reactionroles-add writes, then
@@ -552,4 +581,4 @@ async function updateReactionRoleEmbed({ channelId, messageId, title, descriptio
   return { messageId, channelId };
 }
 
-module.exports = { emojiLabel, emojiButton, exclusiveRemovals, getMappings, listGuildMappings, isMessageEnabled, buildRows, resolveEmojiInput, validateEmojiAgainstGuild, addMapping, addMappingsBatch, removeMapping, removeMappingsBatch, updateMapping, getReactionRoleEmbed, updateReactionRoleEmbed, refreshMessageButtons, roleNameResolverFromGuild, roleNameResolverFromRest };
+module.exports = { emojiLabel, emojiButton, exclusiveRemovals, panelEmbedFromExisting, getMappings, listGuildMappings, isMessageEnabled, buildRows, resolveEmojiInput, validateEmojiAgainstGuild, addMapping, addMappingsBatch, removeMapping, removeMappingsBatch, updateMapping, getReactionRoleEmbed, updateReactionRoleEmbed, refreshMessageButtons, roleNameResolverFromGuild, roleNameResolverFromRest };

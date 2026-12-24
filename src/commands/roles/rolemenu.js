@@ -4,6 +4,7 @@ const db = require('../../utils/database');
 const menus = require('../../utils/roleMenus');
 const { ephemeralReplies } = require('../../utils/ephemeral');
 const { missingPanelPermissions, panelChannelError } = require('../../utils/panelChannel');
+const { buildRoleMenuEmbed } = require('../../utils/rolePanelEmbed');
 
 module.exports = {
   data: new SlashCommandBuilder()
@@ -57,7 +58,7 @@ module.exports = {
       if (!menuId) return interaction.reply({ephemeral, embeds: [errorEmbed('Could not create menu', 'The database insert failed — try again.')] });
       let posted;
       try {
-        posted = await channel.send({ embeds: [infoEmbed(`🎭 ${title}`, `${description || 'Pick a role from the menu below — select it again to remove it.'}\n\n*No roles yet — add some with /role menu add.*`)] });
+        posted = await channel.send({ embeds: [buildRoleMenuEmbed({ title, description }, [], panelOpts(interaction))] });
       } catch (err) {
         await menus.deleteMenu(interaction.guildId, menuId).catch(() => {});
         return interaction.reply({ephemeral, embeds: [errorEmbed('Cannot post there', `Discord refused the menu message in <#${channel.id}> (${err.message || 'unknown error'}), so the menu was not kept. Check my View Channel, Send Messages, and Embed Links permissions in that channel, then try again.`)] });
@@ -105,12 +106,25 @@ module.exports = {
   },
 };
 
+function panelOpts(interaction) {
+  return { fallbackIconUrl: interaction.guild?.members?.me?.displayAvatarURL?.() || undefined };
+}
+
+// Rebuild BOTH the embed and the dropdown from the stored options
+// (3.2.5) — previously only the dropdown refreshed, so the embed kept
+// reading "No roles yet" no matter how many options were added, and
+// removing the last option left a stale dropdown behind.
 async function refreshMenuMessage(interaction, menu) {
   const channel = interaction.guild.channels.cache.get(menu.channel_id) || await interaction.guild.channels.fetch(menu.channel_id).catch(() => null);
   if (!channel || !menu.message_id) return;
   const msg = await channel.messages.fetch(menu.message_id).catch(() => null);
   if (!msg) return;
-  const items = await menus.getMenuItems(menu.id);
-  if (!items.length) return;
-  await msg.edit({ components: menus.buildMenuComponents(menu.id, items) }).catch(() => {});
+  const items = (await menus.getMenuItems(menu.id)).map((i) => ({
+    ...i,
+    role_name: interaction.guild.roles.cache.get(i.role_id)?.name || null,
+  }));
+  await msg.edit({
+    embeds: [buildRoleMenuEmbed(menu, items, panelOpts(interaction))],
+    components: items.length ? menus.buildMenuComponents(menu.id, items) : [],
+  }).catch(() => {});
 }

@@ -1,7 +1,8 @@
 const { SlashCommandBuilder, PermissionFlagsBits } = require('discord.js');
-const { successEmbed, errorEmbed, infoEmbed } = require('../../utils/embeds');
+const { successEmbed, errorEmbed } = require('../../utils/embeds');
 const db = require('../../utils/database');
-const { buildRows, roleNameResolverFromGuild } = require('../../utils/reactionRoles');
+const { buildRows, roleNameResolverFromGuild, getMappings } = require('../../utils/reactionRoles');
+const { buildReactionRoleEmbed } = require('../../utils/rolePanelEmbed');
 const { ephemeralReplies } = require('../../utils/ephemeral');
 const { missingPanelPermissions, panelChannelError } = require('../../utils/panelChannel');
 
@@ -26,13 +27,10 @@ module.exports = {
     const title = interaction.options.getString('title');
     const pairsRaw = interaction.options.getString('pairs') || '';
     const exclusive = interaction.options.getBoolean('exclusive') || false;
-    const description = interaction.options.getString('description')
-      || (exclusive
-        ? 'Pick one below — picking another switches it, and clicking your current pick again clears it.'
-        : 'Click a button below to toggle a role.');
+    const description = interaction.options.getString('description') || undefined;
     let msg;
     try {
-      msg = await channel.send({ embeds: [infoEmbed(title, description)] });
+      msg = await channel.send({ embeds: [buildReactionRoleEmbed({ title, intro: description, mappings: [], exclusive }, panelOpts(interaction))] });
     } catch (err) {
       return interaction.reply({ephemeral, embeds: [errorEmbed('Cannot post there', `Discord refused the panel message in <#${channel.id}> (${err.message || 'unknown error'}). Check my View Channel, Send Messages, and Embed Links permissions in that channel, then try again.`)] });
     }
@@ -50,7 +48,11 @@ module.exports = {
     }
     if (added.length) {
       try {
-        await msg.edit({ embeds: [infoEmbed(title, `${description}\n\n${added.join('\n')}`)], components: await buildRows(msg.id, roleNameResolverFromGuild(interaction.guild)) });
+        const mappings = await getMappings(msg.id);
+        await msg.edit({
+          embeds: [buildReactionRoleEmbed({ title, intro: description, mappings, exclusive }, panelOpts(interaction))],
+          components: await buildRows(msg.id, roleNameResolverFromGuild(interaction.guild)),
+        });
       } catch (err) {
         return interaction.reply({ephemeral, embeds: [errorEmbed('Panel posted, buttons failed', `The panel is live in <#${channel.id}> (ID: ${msg.id}) and the mappings saved, but Discord refused the button update (${err.message || 'unknown error'}). Refresh the buttons from the dashboard Reaction Roles page.`)] });
       }
@@ -58,3 +60,7 @@ module.exports = {
     return interaction.reply({ephemeral, embeds: [successEmbed('Reaction roles posted', `Message is live in <#${channel.id}> (ID: ${msg.id}).${exclusive ? ' Exclusive: picking one removes the others on this message.' : ''}\n${added.length ? added.join('\n') : 'No pairs added yet — use /reactionroles add to add emoji → role pairs.'}`)] });
   },
 };
+
+function panelOpts(interaction) {
+  return { fallbackIconUrl: interaction.guild?.members?.me?.displayAvatarURL?.() || undefined };
+}

@@ -6,6 +6,30 @@ in `package.json` is the source of truth for the current release — every
 version below must match a `package.json` version, and the dashboard
 `/version` page renders from this file.
 
+## [3.2.5] - 2026-12-24
+
+### Changed — role panels restyled, embed stays in sync
+- Role-menu and reaction-role panels now use a Longhouse-style embed
+  in Oracle Raven brand colors: emoji title, flavor description,
+  brand-purple border (`#a36ad8`, the dashboard `--primary`), the
+  roles as a vertical list in embed fields (one per line, emoji +
+  role mention per role, requirements noted), the Oracle Raven logo
+  as thumbnail and footer icon, and a footer explaining the toggle.
+- Fixed the stale panel body: `/role menu add`/`remove` (and the
+  reaction-role add/remove commands and dashboard mapping changes)
+  only refreshed the dropdown/buttons, so a live menu kept reading
+  "No roles yet" above its options. Every add/remove now rebuilds
+  the embed from the stored options too; removing the last option
+  clears the dropdown/buttons instead of leaving them stale.
+- Abbreviated dropdown labels expand to the role's full name when
+  they are clearly a shortening of it ("Announce" → Announcements,
+  "Bot" → Bot Updates, "Give" → Giveaways); custom labels are kept.
+- Panels posted before this release restyle themselves in place on
+  first click/select after deploy — no recreate needed. A custom
+  panel color set from the dashboard is preserved.
+- Deploy: `git pull`, restart the bot and dashboard (no
+  command-definition change, no `npm run deploy` needed).
+
 ## [3.2.4] - 2026-12-24
 
 ### Fixed — role panels in read-only channels

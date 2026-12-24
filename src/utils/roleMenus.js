@@ -4,6 +4,7 @@
 // here too — stored per menu item.
 const { ActionRowBuilder, StringSelectMenuBuilder } = require('discord.js');
 const db = require('./database');
+const { betterOptionLabel } = require('./rolePanelEmbed');
 const { getRank } = require('./leveling');
 
 const MAX_OPTIONS = 25; // Discord select-menu limit.
@@ -69,7 +70,9 @@ function buildMenuComponents(menuId, items) {
     .setMinValues(1)
     .setMaxValues(1)
     .addOptions(items.map((i) => {
-      const opt = { label: i.label.slice(0, 100), value: i.role_id, description: (i.description || '').slice(0, 100) || undefined };
+      // i.role_name is enriched by the caller when known — an abbreviated
+      // label ("Announce", "Bot") expands to the role's full name.
+      const opt = { label: betterOptionLabel(i.label, i.role_name).slice(0, 100), value: i.role_id, description: (i.description || '').slice(0, 100) || undefined };
       if (i.emoji) opt.emoji = i.emoji;
       return opt;
     }));
