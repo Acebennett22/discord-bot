@@ -15,7 +15,7 @@ const crypto = require('crypto');
 const express = require('express');
 const session = require('express-session');
 const helmet = require('helmet');
-const rateLimit = require('express-rate-limit');
+const { rateLimit } = require('express-rate-limit'); // named export — default export is deprecated
 const axios = require('axios');
 const config = require('./utils/config');
 const db = require('./utils/database');
@@ -324,6 +324,18 @@ const SETUP_STEPS = [
 ];
 
 function setupData(req) { return req.session.setupData || {}; }
+// 2.2.35: the wizard Dashboard step can set dashboard.publicUrl (the
+// guides always said it could). Empty = localhost-only. Returns the
+// normalized URL (no trailing slash), '' for empty, null for invalid.
+function normalizePublicUrl(value) {
+  const raw = String(value || '').trim().replace(/\/+$/, '');
+  if (!raw) return '';
+  try {
+    const url = new URL(raw);
+    if (!['http:', 'https:'].includes(url.protocol) || !url.hostname) return null;
+    return raw;
+  } catch { return null; }
+}
 function maskSecret(v) {
   if (!v) return '—';
   const s = String(v);
@@ -479,8 +491,16 @@ app.post('/setup/finish', setupLimiter, requireSetupAccess, async (req, res) => 
   next.token = (d.token || '').trim();
   next.clientId = (d.clientId || '').trim();
   next.ownerId = (d.ownerId || '').trim();
-  const publicBase = (current.dashboard?.publicUrl || '').replace(/\/$/, '');
-  next.dashboard = { ...(current.dashboard || {}), clientSecret: (d.clientSecret || '').trim(), sessionSecret: d.sessionSecret || crypto.randomBytes(32).toString('hex'), port: parseInt(d.port, 10) || 3010, redirectUri: d.redirectUri || (publicBase ? `${publicBase}/callback` : `http://localhost:${parseInt(d.port, 10) || 3010}/callback`) };
+  // Wizard-entered public URL wins over whatever config.json already had;
+  // a redirect URI still pointing at the localhost default follows it.
+  const wizardPublicUrl = normalizePublicUrl(d.publicUrl);
+  if (wizardPublicUrl === null) return res.redirect('/setup/4?error=' + encodeURIComponent('Public URL must be a full http(s):// URL, or left blank for localhost-only.'));
+  const publicBase = wizardPublicUrl || (current.dashboard?.publicUrl || '').replace(/\/$/, '');
+  const enteredRedirect = (d.redirectUri || '').trim();
+  const redirectUri = (enteredRedirect && !(publicBase && enteredRedirect.startsWith('http://localhost:')))
+    ? enteredRedirect
+    : (publicBase ? `${publicBase}/callback` : `http://localhost:${parseInt(d.port, 10) || 3010}/callback`);
+  next.dashboard = { ...(current.dashboard || {}), clientSecret: (d.clientSecret || '').trim(), sessionSecret: d.sessionSecret || crypto.randomBytes(32).toString('hex'), port: parseInt(d.port, 10) || 3010, publicUrl: publicBase, redirectUri };
   next.database = { ...(current.database || {}), host: d.dbHost || 'localhost', port: parseInt(d.dbPort, 10) || 3306, user: d.dbUser || 'discord_bot', password: d.dbPassword || '', database: d.dbName || 'discord_bot' };
   next.streams = { ...(current.streams || {}), twitch: { ...(current.streams?.twitch || {}), clientId: d.twitchClientId || '', clientSecret: d.twitchClientSecret || '' }, youtube: { ...(current.streams?.youtube || {}), apiKey: d.youtubeApiKey || '' } };
   next.steam = { ...(current.steam || {}), apiKey: d.steamApiKey || '' };
@@ -534,7 +554,7 @@ app.post('/setup/:step', setupLimiter, requireSetupAccess, async (req, res) => {
     }
   }
   if (n === 3) {
-    // Database step: test the connection; optionally auto-run sql/schema.sql.
+    // Database step: test the connection; optionally auto-run both SQL files.
     const mysql = require('mysql2/promise');
     let conn;
     try {
@@ -558,6 +578,9 @@ app.post('/setup/:step', setupLimiter, requireSetupAccess, async (req, res) => {
     } catch (e) {
       return fail(`MySQL connection failed: ${e.message}`);
     } finally { if (conn) await conn.end().catch(() => {}); }
+  }
+  if (n === 4 && normalizePublicUrl(body.publicUrl) === null) {
+    return fail('Public URL must be a full http(s):// URL (e.g. https://bot.example.com), or left blank for localhost-only.');
   }
   if (n === 8) return res.redirect('/setup/finish');
   return res.redirect(`/setup/${Math.min(n + 1, SETUP_STEPS.length)}`);

@@ -992,9 +992,9 @@
     <p class="muted">Tracked game servers for this guild.</p>
     <% if (!gameServers.length) { %><p>None tracked in this server yet — add one with /gameserver-add in Discord.</p><% } %>
     <ul><% gameServers.forEach(s => { %><li><strong><%= s.name %></strong> — <%= s.provider %> · <%= s.host %><% if (s.port) { %>:<%= s.port %><% } %></li><% }); %></ul>
-    <p class="muted">Config-level examples (Minecraft, Rust, The Isle) live in config.json <code>gameServers.custom</code>. The Isle has no public query protocol — it is manual status only.</p>
+    <p class="muted">Config-level servers can also be listed in config.json <code>gameServers.custom</code> (empty by default). The Isle has no public query protocol — it is manual status only.</p>
     <h2>🟢 Minecraft live status widgets</h2>
-    <p class="muted">One embed per widget, updated every 5 minutes (config <code>gameServers.mcStatusIntervalSeconds</code>). Set one up with /mcstatus-setup in Discord; remove it here.</p>
+    <p class="muted">One embed per widget, updated every <code>gameServers.mcStatusIntervalSeconds</code> (default 300). Set one up with /mcstatus-setup in Discord; remove it here.</p>
     <% if (!mcWidgets.length) { %><p class="muted">No Minecraft widgets yet.</p><% } else { %>
       <table><tr><th>Server</th><th>Channel</th><th>Message</th><th></th></tr>
       <% mcWidgets.forEach(w => { %><tr><td><%= w.server_name || w.server_id %></td><td>#<%= (channels.find(c => c.id === w.channel_id) || {}).name || w.channel_id %></td><td><%= w.message_id || '—' %></td><td><button class="btn danger" data-delete="/api/guilds/<%= guild.id %>/mcwidgets/<%= w.id %>">Remove</button></td></tr><% }); %></table>

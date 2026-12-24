@@ -1,4 +1,4 @@
-# Nginx reverse proxy for the Vikings Hall dashboard
+# Nginx reverse proxy for the Oracle Raven dashboard
 
 Serves the dashboard (localhost:3010) on a public domain over HTTPS, e.g. `https://bot.example.com`. This is also how the first-run setup wizard is reached through a domain.
 
@@ -13,10 +13,10 @@ Serves the dashboard (localhost:3010) on a public domain over HTTPS, e.g. `https
    sudo cp deploy/nginx/ace-bot.conf /etc/nginx/sites-available/ace-bot
    sudo ln -s /etc/nginx/sites-available/ace-bot /etc/nginx/sites-enabled/
    ```
-3. **Edit it** — replace every `bot.example.com` with your domain, and point `ssl_certificate` / `ssl_certificate_key` at your cert files (or leave them for Certbot in step 5).
-4. **Point the dashboard at the domain** — in `config.json`:
+3. **Edit it** — the shipped config is a template: replace every `bot.example.com` placeholder with your domain (`sudo sed -i 's/bot\.example\.com/YOUR-DOMAIN/g' /etc/nginx/sites-available/ace-bot`). The 443 block ships commented out on purpose — Certbot adds it in step 5 (nginx won't start if it references cert files that don't exist yet).
+4. **Point the dashboard at the domain** — set the public URL on the setup wizard's Dashboard step, or in `config.json`:
    ```json
-   "dashboard": { "publicUrl": "https://bot.example.com", "setupViaDomain": true }
+   "dashboard": { "publicUrl": "https://bot.example.com" }
    ```
    The OAuth redirect URI becomes `https://bot.example.com/callback` — add that exact URI in the Discord Developer Portal → OAuth2 → Redirects.
 5. **Free TLS certificate (Let's Encrypt)**

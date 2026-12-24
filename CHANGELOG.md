@@ -6,6 +6,57 @@ in `package.json` is the source of truth for the current release — every
 version below must match a `package.json` version, and the dashboard
 `/version` page renders from this file.
 
+## [2.2.35] - 2026-12-24
+
+### Fixed
+- Fresh-install schema drift: `guild_settings.nsfw_delete_minutes` is
+  now in the `CREATE TABLE` in `sql/schema.sql` (it only existed as a
+  startup self-heal); `economy_users` is defined with the identical
+  full column set (streak columns, timestamps, balance index) in both
+  `sql/schema.sql` and `sql/premium.sql`, so install order no longer
+  matters; `kinky_optouts` and `norse_daily` CREATEs added to
+  `sql/schema.sql` (they only existed as runtime self-heals, which
+  stay for existing installs). README manual setup now runs
+  `sql/premium.sql` as well as `sql/schema.sql`.
+- `config.example.json` no longer ships live-looking values: dashboard
+  `publicUrl` is `""` (was `https://bot.example.com`, which a fresh
+  install would have used for OAuth/invite/setup links) and
+  `gameServers.custom` is `[]` (was placeholder Minecraft/Rust hosts
+  the checker polled every 5 minutes). The entry shape is documented
+  in a `_note`, along with `gameServers.mcStatusIntervalSeconds`
+  (Minecraft widget refresh, default 300 — now also in the example
+  config and README).
+- The setup wizard's Dashboard step can now set the public URL, as
+  the guides always claimed: validated as a full http(s) URL (or
+  blank for localhost-only), shown on the review step, and a
+  still-default localhost redirect URI follows it to
+  `<publicUrl>/callback` on save.
+- `deploy/nginx/ace-bot.conf` is a real template again: the
+  production domain and LAN-specific network notes are replaced with
+  the `bot.example.com` placeholder the guides tell you to sed-replace.
+  **Do not copy it over the live server config** without re-applying
+  your domain — Certbot's 443 block lives only in the live copy.
+- Removed dead config keys nothing ever read (the old remote-setup /
+  setup-via-domain dashboard flags) from `config.example.json` and
+  the docs. Copies left in an existing `config.json` are ignored.
+- `express-rate-limit` now uses the named `rateLimit` export (the
+  default export printed a deprecation warning on dashboard boot).
+
+### Changed
+- helmet 8 → 9 (unblocked by the server's Node 22 upgrade);
+  `engines` is now `>=22.12.0` and the deployment guide installs
+  Node 22. `package-lock.json` updated via `npm install`.
+- `.gitignore` now covers `transcripts/` (generated ticket transcript
+  HTML) and `.env*`.
+
+### Deploy notes
+- `git pull`, **`npm install`** (helmet 9; requires Node ≥ 22.12 —
+  already on the server), restart bot + dashboard. No
+  `npm run deploy` (no command definitions changed). No database
+  changes on existing installs (self-heals already cover them);
+  fresh installs run both SQL files. Existing `config.json` needs
+  no edits.
+
 ## [2.2.34] - 2026-12-24
 
 ### Fixed

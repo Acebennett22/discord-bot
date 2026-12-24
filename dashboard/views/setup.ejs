@@ -33,6 +33,7 @@
         <tr><td>Owner ID</td><td><%= data.ownerId || '—' %></td></tr>
         <tr><td>Database</td><td><%= data.dbUser || '—' %>@<%= data.dbHost || 'localhost' %>:<%= data.dbPort || 3306 %>/<%= data.dbName || '—' %></td></tr>
         <tr><td>Dashboard port</td><td><%= data.port || 3010 %></td></tr>
+        <tr><td>Public URL</td><td><%= data.publicUrl || '— (localhost-only)' %></td></tr>
         <tr><td>Redirect URI</td><td><%= data.redirectUri || '—' %></td></tr>
         <tr><td>Twitch</td><td><%= data.twitchClientId ? 'configured' : 'skipped' %></td></tr>
         <tr><td>YouTube API key</td><td><%= data.youtubeApiKey ? 'configured' : 'skipped' %></td></tr>
@@ -89,7 +90,7 @@
         <input type="password" name="dbPassword" value="<%= data.dbPassword || '' %>" autocomplete="off">
         <label>Database name</label>
         <input type="text" name="dbName" value="<%= data.dbName || 'discord_bot' %>">
-        <label class="toggle"><input type="checkbox" name="autoRunSchema" checked><span class="track"></span><span>Run sql/schema.sql now (create all tables)</span></label>
+        <label class="toggle"><input type="checkbox" name="autoRunSchema" checked><span class="track"></span><span>Run sql/schema.sql + sql/premium.sql now (create all tables)</span></label>
         <br>
         <button type="button" class="btn ghost" id="test-db">Test connection</button>
         <span id="test-db-result" class="muted"></span>
@@ -107,6 +108,8 @@
         <label>Session secret</label>
         <input type="text" name="sessionSecret" id="session-secret" value="<%= data.sessionSecret || '' %>" placeholder="Click generate">
         <button type="button" class="btn ghost" id="gen-secret">Generate random secret</button>
+        <label>Public URL (optional — only if the dashboard is served on a domain via a reverse proxy; leave blank for localhost-only)</label>
+        <input type="text" name="publicUrl" id="public-url" value="<%= data.publicUrl || (typeof publicUrl !== 'undefined' ? publicUrl : '') %>" placeholder="https://bot.example.com">
         <label>Redirect URI (must match the OAuth2 redirect in the Developer Portal)</label>
         <input type="text" name="redirectUri" id="redirect-uri" value="<%= data.redirectUri || (typeof publicUrl !== 'undefined' && publicUrl ? publicUrl + '/callback' : 'http://localhost:3010/callback') %>">
         <br><br>

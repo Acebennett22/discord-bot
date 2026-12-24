@@ -76,7 +76,7 @@ discord-bot/
 ├── deploy/nginx/ace-bot.conf + README.md  # Nginx reverse-proxy template
 ├── scripts/backup-db.js, restore-db.js # Daily MySQL backup + restore
 ├── logs/bot-errors.log                 # Error log file (gitignored)
-├── sql/schema.sql                      # All MySQL tables
+├── sql/schema.sql + sql/premium.sql    # All MySQL tables (fresh install runs both)
 └── src/
     ├── shardManager.js                 # Production entry (ShardingManager)
     ├── deploy-commands.js              # Global registration (guild only for dev)
@@ -104,7 +104,7 @@ discord-bot/
 1. **Install dependencies:** `npm install`
 2. **Start the dashboard:** `npm run dashboard`
 3. **Open the wizard:** on first run the dashboard prints a one-time setup link to the console and writes the token to `setup-token.txt` — open `http://localhost:3010/setup?token=<token>` (or `https://your-domain/setup?token=<token>` behind a reverse proxy). The token is single-use: presenting it starts your setup session and invalidates it.
-4. **Follow the 8 steps:** Welcome → Discord (token/client ID/secret/owner ID, with a **Test connection** button — an invalid token can't be saved) → Database (MySQL connection test + optional auto-run of `sql/schema.sql`) → Dashboard (port, session secret with a generate button, redirect URI auto-filled) → Streaming APIs (optional) → Steam API (optional) → Backups & misc (backup time, 30-day retention, embed color, queue size, sharding) → Review & finish (secrets masked) → **Save** writes `config.json` (mode 0600, preserving fields the wizard didn't ask about) and sets `setupComplete: true`, disabling the wizard. Then run `npm run deploy`, `npm start`, `npm run dashboard` as shown on the finish screen.
+4. **Follow the 8 steps:** Welcome → Discord (token/client ID/secret/owner ID, with a **Test connection** button — an invalid token can't be saved) → Database (MySQL connection test + optional auto-run of `sql/schema.sql` + `sql/premium.sql`) → Dashboard (port, session secret with a generate button, optional public URL for domain/reverse-proxy installs, redirect URI auto-filled) → Streaming APIs (optional) → Steam API (optional) → Backups & misc (backup time, 30-day retention, embed color, queue size, sharding) → Review & finish (secrets masked) → **Save** writes `config.json` (mode 0600, preserving fields the wizard didn't ask about) and sets `setupComplete: true`, disabling the wizard. Then run `npm run deploy`, `npm start`, `npm run dashboard` as shown on the finish screen.
 5. **Re-running setup:** after first setup the wizard only opens for the bot owner (logged-in owner session). To re-run from scratch, set `setupComplete: false` in `config.json` and restart the dashboard for a fresh one-time token.
 
 **Running on an Ubuntu server (not your PC)?** See the full deployment guide — [`docs/deployment/ubuntu-nginx.md`](docs/deployment/ubuntu-nginx.md) — Node.js + MySQL install, cloning, the wizard through your domain, `npm run deploy` / `npm start`, systemd services so the bot and dashboard survive reboots, Nginx, and free HTTPS via Certbot.
@@ -130,11 +130,11 @@ discord-bot/
      "leveling": { "xpPerMessageMin": 15, "xpPerMessageMax": 25, "cooldownSeconds": 60, "levelUpMessages": true },
      "steam": { "apiKey": "YOUR_STEAM_API_KEY_HERE" },
      "streams": { "checkIntervalMinutes": 5, "twitch": { "clientId": "", "clientSecret": "" }, "youtube": { "apiKey": "" }, "announceOfflineMessage": false },
-     "gameServers": { "checkIntervalMinutes": 5, "custom": [] },
-     "dashboard": { "clientSecret": "", "redirectUri": "http://localhost:3010/callback", "sessionSecret": "CHANGE_ME_TO_A_LONG_RANDOM_STRING", "port": 3010, "invitePermissions": 1099951041558 }
+     "gameServers": { "checkIntervalMinutes": 5, "mcStatusIntervalSeconds": 300, "custom": [] },
+     "dashboard": { "clientSecret": "", "redirectUri": "http://localhost:3010/callback", "sessionSecret": "CHANGE_ME_TO_A_LONG_RANDOM_STRING", "port": 3010, "invitePermissions": 1099951041558, "publicUrl": "" }
    }
    ```
-3. **MySQL:** create the database, then `mysql -u <user> -p discord_bot < sql/schema.sql`. Fill in the `database` section. **Fallback:** if MySQL is unconfigured or unreachable, the bot logs a warning at startup and keeps running — commands still work, logging/stats/tickets/streams/giveaways/leveling are skipped.
+3. **MySQL:** create the database, then run **both** schema files (either order — `economy_users` is defined identically in both): `mysql -u <user> -p discord_bot < sql/schema.sql` and `mysql -u <user> -p discord_bot < sql/premium.sql`. Fill in the `database` section. **Fallback:** if MySQL is unconfigured or unreachable, the bot logs a warning at startup and keeps running — commands still work, logging/stats/tickets/streams/giveaways/leveling are skipped.
 4. **Register commands:** `npm run deploy` (global by default; set `guildId` only for fast dev testing — guild commands appear instantly, global can take ~1 hour).
 5. **Start:** `npm start` (sharded, production) or `npm run start:unsharded`. Dev: `npm run dev`. Dashboard separately: `npm run dashboard`.
 
@@ -198,7 +198,7 @@ Members set their birthday with `/birthday set <month> <day> [year]` — real da
 - **Level-up reward reminders (v1.3.5):** `/level rewards` lists level roles and your reminders. A "Remind me" button on an unreached reward stores a reminder (`level_reminders`) and the bot DMs you when you hit that level.
 - **Custom welcome images (v1.3.6):** welcome posts can use a 900×300 canvas card (avatar, name, member count). Falls back to a plain embed if canvas fails to load — node-canvas needs native build tools on the host (`build-essential`, `python3`, `libcairo2-dev`, `libpango1.0-dev`, `libjpeg-dev`, `libgif-dev`, `librsvg2-dev` on Ubuntu).
 - **AI chat/Q&A (v1.4.1):** `/ai ask <question>` plus an AI channel, answered from the owner's own OpenAI-compatible API key in `config.json` (`ai.apiKey`, `ai.model` default `gpt-4o-mini`, `ai.baseUrl`, `ai.dailyLimit` default 100; get a key at platform.openai.com/api-keys). 10-second per-user rate limit, daily per-guild cap, usage in `ai_usage`. No key configured = a clear disabled message, not a crash.
-- **Minecraft live status widget (v1.4.2):** `/gameserver mcstatus-setup <server> [channel]` (admin) posts an embed with a Minecraft server's live status (players, version, MOTD), refreshed every 5 minutes (`mc_widgets` table). Reuses the existing Minecraft ping provider.
+- **Minecraft live status widget (v1.4.2):** `/gameserver mcstatus-setup <server> [channel]` (admin) posts an embed with a Minecraft server's live status (players, version, MOTD), refreshed every `gameServers.mcStatusIntervalSeconds` (default 300; `mc_widgets` table). Reuses the existing Minecraft ping provider.
 - **Voice XP (v1.4.3):** members earn leveling XP for voice time (default 2 XP/min, same `user_levels` table). Only counts when not muted/deafened and at least one other non-bot user is present. `/level voicexp` (admin) shows the setting; sessions in `voice_sessions`.
 - **Self-assignable color roles (v1.4.4):** `/role color list`, `/role color set <role>` (one at a time — your old one is removed), `/role color remove`. `/role color custom <hex>` (v1.13.11) creates a personal color role in any `#RRGGBB` color. `/role color-add` and `/role color-remove` (admin) manage the catalog (`color_roles` table). Role hierarchy is checked before granting.
 - **Clips with live announcements (v1.4.5):** live announcements can include the streamer's latest Twitch clip (Helix) or latest YouTube video (YouTube has no clips API). `/stream clip-toggle <streamer>` (admin) per streamer. A clip fetch failure never blocks the live announcement.
@@ -270,7 +270,7 @@ Members set their birthday with `/birthday set <month> <day> [year]` — real da
 - **Antispam detectors (v1.14.4):** see Automod section — `/automod antispam` adds duplicate, caps, mention, and link-count detection on top of the rate limit, with per-detector toggles/thresholds and a shared action (new columns on `automod_settings`).
 - **Content filter (v1.14.5):** see Automod section — `/automod content-filter add|remove|list` for blocked words and harmful-link domains, each with its own action and severity (`content_filter_rules` table). Merges the harmful-content and keyword-protection asks into one system instead of two overlapping lists.
 - **Safety status (v1.14.6):** admin-only `/mod safety-status` — one read-only overview: Automod + antispam state, content-filter counts, member-logging setup, autoresponder count, reaction-role mappings, stream watchers, and Automod actions in the last 24h by action.
-- **Ubuntu server deployment (no version change):** full guide at [`docs/deployment/ubuntu-nginx.md`](docs/deployment/ubuntu-nginx.md) — Node.js 20 + MySQL install, cloning, the setup wizard through your domain, `npm run deploy` / `npm start`, systemd services for the bot and dashboard, Nginx (config already in `deploy/nginx/ace-bot.conf`), and free HTTPS via Certbot.
+- **Ubuntu server deployment (no version change):** full guide at [`docs/deployment/ubuntu-nginx.md`](docs/deployment/ubuntu-nginx.md) — Node.js 22 + MySQL install, cloning, the setup wizard through your domain, `npm run deploy` / `npm start`, systemd services for the bot and dashboard, Nginx (config already in `deploy/nginx/ace-bot.conf`), and free HTTPS via Certbot.
 
 ## Wordle, event scheduler, slowmode presets, AFK voice, image starboard, status roles, snipe, embed builder (v1.7.x)
 
@@ -350,8 +350,8 @@ Members earn **15–25 XP per message** with a **60s cooldown** (configurable un
 - `manual` — no query protocol; status is informational only, never faked.
 
 **Adding a new game without code:** pick an existing provider — either in `config.json` `gameServers.custom` (`[{ id, name, provider, host, port }]`) or per-server with `/gameserver add` (admin, stored in the `game_servers` DB table). **Adding a new provider:** one function + one registry entry in `src/utils/gameServers.js` (documented in the file header).
-**The Isle limitation:** The Isle Evrima has **no public query protocol**, so it is `manual` status only — the bot will not claim it is online/offline. It is pre-configured as an example in `config.example.json` with placeholder values (not a real IP).
-Commands: `/gameserver status [game]` (live embed, one game or all), `/gameserver add`, `/gameserver remove`, `/gameserver list`. A checker runs every `gameServers.checkIntervalMinutes` (default 5), stores history in `game_server_status`, and posts online/offline transitions to the per-server notify channel if set. Dashboard → Game Servers lists tracked servers per guild.
+**The Isle limitation:** The Isle Evrima has **no public query protocol**, so it is `manual` status only — the bot will not claim it is online/offline. Add it (or any server) via `gameServers.custom` in `config.json` or `/gameserver add`; `config.example.json` ships `custom: []` so a fresh install polls no placeholder hosts.
+Commands: `/gameserver status [game]` (live embed, one game or all), `/gameserver add`, `/gameserver remove`, `/gameserver list`. A checker runs every `gameServers.checkIntervalMinutes` (default 5), stores history in `game_server_status`, and posts online/offline transitions to the per-server notify channel if set. Minecraft live-status widget embeds refresh every `gameServers.mcStatusIntervalSeconds` (default 300). Dashboard → Game Servers lists tracked servers per guild.
 
 ## Owner commands
 
@@ -376,9 +376,9 @@ The invite URL is `https://discord.com/oauth2/authorize?client_id=<clientId>&per
 ## Nginx deployment (reverse proxy)
 
 Serve the dashboard on a public domain over HTTPS with Nginx — this is also how the setup wizard is reached through a domain. Full walkthrough + config live in `deploy/nginx/` (`ace-bot.conf` + `README.md`). For the whole server setup (Node.js, MySQL, cloning, systemd, Nginx, HTTPS), see [`docs/deployment/ubuntu-nginx.md`](docs/deployment/ubuntu-nginx.md).
-- **Config:** copy `deploy/nginx/ace-bot.conf` to `/etc/nginx/sites-available/ace-bot`, symlink it into `sites-enabled`, replace `bot.example.com` with your domain, `sudo nginx -t && sudo systemctl reload nginx`. The server block listens on 80 (redirects to HTTPS) and 443 with `ssl_certificate` placeholders, proxies `/` to `http://127.0.0.1:3010` with `Host`, `X-Real-IP`, `X-Forwarded-For`, `X-Forwarded-Proto` headers, `proxy_http_version 1.1` + WebSocket Upgrade headers, and `client_max_body_size 10m`.
+- **Config:** copy `deploy/nginx/ace-bot.conf` to `/etc/nginx/sites-available/ace-bot`, symlink it into `sites-enabled`, replace `bot.example.com` with your domain, `sudo nginx -t && sudo systemctl reload nginx`. The shipped config is a template (`bot.example.com` placeholder throughout): the active server block listens on 80 (redirects to HTTPS) and the 443 block ships commented out for Certbot to add (nginx won't start referencing cert files that don't exist yet); it proxies `/` to `http://127.0.0.1:3010` with `Host`, `X-Real-IP`, `X-Forwarded-For`, `X-Forwarded-Proto` headers, `proxy_http_version 1.1` + WebSocket Upgrade headers, and `client_max_body_size 10m`.
 - **Free cert:** `sudo apt install certbot python3-certbot-nginx && sudo certbot --nginx -d bot.example.com` (fills in the cert paths and auto-renews).
-- **Dashboard side:** set `dashboard.publicUrl` to `https://bot.example.com` (and `dashboard.setupViaDomain: true`) in `config.json`, and add `https://bot.example.com/callback` as an OAuth2 redirect in the Developer Portal. Express `trust proxy` is set (`app.set('trust proxy', 1)`), so secure session cookies work when `X-Forwarded-Proto` is `https`, and rate limiting (including the `/setup` limit) keys off the real client IP from `X-Forwarded-For`. OAuth redirect URI, invite links, and setup links use `dashboard.publicUrl` when set, falling back to `http://localhost:<port>`.
+- **Dashboard side:** set `dashboard.publicUrl` to `https://bot.example.com` in `config.json` (or on the setup wizard's Dashboard step), and add `https://bot.example.com/callback` as an OAuth2 redirect in the Developer Portal. Express `trust proxy` is set (`app.set('trust proxy', 1)`), so secure session cookies work when `X-Forwarded-Proto` is `https`, and rate limiting (including the `/setup` limit) keys off the real client IP from `X-Forwarded-For`. OAuth redirect URI, invite links, and setup links use `dashboard.publicUrl` when set, falling back to `http://localhost:<port>`.
 - **First-run via domain:** start the dashboard, copy the one-time token from the console output or `setup-token.txt`, and open `https://bot.example.com/setup?token=<token>`.
 
 ## How to add a new command

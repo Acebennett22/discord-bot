@@ -24,26 +24,25 @@ fresh Ubuntu 22.04 or 24.04 server you can SSH into.
   has propagated.
 - SSH access to the server as a user with `sudo`.
 
-## 1. Install Node.js 20 (or 24) and build tools
+## 1. Install Node.js 22 (or 24) and build tools
 
-The bot needs Node.js 18 or newer (`"engines": { "node": ">=18.0.0" }` in
-`package.json`); Node 20 LTS is the safe pick, and Node 24 (e.g. 24.15.0)
-also works — the command loader was verified on Node 24.
+The bot needs Node.js 22.12 or newer (`"engines": { "node": ">=22.12.0" }`
+in `package.json`, for helmet 9); Node 22 LTS is the safe pick, and
+Node 24 also works — the command loader was verified on Node 24.
 (The welcome-image canvas feature also needs the native libraries in
 the second command.)
 
 ```bash
 sudo apt update && sudo apt install -y curl git build-essential python3
-curl -fsSL https://deb.nodesource.com/setup_20.x | sudo -E bash -
+curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -
 sudo apt install -y nodejs
 sudo apt install -y libcairo2-dev libpango1.0-dev libjpeg-dev libgif-dev librsvg2-dev
-node --version   # should print v20.x
+node --version   # should print v22.x (or newer)
 ```
 
 > For Node 24 instead, use `setup_24.x` in the NodeSource line above
 > (`curl -fsSL https://deb.nodesource.com/setup_24.x | sudo -E bash -`).
-> The bot has never been run live on any Node version yet, so if
-> anything complains on 24, falling back to 20 is the safe move.
+> If anything complains on 24, falling back to 22 LTS is the safe move.
 
 ## 2. Install MySQL and create the bot's database
 
@@ -208,8 +207,10 @@ Logs: `sudo journalctl -u discord-bot.service -f` (bot) and
 cd /home/ace/discord-bot
 git pull
 npm install
-# If the update added database tables/columns (see CHANGELOG.md), apply them:
+# If the update added database tables/columns (see CHANGELOG.md), apply them
+# (both files; either order):
 mysql -u discord_bot -p discord_bot < sql/schema.sql
+mysql -u discord_bot -p discord_bot < sql/premium.sql
 # For existing installs, also run any ALTER TABLE lines noted in sql/schema.sql.
 npm run deploy
 sudo systemctl restart discord-bot.service discord-bot-dashboard.service

@@ -1,5 +1,7 @@
 -- Discord Bot — MySQL schema
 -- Run once:  mysql -u <user> -p discord_bot < sql/schema.sql
+-- Then also run sql/premium.sql (economy/starboard/etc. tables) — a fresh
+-- install needs BOTH files, in either order. The setup wizard auto-runs both.
 -- (Create the database first: CREATE DATABASE discord_bot CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;)
 
 CREATE TABLE IF NOT EXISTS command_logs (
@@ -145,6 +147,7 @@ CREATE TABLE IF NOT EXISTS guild_settings (
   changelog_channel_id VARCHAR(32) NULL,
   last_changelog_version VARCHAR(16) NULL,
   ephemeral_commands TINYINT(1) NOT NULL DEFAULT 1,
+  nsfw_delete_minutes INT NOT NULL DEFAULT 0,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (guild_id)
@@ -1355,6 +1358,9 @@ CREATE TABLE IF NOT EXISTS birthday_roles_granted (
 
 -- economy_users was used by the economy code but had no CREATE TABLE in
 -- this file (pre-existing gap, fixed 1.6.3 along with the streak columns).
+-- 2.2.35: this CREATE and the one in sql/premium.sql define the SAME full
+-- column set (streak columns + timestamps + balance index), so a fresh
+-- install gets the complete table whichever file runs first.
 CREATE TABLE IF NOT EXISTS economy_users (
   guild_id VARCHAR(32) NOT NULL,
   user_id VARCHAR(32) NOT NULL,
@@ -1365,7 +1371,10 @@ CREATE TABLE IF NOT EXISTS economy_users (
   daily_streak INT UNSIGNED NOT NULL DEFAULT 0,
   best_streak INT UNSIGNED NOT NULL DEFAULT 0,
   last_daily_date DATE NULL,
-  PRIMARY KEY (guild_id, user_id)
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (guild_id, user_id),
+  INDEX idx_economy_balance (guild_id, balance)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- v1.6.3 (2026-11-13): daily streaks.
@@ -1799,4 +1808,22 @@ CREATE TABLE IF NOT EXISTS feature_suggestion_votes (
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (suggestion_id, user_id),
   INDEX idx_feature_suggestion_votes_user (user_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- v2.2.35: tables that only existed as runtime self-heals, now in the
+-- fresh-install schema too (same definitions as the self-heals, which
+-- stay for existing installs).
+-- /kinky opt-outs (src/utils/database.js PIXXIE_TABLES self-heal).
+CREATE TABLE IF NOT EXISTS kinky_optouts (
+  guild_id VARCHAR(32) NOT NULL, user_id VARCHAR(32) NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (guild_id, user_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Daily Hávamál verse auto-post channel (src/utils/norseDaily.js ensureTable).
+CREATE TABLE IF NOT EXISTS norse_daily (
+  guild_id VARCHAR(32) NOT NULL,
+  channel_id VARCHAR(32) NOT NULL,
+  last_posted DATE NULL,
+  PRIMARY KEY (guild_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

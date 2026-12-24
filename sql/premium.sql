@@ -31,7 +31,9 @@ CREATE TABLE IF NOT EXISTS guild_premium_settings (
   PRIMARY KEY (guild_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Economy: one wallet+bank row per user per guild.
+-- Economy: one wallet+bank row per user per guild. (2.2.35: identical
+-- full column set to the CREATE in sql/schema.sql — streak columns
+-- included — so install order doesn't matter.)
 CREATE TABLE IF NOT EXISTS economy_users (
   guild_id VARCHAR(32) NOT NULL,
   user_id VARCHAR(32) NOT NULL,
@@ -39,6 +41,9 @@ CREATE TABLE IF NOT EXISTS economy_users (
   bank INT NOT NULL DEFAULT 0,
   last_daily TIMESTAMP NULL,
   last_work TIMESTAMP NULL,
+  daily_streak INT UNSIGNED NOT NULL DEFAULT 0,
+  best_streak INT UNSIGNED NOT NULL DEFAULT 0,
+  last_daily_date DATE NULL,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (guild_id, user_id),

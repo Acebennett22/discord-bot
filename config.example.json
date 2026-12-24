@@ -52,9 +52,8 @@
     "port": 3010,
     "invitePermissions": 1099951041558,
     "_getItHere": "https://discord.com/developers/applications — same Discord application: OAuth2 tab for the Client Secret; the redirect URI must match dashboard.redirectUri.",
-    "allowRemoteSetup": false,
-    "setupViaDomain": true,
-    "publicUrl": "https://bot.example.com",
+    "publicUrl": "",
+    "_publicUrlNote": "Optional: public https:// URL of the dashboard behind a reverse proxy (e.g. https://bot.example.com). Leave empty for localhost-only. The setup wizard Dashboard step can set this; OAuth redirect/invite/setup links use it when set.",
     "supportWebhookUrl": "",
     "_supportWebhookNote": "Optional: Discord webhook URL for dashboard bug reports (/support). Leave empty to disable. Create it in the support server: Server Settings → Integrations → Webhooks → New Webhook → Copy Webhook URL, then paste it here."
   },
@@ -108,30 +107,9 @@
   },
   "gameServers": {
     "checkIntervalMinutes": 5,
-    "custom": [
-      {
-        "id": "minecraft-example",
-        "name": "Minecraft",
-        "provider": "minecraft",
-        "host": "YOUR_MINECRAFT_HOST_HERE",
-        "port": 25565
-      },
-      {
-        "id": "rust-example",
-        "name": "Rust",
-        "provider": "source",
-        "host": "YOUR_RUST_HOST_HERE",
-        "port": 28015
-      },
-      {
-        "id": "isle-example",
-        "name": "The Isle",
-        "provider": "manual",
-        "host": "",
-        "port": null,
-        "note": "The Isle Evrima has no public query protocol — manual status only."
-      }
-    ]
+    "mcStatusIntervalSeconds": 300,
+    "_note": "checkIntervalMinutes: how often tracked game servers are polled. mcStatusIntervalSeconds: how often Minecraft live-status widget embeds refresh (default 300). custom: optional config-level servers, e.g. [{\"id\":\"minecraft\",\"name\":\"Minecraft\",\"provider\":\"minecraft\",\"host\":\"play.example.com\",\"port\":25565}] — providers: minecraft, source (Rust/CS2/ARK/...), http, manual. Leave [] to add servers per-guild with /gameserver add instead.",
+    "custom": []
   },
   "staffUserIds": [],
   "invites": {

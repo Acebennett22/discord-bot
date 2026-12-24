@@ -6,6 +6,8 @@ src/data/guild-avatars/
 backups/
 logs/
 setup-token.txt
+transcripts/
+.env*
 
 __pycache__/
 *.pyc
