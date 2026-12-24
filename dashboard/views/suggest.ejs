@@ -1,0 +1,76 @@
+<%- include('partials/header') %>
+<section class="hero">
+  <h1>💡 Suggest a feature</h1>
+  <p>Got an idea for Oracle Raven? Send it to the bot team, then vote on the ideas below — the team marks each one reviewed, planned, added, or declined. You can also suggest from Discord with <code>/suggest feature</code>.</p>
+</section>
+
+<% if (typeof submitted !== 'undefined' && submitted) { %>
+  <div class="toast">✅ Thanks — your feature suggestion was sent.<% if (typeof posted !== 'undefined' && posted) { %> It was also posted to your server's suggestions channel for voting.<% } %></div>
+<% } %>
+<% if (typeof error !== 'undefined' && error) { %><div class="toast error"><%= error %></div><% } %>
+
+<form method="post" action="/suggest" class="support-form"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <p>Suggesting as <strong><%= (typeof user !== 'undefined' && user) ? user.username : localAccount.username %></strong></p>
+  <label>Feature title *</label>
+  <input type="text" name="title" required minlength="3" maxlength="120" placeholder="One short line, e.g. Birthday reminders in DMs" value="<%= (typeof form !== 'undefined' && form) ? form.title : '' %>">
+  <label>Category</label>
+  <select name="category">
+    <% categories.forEach(([value, label]) => { %>
+      <option value="<%= value %>" <%= (typeof form !== 'undefined' && form && form.category === value) ? 'selected' : '' %>><%= label %></option>
+    <% }); %>
+  </select>
+  <% if (guilds && guilds.length) { %>
+    <label>Post it to a server (optional)</label>
+    <select name="guildId">
+      <option value="">— just the dashboard —</option>
+      <% guilds.forEach(g => { %>
+        <option value="<%= g.id %>" <%= (typeof form !== 'undefined' && form && form.guildId === g.id) ? 'selected' : '' %>><%= g.name %></option>
+      <% }); %>
+    </select>
+    <p class="muted">If that server has a suggestions channel set up, your idea is posted there with voting buttons too.</p>
+  <% } %>
+  <label>Tell us more *</label>
+  <textarea name="description" rows="5" required minlength="10" maxlength="2000" placeholder="What should it do, and why would it help?"><%= (typeof form !== 'undefined' && form) ? form.description : '' %></textarea>
+  <br><br><button class="btn" type="submit">Send feature suggestion</button>
+</form>
+
+<h2>Feature ideas</h2>
+<form method="get" action="/suggest" class="errors-filters">
+  <div><label>Status</label>
+    <select name="status">
+      <option value="">all</option>
+      <% statuses.forEach(s => { %><option value="<%= s %>" <%= status === s ? 'selected' : '' %>><%= s %></option><% }); %>
+    </select>
+  </div>
+  <div><label>Sort</label>
+    <select name="sort">
+      <option value="votes" <%= sort === 'votes' ? 'selected' : '' %>>most votes</option>
+      <option value="newest" <%= sort === 'newest' ? 'selected' : '' %>>newest</option>
+    </select>
+  </div>
+  <div><button class="btn" type="submit">Filter</button></div>
+</form>
+
+<% if (!suggestions.length) { %>
+  <p class="muted">No feature suggestions yet — yours could be the first. 🎉</p>
+<% } else { %>
+  <% suggestions.forEach(s => { %>
+    <div class="card card-block" style="margin-bottom:12px">
+      <strong>#<%= s.id %> — <%= s.title %></strong>
+      <span class="badge status-<%= s.status %>"><%= statusLabel[s.status] || s.status %></span>
+      <span class="muted"><%= categoryLabel(s.category) %> · by <%= s.submitter_name %><% if (s.guild_name) { %> · <%= s.guild_name %><% } %> · <%= (s.created_at instanceof Date ? s.created_at : new Date(s.created_at)).toISOString().slice(0, 10) %></span>
+      <p style="white-space:pre-wrap"><%= s.description %></p>
+      <p>
+        <strong>👍 <%= s.votes_up %> · 👎 <%= s.votes_down %></strong>
+        <% if (votable.has(s.status)) { %>
+          <form method="post" action="/suggest/<%= s.id %>/vote" style="display:inline"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="vote" value="up"><input type="hidden" name="back" value="sort=<%= sort %><%= status ? '&status=' + status : '' %>"><button class="btn ghost" type="submit"><%= s.my_vote === 'up' ? '✅ 👍' : '👍' %></button></form>
+          <form method="post" action="/suggest/<%= s.id %>/vote" style="display:inline"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="vote" value="down"><input type="hidden" name="back" value="sort=<%= sort %><%= status ? '&status=' + status : '' %>"><button class="btn ghost" type="submit"><%= s.my_vote === 'down' ? '✅ 👎' : '👎' %></button></form>
+          <span class="muted">one vote each — click again to remove it</span>
+        <% } else { %>
+          <span class="muted">voting closed</span>
+        <% } %>
+      </p>
+    </div>
+  <% }); %>
+<% } %>
+<%- include('partials/footer') %>

@@ -3,7 +3,7 @@
   <aside class="sidebar">
     <div class="server-head"><img src="/img/oracle-raven-logo.png" alt=""><strong>Staff Area</strong></div>
     <nav aria-label="Staff sections">
-      <% const STAFF_SECTIONS = [['overview','📊 Bot Overview','/staff'],['commands','⌨️ Command Management','/staff/commands'],['features','🧩 Feature Management','/staff/features'],['manage','👥 Staff Management','/staff/manage']]; if (typeof canManageAccounts !== 'undefined' && canManageAccounts) { STAFF_SECTIONS.push(['accounts','🔑 Accounts','/staff/accounts']); } STAFF_SECTIONS.push(['broadcast','📣 Broadcast','/staff/broadcast'],['embed-creator','📝 Embed Creator','/staff/embed-creator'],['errors','🐛 Errors','/staff/errors'],['support','🐛 Bug Reports','/staff/support'],['backups','💾 Backups','/staff/backups'],['bottracking','🤖 Bot Tracking','/staff/bottracking'],['transcripts','📄 Transcripts','/staff/transcripts'],['antinuke','🛡️ Anti-Nuke','/staff/antinuke'],['blacklist','🚫 Blacklist','/staff/blacklist']); const staffSection = section === 'error-detail' ? 'errors' : section === 'support-detail' ? 'support' : section; %>
+      <% const STAFF_SECTIONS = [['overview','📊 Bot Overview','/staff'],['commands','⌨️ Command Management','/staff/commands'],['features','🧩 Feature Management','/staff/features'],['manage','👥 Staff Management','/staff/manage']]; if (typeof canManageAccounts !== 'undefined' && canManageAccounts) { STAFF_SECTIONS.push(['accounts','🔑 Accounts','/staff/accounts']); } STAFF_SECTIONS.push(['broadcast','📣 Broadcast','/staff/broadcast'],['embed-creator','📝 Embed Creator','/staff/embed-creator'],['errors','🐛 Errors','/staff/errors'],['support','🐛 Bug Reports','/staff/support'],['suggestions','💡 Feature Suggestions','/staff/suggestions'],['backups','💾 Backups','/staff/backups'],['bottracking','🤖 Bot Tracking','/staff/bottracking'],['transcripts','📄 Transcripts','/staff/transcripts'],['antinuke','🛡️ Anti-Nuke','/staff/antinuke'],['blacklist','🚫 Blacklist','/staff/blacklist']); const staffSection = section === 'error-detail' ? 'errors' : section === 'support-detail' ? 'support' : section; %>
       <label for="staff-picker">Staff section</label>
       <select id="staff-picker" aria-label="Staff section">
         <% STAFF_SECTIONS.forEach(([key, label, href]) => { %><option value="<%= href %>" <%= staffSection === key ? 'selected' : '' %>><%= label %></option><% }); %>
@@ -435,6 +435,40 @@
         <button class="btn" type="submit">Update status</button>
       </form>
       <p style="margin-top:14px"><a class="btn ghost" href="/staff/support">← Back to bug reports</a></p>
+    <% } %>
+
+    <% if (section === 'suggestions') { %>
+      <h1>💡 Feature suggestions</h1>
+      <p class="muted">Ideas for Oracle Raven from the dashboard <a href="/suggest">Suggest a feature</a> page and <code>/suggest feature</code> in Discord. Set a status and it shows on the dashboard list and the posted Discord embed; voting closes once an idea is added or declined.</p>
+      <form method="get" action="/staff/suggestions" class="errors-filters">
+        <div><label>Status</label>
+          <select name="status">
+            <option value="">all</option>
+            <% data.statuses.forEach(s => { %><option value="<%= s %>" <%= data.status === s ? 'selected' : '' %>><%= s %></option><% }); %>
+          </select>
+        </div>
+        <div><button class="btn" type="submit">Filter</button></div>
+      </form>
+      <% if (!data.suggestions.length) { %><p class="muted">No feature suggestions yet. 🎉</p><% } else { %>
+        <% data.suggestions.forEach(s => { %>
+          <div class="card card-block" style="margin-bottom:12px">
+            <strong>#<%= s.id %> — <%= s.title %></strong>
+            <span class="badge status-<%= s.status %>"><%= data.statusLabel[s.status] || s.status %></span>
+            <span class="muted"><%= data.categoryLabel(s.category) %> · by <%= s.submitter_name %> (<%= s.submitter_id %>)<% if (s.guild_name) { %> · <%= s.guild_name %><% } %> · 👍 <%= s.votes_up %> · 👎 <%= s.votes_down %> · <%= (s.created_at instanceof Date ? s.created_at : new Date(s.created_at)).toISOString().slice(0, 16).replace('T', ' ') %></span>
+            <p style="white-space:pre-wrap"><%= s.description %></p>
+            <% if (s.reviewed_by) { %><p class="muted">Last reviewed by <%= s.reviewed_by %><% if (s.reviewed_at) { %> · <%= s.reviewed_at %><% } %></p><% } %>
+            <form method="post" action="/staff/suggestions/<%= s.id %>/status" style="display:inline"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <select name="status">
+                <% data.statuses.forEach(st => { %><option value="<%= st %>" <%= s.status === st ? 'selected' : '' %>><%= st %></option><% }); %>
+              </select>
+              <button class="btn" type="submit">Update status</button>
+            </form>
+            <form method="post" action="/staff/suggestions/<%= s.id %>/delete" style="display:inline"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <button class="btn danger" type="submit">Delete</button>
+            </form>
+          </div>
+        <% }); %>
+      <% } %>
     <% } %>
   </section>
 </div>

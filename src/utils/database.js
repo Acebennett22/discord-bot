@@ -273,6 +273,49 @@ const SUPPORT_REPORTS_CREATE = `CREATE TABLE IF NOT EXISTS support_reports (
   INDEX idx_support_reports_created (created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`;
 
+// Feature suggestions for the bot itself (2.2.31) — distinct from the
+// per-server suggestions table. Submitted from the dashboard /suggest
+// page (logged-in only; Discord id, or local:<id> for local accounts —
+// same actor shape as staff_audit) or /suggest feature in a server.
+// guild_id/channel_id/message_id are set when the idea is posted as a
+// voting embed to a server's suggestions channel. Staff triage on
+// /staff/suggestions; votes live in feature_suggestion_votes (one per
+// user, toggle/change) with counts cached on the suggestion row.
+const FEATURE_SUGGESTION_TABLES = [
+  `CREATE TABLE IF NOT EXISTS feature_suggestions (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    submitter_id VARCHAR(32) NOT NULL,
+    submitter_name VARCHAR(128) NOT NULL,
+    category ENUM('command','dashboard','music','moderation','fun','other') NOT NULL DEFAULT 'other',
+    title VARCHAR(120) NOT NULL,
+    description VARCHAR(2000) NOT NULL,
+    status ENUM('new','reviewed','planned','added','declined') NOT NULL DEFAULT 'new',
+    guild_id VARCHAR(32) NULL,
+    guild_name VARCHAR(128) NULL,
+    channel_id VARCHAR(32) NULL,
+    message_id VARCHAR(32) NULL,
+    votes_up INT UNSIGNED NOT NULL DEFAULT 0,
+    votes_down INT UNSIGNED NOT NULL DEFAULT 0,
+    reviewed_by VARCHAR(32) NULL,
+    reviewed_at TIMESTAMP NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    INDEX idx_feature_suggestions_status (status),
+    INDEX idx_feature_suggestions_created (created_at),
+    INDEX idx_feature_suggestions_submitter (submitter_id),
+    INDEX idx_feature_suggestions_guild (guild_id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+  `CREATE TABLE IF NOT EXISTS feature_suggestion_votes (
+    suggestion_id BIGINT UNSIGNED NOT NULL,
+    user_id VARCHAR(32) NOT NULL,
+    vote ENUM('up','down') NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (suggestion_id, user_id),
+    INDEX idx_feature_suggestion_votes_user (user_id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+];
+
 // D&D character sheets (2.2.0) — one per member per server. Ability scores
 // 3-30 (default 10); proficient_skills is a comma-separated list of skill
 // names from src/utils/dnd.js SKILLS. hp_current starts at hp_max.
@@ -422,6 +465,9 @@ async function runMigrations(dbName) {
     await pool.execute(SUPPORT_REPORTS_CREATE);
   } catch (err) {
     console.warn('[db] Migration: could not ensure support_reports table:', err.message);
+  }
+  for (const sql of FEATURE_SUGGESTION_TABLES) {
+    try { await pool.execute(sql); } catch (err) { console.warn('[db] Migration: could not ensure feature suggestion table:', err.message); }
   }
   try {
     await pool.execute(DND_CHARACTERS_CREATE);

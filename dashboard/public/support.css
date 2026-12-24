@@ -18,3 +18,10 @@
 .badge.status-open{color:#ff8589;background:rgba(237,66,69,.15);border-color:rgba(237,66,69,.45)}
 .badge.status-in_progress{color:#f5b94a;background:rgba(250,168,26,.14);border-color:rgba(250,168,26,.45)}
 .badge.status-resolved{color:#7ee2a8;background:rgba(87,242,135,.13);border-color:rgba(87,242,135,.4)}
+
+/* Feature-suggestion status badges (2.2.31) — same .badge language. */
+.badge.status-new{color:#a8b8ff;background:rgba(88,101,242,.15);border-color:rgba(88,101,242,.45)}
+.badge.status-reviewed{color:#f5b94a;background:rgba(250,168,26,.14);border-color:rgba(250,168,26,.45)}
+.badge.status-planned{color:#fee75c;background:rgba(254,231,92,.12);border-color:rgba(254,231,92,.4)}
+.badge.status-added{color:#7ee2a8;background:rgba(87,242,135,.13);border-color:rgba(87,242,135,.4)}
+.badge.status-declined{color:#ff8589;background:rgba(237,66,69,.15);border-color:rgba(237,66,69,.45)}

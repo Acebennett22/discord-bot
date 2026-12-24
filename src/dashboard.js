@@ -35,6 +35,7 @@ const { formatErrorContext } = require('./utils/formatErrorContext');
 const { healthPort } = require('./utils/healthServer');
 const { clientSocketAddress, isLocalRequest, ensureCsrfToken, requireCsrf, newOAuthState, verifyOAuthState, parseShardFilter } = require('./utils/dashboardSecurity');
 const blacklist = require('./utils/blacklist');
+const featureSuggestions = require('./utils/featureSuggestions');
 
 // Command catalog (scanned from src/commands/*/*.js) for the Staff and
 // per-guild Commands pages.
@@ -118,6 +119,16 @@ const loginLimiter = rateLimit({
 const setupLimiter = rateLimit({
   windowMs: 15 * 60_000, limit: 20, keyGenerator: socketKeyGenerator, validate: rateLimitValidate,
   message: 'Too many setup attempts — try again in 15 minutes.',
+});
+// Feature suggestions (2.2.31): 5 submissions / hour per logged-in user
+// (keyed on the account, not the socket — everyone behind one Cloudflare
+// edge shares a socket address). Votes are not limited here; the global
+// limiter above covers them.
+const suggestLimiter = rateLimit({
+  windowMs: 60 * 60_000, limit: 5,
+  keyGenerator: (req) => `suggest|${actorId(req)}`,
+  validate: rateLimitValidate,
+  message: 'Too many feature suggestions — try again in an hour.',
 });
 // 2.0.0 (M-03): the session secret fallback 'dev-only-change-me' is a
 // publicly-known string (it is in this repo). Warn loudly whenever the
@@ -335,6 +346,16 @@ function requireAuth(req, res, next) {
     return res.redirect('/login');
   }
   next();
+}
+
+// Logged-in either way (2.2.31): Discord OAuth (req.session.user) or a
+// local dashboard account. requireAuth above stays Discord-only because
+// guild pages need a Discord identity; pages that only need *an*
+// identity (feature suggestions) use this instead.
+function requireLoggedIn(req, res, next) {
+  if (req.session.user || getLocalAccount(req)) return next();
+  if (req.path.startsWith('/api/')) return res.status(401).json({ error: 'Not signed in — log in again.' });
+  return res.redirect('/login');
 }
 
 async function refreshAccessToken(req) {
@@ -636,6 +657,158 @@ app.post('/support', async (req, res) => {
   require('./utils/supportNotify').notifySupportReport(report).catch(() => {});
   res.redirect('/support?submitted=1');
 });
+
+// --- Suggest a feature (/suggest, 2.2.31) -------------------------------------
+// Ideas for Oracle Raven itself (the per-server /suggest command is for
+// ideas for one server). Logged-in only — Discord OAuth or a local
+// account. Submitters may optionally associate one of their servers;
+// when that server has a suggestions channel configured, the idea is
+// posted there as a voting embed. Everyone logged in can vote here
+// and/or with the Discord buttons (one vote per user, toggle/change).
+// Staff triage on /staff/suggestions.
+async function suggestPageData(req) {
+  const status = featureSuggestions.SUGGESTION_STATUSES.includes(req.query.status) ? req.query.status : '';
+  const sort = req.query.sort === 'newest' ? 'newest' : 'votes';
+  let suggestions = [];
+  if (db.isEnabled()) {
+    const order = sort === 'newest'
+      ? 's.created_at DESC, s.id DESC'
+      : '(s.votes_up - s.votes_down) DESC, s.votes_up DESC, s.created_at DESC, s.id DESC';
+    suggestions = await db.query(
+      `SELECT s.*, v.vote AS my_vote
+         FROM feature_suggestions s
+         LEFT JOIN feature_suggestion_votes v
+           ON v.suggestion_id = s.id AND v.user_id = ?
+        ${status ? 'WHERE s.status = ?' : ''}
+        ORDER BY ${order}
+        LIMIT 100`,
+      status ? [actorId(req), status] : [actorId(req)],
+    ) || [];
+  }
+  // Servers the submitter can post the idea to: ones they manage where
+  // the bot is present (same rule as the server picker). Local accounts
+  // have no Discord identity, so no server pick for them.
+  let guilds = [];
+  if (req.session.user) {
+    try {
+      const manageable = (await userGuilds(req)).filter(canManage);
+      for (const g of manageable) {
+        if (await botInGuild(g.id)) guilds.push({ id: g.id, name: g.name });
+      }
+    } catch { guilds = []; }
+  }
+  return {
+    user: req.session.user || null,
+    guilds,
+    inviteUrl: inviteUrl(),
+    isStaff: await staffFlag(req),
+    suggestions,
+    status,
+    sort,
+    categories: featureSuggestions.SUGGESTION_CATEGORIES,
+    statuses: featureSuggestions.SUGGESTION_STATUSES,
+    statusLabel: featureSuggestions.STATUS_LABEL,
+    categoryLabel: featureSuggestions.categoryLabel,
+    votable: featureSuggestions.VOTABLE_STATUSES,
+    submitted: req.query.submitted === '1',
+    posted: req.query.posted === '1',
+  };
+}
+
+app.get('/suggest', requireLoggedIn, async (req, res) => {
+  res.render('suggest', await suggestPageData(req));
+});
+
+app.post('/suggest', requireLoggedIn, suggestLimiter, async (req, res) => {
+  const renderForm = async (status, error) => res.status(status).render('suggest', {
+    ...(await suggestPageData(req)),
+    submitted: false,
+    error,
+    form: {
+      title: String(req.body?.title || ''),
+      description: String(req.body?.description || ''),
+      category: String(req.body?.category || 'other'),
+      guildId: String(req.body?.guildId || ''),
+    },
+  });
+  const checked = featureSuggestions.validateSuggestion(req.body || {});
+  if (!checked.ok) return renderForm(400, checked.error);
+  if (!db.isEnabled()) {
+    return renderForm(503, 'The database is unavailable right now — please try again in a few minutes.');
+  }
+
+  // Optional server association: only a server this Discord user
+  // manages (verified against their guild list, never trusted from
+  // the form). Local accounts cannot associate a server.
+  let guild = null;
+  const guildId = String(req.body?.guildId || '').trim();
+  if (guildId) {
+    if (!req.session.user) return renderForm(400, 'Local accounts cannot post to a server — leave the server blank.');
+    let manageable = [];
+    try { manageable = (await userGuilds(req)).filter(canManage); } catch { manageable = []; }
+    guild = manageable.find((g) => g.id === guildId) || null;
+    if (!guild) return renderForm(400, 'Pick one of your servers from the list, or leave it blank.');
+  }
+
+  const local = getLocalAccount(req);
+  const id = await featureSuggestions.createFeatureSuggestion({
+    submitterId: actorId(req),
+    submitterName: req.session.user?.username || local?.username || 'unknown',
+    ...checked.value,
+    guildId: guild?.id || null,
+    guildName: guild?.name || null,
+  });
+  if (!id) return renderForm(503, 'Could not save your suggestion — please try again in a few minutes.');
+
+  // Post the voting embed to that server's suggestions channel when
+  // configured. Missing channel/permissions never fail the submission.
+  let posted = false;
+  if (guild) {
+    const settings = await getGuildSettings(guild.id).catch(() => null);
+    const channelId = settings?.suggestionChannelId;
+    if (channelId) {
+      const suggestion = await featureSuggestions.getFeatureSuggestion(id);
+      try {
+        const sent = await discordApi.post(`/channels/${channelId}/messages`, {
+          embeds: [featureSuggestions.featureEmbed(suggestion).toJSON()],
+          components: featureSuggestions.featureComponents(suggestion).map((row) => row.toJSON()),
+        }, { headers: botHeaders() });
+        await db.query(
+          'UPDATE feature_suggestions SET channel_id = ?, message_id = ? WHERE id = ?',
+          [channelId, sent.data.id, id],
+        );
+        posted = true;
+      } catch (err) {
+        console.warn('[dashboard] feature suggestion post failed:', err.response?.data?.message || err.message);
+      }
+    }
+  }
+  return res.redirect(`/suggest?submitted=1${posted ? '&posted=1' : ''}`);
+});
+
+app.post('/suggest/:id/vote', requireLoggedIn, async (req, res) => {
+  const back = `/suggest${req.body?.back ? `?${String(req.body.back).replace(/[^a-zA-Z0-9=&_-]/g, '')}` : ''}`;
+  if (!db.isEnabled()) return res.status(503).send('Database unavailable.');
+  const id = parseInt(req.params.id, 10);
+  const result = await featureSuggestions.castFeatureVote(id, actorId(req), req.body?.vote);
+  if (!result.ok) return res.status(400).send(result.error);
+  await syncFeatureEmbedRest(result.suggestion);
+  return res.redirect(back);
+});
+
+// Refresh a posted feature-suggestion embed via REST (the dashboard has
+// no gateway client). Best effort, like the bot-side syncFeatureEmbed.
+async function syncFeatureEmbedRest(suggestion) {
+  if (!suggestion?.channel_id || !suggestion?.message_id) return;
+  try {
+    await discordApi.patch(`/channels/${suggestion.channel_id}/messages/${suggestion.message_id}`, {
+      embeds: [featureSuggestions.featureEmbed(suggestion).toJSON()],
+      components: featureSuggestions.featureComponents(suggestion).map((row) => row.toJSON()),
+    }, { headers: botHeaders() });
+  } catch (err) {
+    console.warn('[dashboard] feature suggestion embed sync failed:', err.response?.data?.message || err.message);
+  }
+}
 
 app.get('/', async (req, res) => {
   if (!req.session.user) {
@@ -3825,6 +3998,62 @@ app.post('/staff/support/:id/status', requireStaffWrite, async (req, res) => {
     [status, status === 'resolved' ? actorId(req) : null, req.params.id]);
   await staffUtils.audit(actorId(req), 'support.status', req.params.id, `status=${status}`);
   res.redirect(`/staff/support/${req.params.id}?saved=1`);
+});
+
+// --- Feature suggestions (staff, 2.2.31) --------------------------------------
+// Ideas for the bot from /suggest (dashboard) and /suggest feature
+// (Discord). Staff set the status — new / reviewed / planned / added /
+// declined — which users see on /suggest and on the posted embed, or
+// delete spam. Plain form POSTs, like bug-report triage above.
+app.get('/staff/suggestions', requireStaff, async (req, res) => {
+  const status = featureSuggestions.SUGGESTION_STATUSES.includes(req.query.status) ? req.query.status : '';
+  let rows = [];
+  if (db.isEnabled()) {
+    rows = await db.query(
+      `SELECT * FROM feature_suggestions ${status ? 'WHERE status = ?' : ''}
+        ORDER BY created_at DESC, id DESC LIMIT 100`,
+      status ? [status] : [],
+    ) || [];
+  }
+  res.render('staff', {
+    user: req.session.user,
+    section: 'suggestions',
+    data: {
+      suggestions: rows,
+      status,
+      statuses: featureSuggestions.SUGGESTION_STATUSES,
+      statusLabel: featureSuggestions.STATUS_LABEL,
+      categoryLabel: featureSuggestions.categoryLabel,
+    },
+    isStaff: true,
+    inviteUrl: inviteUrl(),
+    saved: req.query.saved === '1',
+  });
+});
+
+app.post('/staff/suggestions/:id/status', requireStaffWrite, async (req, res) => {
+  if (!db.isEnabled()) return res.status(503).send('Database unavailable.');
+  const status = req.body?.status;
+  if (!featureSuggestions.SUGGESTION_STATUSES.includes(status)) return res.status(400).send('Unknown status.');
+  const suggestion = await featureSuggestions.getFeatureSuggestion(parseInt(req.params.id, 10));
+  if (!suggestion) return res.status(404).send('Feature suggestion not found.');
+  await db.query(
+    'UPDATE feature_suggestions SET status = ?, reviewed_by = ?, reviewed_at = NOW() WHERE id = ?',
+    [status, actorId(req), suggestion.id],
+  );
+  await staffUtils.audit(actorId(req), 'feature-suggestion.status', String(suggestion.id), `status=${status} title=${suggestion.title}`);
+  await syncFeatureEmbedRest({ ...suggestion, status });
+  return res.redirect('/staff/suggestions?saved=1');
+});
+
+app.post('/staff/suggestions/:id/delete', requireStaffWrite, async (req, res) => {
+  if (!db.isEnabled()) return res.status(503).send('Database unavailable.');
+  const suggestion = await featureSuggestions.getFeatureSuggestion(parseInt(req.params.id, 10));
+  if (!suggestion) return res.status(404).send('Feature suggestion not found.');
+  await db.query('DELETE FROM feature_suggestion_votes WHERE suggestion_id = ?', [suggestion.id]);
+  await db.query('DELETE FROM feature_suggestions WHERE id = ?', [suggestion.id]);
+  await staffUtils.audit(actorId(req), 'feature-suggestion.delete', String(suggestion.id), `title=${suggestion.title}`);
+  return res.redirect('/staff/suggestions?saved=1');
 });
 
 // "Name (id)" -> "Name"; "id (unknown user)" -> null (unresolved), so the

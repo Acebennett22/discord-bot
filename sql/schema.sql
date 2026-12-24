@@ -1762,3 +1762,41 @@ CREATE TABLE IF NOT EXISTS user_blacklist (
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (user_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- v2.2.31 (2026-12-24): feature suggestions for the bot itself, from the
+-- dashboard /suggest page (logged-in only) or /suggest feature in a
+-- server. Posted as a voting embed to the server's suggestions channel
+-- when one is associated; staff triage on /staff/suggestions. Also
+-- self-healed by src/utils/database.js on startup.
+CREATE TABLE IF NOT EXISTS feature_suggestions (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  submitter_id VARCHAR(32) NOT NULL,
+  submitter_name VARCHAR(128) NOT NULL,
+  category ENUM('command','dashboard','music','moderation','fun','other') NOT NULL DEFAULT 'other',
+  title VARCHAR(120) NOT NULL,
+  description VARCHAR(2000) NOT NULL,
+  status ENUM('new','reviewed','planned','added','declined') NOT NULL DEFAULT 'new',
+  guild_id VARCHAR(32) NULL,
+  guild_name VARCHAR(128) NULL,
+  channel_id VARCHAR(32) NULL,
+  message_id VARCHAR(32) NULL,
+  votes_up INT UNSIGNED NOT NULL DEFAULT 0,
+  votes_down INT UNSIGNED NOT NULL DEFAULT 0,
+  reviewed_by VARCHAR(32) NULL,
+  reviewed_at TIMESTAMP NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  INDEX idx_feature_suggestions_status (status),
+  INDEX idx_feature_suggestions_created (created_at),
+  INDEX idx_feature_suggestions_submitter (submitter_id),
+  INDEX idx_feature_suggestions_guild (guild_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS feature_suggestion_votes (
+  suggestion_id BIGINT UNSIGNED NOT NULL,
+  user_id VARCHAR(32) NOT NULL,
+  vote ENUM('up','down') NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (suggestion_id, user_id),
+  INDEX idx_feature_suggestion_votes_user (user_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

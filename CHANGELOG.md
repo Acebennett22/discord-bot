@@ -6,6 +6,31 @@ in `package.json` is the source of truth for the current release — every
 version below must match a `package.json` version, and the dashboard
 `/version` page renders from this file.
 
+## [2.2.31] - 2026-12-24
+
+### Added
+- Suggest a feature: ideas for Oracle Raven itself, with voting.
+  Logged-in dashboard users (Discord or local account) submit from the
+  new **Suggest a feature** page (`/suggest`, linked in the header) —
+  title, category, description, and optionally one of their servers;
+  when that server has a suggestions channel configured, the idea is
+  posted there as a voting embed. In Discord, **`/suggest feature`**
+  opens the same form as a modal and posts to the server's suggestions
+  channel. Everyone votes with 👍/👎 buttons in Discord or on the
+  dashboard list (one vote per user, click again to remove, switch
+  anytime; sortable by votes or newest, filterable by status).
+  Staff triage on **Staff → Feature Suggestions**: status
+  new → reviewed → planned → added, or declined (voting closes on
+  added/declined), plus delete — audited like other staff actions,
+  and the posted embed updates to match. Submissions are rate-limited
+  (5/hour per user). New MySQL tables `feature_suggestions` +
+  `feature_suggestion_votes`, self-healed on startup.
+
+### Deploy notes
+- Server needs `git pull`, **`npm run deploy`** (new `/suggest feature`
+  subcommand), and restart BOTH the bot and the dashboard. No
+  `npm install`.
+
 ## [2.2.30] - 2026-12-19
 
 ### Fixed
