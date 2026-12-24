@@ -35,7 +35,7 @@ module.exports = {
     const units = interaction.options.getString('units') || settings.weatherUnits || 'imperial';
     await interaction.deferReply({ ephemeral });
     const result = await getWeather(location, units);
-    if (result.error) return interaction.editReply({ephemeral, embeds: [errorEmbed('Weather', result.error)] });
+    if (result.error) return interaction.editReply({embeds: [errorEmbed('Weather', result.error)] });
     const c = result.current;
     const [condition, emoji] = describeCode(c.weather_code);
     const vis = c.visibility !== null && c.visibility !== undefined
@@ -43,7 +43,7 @@ module.exports = {
       : '—';
     const sunrise = result.daily.sunrise?.[0];
     const sunset = result.daily.sunset?.[0];
-    return interaction.editReply({ephemeral,
+    return interaction.editReply({
       embeds: [infoEmbed(`${emoji} Weather in ${result.place}`, `**${c.temperature_2m}${result.tempUnit}** — ${condition}\nFeels like **${c.apparent_temperature}${result.tempUnit}**`, [
         { name: '💧 Humidity', value: `${c.relative_humidity_2m}%`, inline: true },
         { name: '💨 Wind', value: `${c.wind_speed_10m} ${result.windUnit} ${windDirection(c.wind_direction_10m)}`, inline: true },

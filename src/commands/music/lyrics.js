@@ -29,8 +29,8 @@ module.exports = {
     }
     await interaction.deferReply({ ephemeral });
     const result = await fetchLyrics(artist, title);
-    if (result.error) return interaction.editReply({ephemeral, embeds: [errorEmbed('No lyrics', result.error)] });
+    if (result.error) return interaction.editReply({embeds: [errorEmbed('No lyrics', result.error)] });
     const text = result.lyrics.length > 4000 ? `${result.lyrics.slice(0, 4000)}\n…` : result.lyrics;
-    return interaction.editReply({ephemeral, embeds: [infoEmbed(`🎤 ${artist} — ${title}`, text)] });
+    return interaction.editReply({embeds: [infoEmbed(`🎤 ${artist} — ${title}`, text)] });
   },
 };

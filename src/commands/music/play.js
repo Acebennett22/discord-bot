@@ -18,14 +18,14 @@ module.exports = {
     await interaction.deferReply({ ephemeral });
     try {
       const result = await addTrack(interaction.guildId, voiceChannel, interaction.channel, query);
-      if (!result.added) return interaction.editReply({ephemeral, embeds: [errorEmbed('Could not play', result.reason)] });
+      if (!result.added) return interaction.editReply({embeds: [errorEmbed('Could not play', result.reason)] });
       result.track.requestedBy = interaction.user.id;
       const queue = getQueue(interaction.guildId);
       const nowPlaying = queue.playing && queue.playing.url === result.track.url;
-      return interaction.editReply({ephemeral, embeds: [successEmbed(nowPlaying ? 'Now playing' : 'Added to queue', `**${result.track.title}**\n${result.track.url}${nowPlaying ? '' : `\nPosition in queue: ${result.position}`}${result.spotifyNote ? `\n\n_${result.spotifyNote}_` : ''}`)] });
+      return interaction.editReply({embeds: [successEmbed(nowPlaying ? 'Now playing' : 'Added to queue', `**${result.track.title}**\n${result.track.url}${nowPlaying ? '' : `\nPosition in queue: ${result.position}`}${result.spotifyNote ? `\n\n_${result.spotifyNote}_` : ''}`)] });
     } catch (err) {
       console.error('[play]', err);
-      return interaction.editReply({ephemeral, embeds: [errorEmbed('Playback error', 'Could not load that track. Try a different song or URL.')] });
+      return interaction.editReply({embeds: [errorEmbed('Playback error', 'Could not load that track. Try a different song or URL.')] });
     }
   },
 };

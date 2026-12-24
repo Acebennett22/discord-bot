@@ -34,6 +34,10 @@ async function handleListenerError(err, event, file, firstArg) {
 }
 
 function invoke(event, file, args, client) {
+  // 2.2.37: translate deprecated `ephemeral` options to flags before any
+  // listener (or later-registered collector) can reply. Synchronous and
+  // idempotent per interaction; non-interaction args pass through.
+  if (args[0] && typeof args[0].isRepliable === 'function') patchInteractionEphemeral(args[0]);
   let result;
   try {
     result = event.execute(...args, client);
@@ -65,6 +69,6 @@ function loadEvents(client) {
   }
   console.log(`[events] Loaded ${count} events.`);
 }
-const { ephemeralReplies } = require('../utils/ephemeral');
+const { ephemeralReplies, patchInteractionEphemeral } = require('../utils/ephemeral');
 
 module.exports = { loadEvents };

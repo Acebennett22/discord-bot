@@ -83,9 +83,9 @@ module.exports = {
     await interaction.deferReply({ ephemeral });
     const winners = await endGiveaway(interaction.client, giveaway, { reroll: sub === 'reroll' });
     if (winners === null) {
-      return interaction.editReply({ephemeral, embeds: [infoEmbed('Already ended', sub === 'reroll' ? 'That giveaway is already being re-rolled — try again in a moment.' : 'That giveaway has already ended — use /giveaway reroll instead.')] });
+      return interaction.editReply({embeds: [infoEmbed('Already ended', sub === 'reroll' ? 'That giveaway is already being re-rolled — try again in a moment.' : 'That giveaway has already ended — use /giveaway reroll instead.')] });
     }
-    return interaction.editReply({ephemeral, embeds: [winners.length ? successEmbed('Winner(s) picked', `🎉 ${winners.map((w) => `<@${w}>`).join(', ')}`) : infoEmbed('No winner', 'No entries — no winner could be picked.')] });
+    return interaction.editReply({embeds: [winners.length ? successEmbed('Winner(s) picked', `🎉 ${winners.map((w) => `<@${w}>`).join(', ')}`) : infoEmbed('No winner', 'No entries — no winner could be picked.')] });
   },
 };
 const { ephemeralReplies } = require('../../utils/ephemeral');

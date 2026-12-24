@@ -71,7 +71,7 @@ module.exports = {
         const res = await addTrack(interaction.guildId, voiceChannel, interaction.channel, t.url).catch(() => null);
         if (res?.added) added++; else failed++;
       }
-      return interaction.editReply({ephemeral, embeds: [added
+      return interaction.editReply({embeds: [added
         ? successEmbed('Playlist queued', `🎵 Queued **${added}** track${added === 1 ? '' : 's'} from **${name}**.${failed ? ` ${failed} could not be loaded.` : ''}`)
         : errorEmbed('Could not load playlist', 'None of the tracks in that playlist could be queued right now.')] });
     }

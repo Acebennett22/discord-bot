@@ -44,10 +44,10 @@ module.exports = {
     await interaction.deferReply({ ephemeral });
     const status = await checkOneStreamer(interaction.client, row.id).catch(() => null);
     if (!status || status.error) {
-      return interaction.editReply({ephemeral, embeds: [errorEmbed('Check failed', `Couldn't check **${channelName}** on **${platform}** right now — the platform API may be down, or the credentials for it aren't set. Try again in a bit; the regular poller will keep trying too.`)] });
+      return interaction.editReply({embeds: [errorEmbed('Check failed', `Couldn't check **${channelName}** on **${platform}** right now — the platform API may be down, or the credentials for it aren't set. Try again in a bit; the regular poller will keep trying too.`)] });
     }
     if (!status.live) {
-      return interaction.editReply({ephemeral, embeds: [infoEmbed('Offline', `**${channelName}** is not live on **${platform}** right now.`)] });
+      return interaction.editReply({embeds: [infoEmbed('Offline', `**${channelName}** is not live on **${platform}** right now.`)] });
     }
     const lines = [`**${channelName}** is live on **${platform}**!`];
     if (status.title) lines.push(`**${status.title}**`);
@@ -75,6 +75,6 @@ module.exports = {
     } else {
       lines.push('\nAlready announced — still live, no duplicate post.');
     }
-    return interaction.editReply({ephemeral, embeds: [successEmbed('🔴 Live', lines.join('\n'))] });
+    return interaction.editReply({embeds: [successEmbed('🔴 Live', lines.join('\n'))] });
   },
 };

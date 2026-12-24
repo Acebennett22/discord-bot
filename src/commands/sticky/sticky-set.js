@@ -51,16 +51,16 @@ module.exports = {
     try {
       sent = await target.send({ content: text });
     } catch (err) {
-      return interaction.editReply({ephemeral, embeds: [errorEmbed('Could not post the sticky', `I could not send a message in ${target} — check I have permission to send messages there. (${err.message})`)] });
+      return interaction.editReply({embeds: [errorEmbed('Could not post the sticky', `I could not send a message in ${target} — check I have permission to send messages there. (${err.message})`)] });
     }
     const saved = await sticky.setStickyRow({ guildId: interaction.guildId, channelId: target.id, messageId: sent.id, content: text, userId: interaction.user.id });
     if (!saved) {
       await sent.delete().catch(() => {});
-      return interaction.editReply({ephemeral, embeds: [errorEmbed('Could not save the sticky', 'The sticky message was posted but could not be saved to the database, so it was removed — try again.')] });
+      return interaction.editReply({embeds: [errorEmbed('Could not save the sticky', 'The sticky message was posted but could not be saved to the database, so it was removed — try again.')] });
     }
     // Replace the old sticky message now that the new row is stored.
     if (oldMessageId && oldMessageId !== sent.id) await sticky.deleteStickyMessage(target, oldMessageId);
 
-    return interaction.editReply({ephemeral, embeds: [successEmbed('📌 Sticky set', `This message will stay at the bottom of ${target}.${existing ? '\nThe previous sticky was removed.' : ''}`)] });
+    return interaction.editReply({embeds: [successEmbed('📌 Sticky set', `This message will stay at the bottom of ${target}.${existing ? '\nThe previous sticky was removed.' : ''}`)] });
   },
 };

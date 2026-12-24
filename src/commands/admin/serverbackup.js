@@ -31,7 +31,7 @@ module.exports = {
       const name = interaction.options.getString('name') || 'backup';
       await interaction.deferReply({ ephemeral });
       const result = await createBackup(interaction.guild, interaction.user, name);
-      return interaction.editReply({ephemeral, embeds: [successEmbed('Server backup created', `💾 **${name}** — ${result.roles} roles, ${result.channels} channels, and the bot's settings saved (${(result.size / 1024).toFixed(1)} KB).\n\nMessage history is NOT backed up (Discord doesn't allow reading full history for this). Backup ID: ${result.id ?? '—'}`)] });
+      return interaction.editReply({embeds: [successEmbed('Server backup created', `💾 **${name}** — ${result.roles} roles, ${result.channels} channels, and the bot's settings saved (${(result.size / 1024).toFixed(1)} KB).\n\nMessage history is NOT backed up (Discord doesn't allow reading full history for this). Backup ID: ${result.id ?? '—'}`)] });
     }
     if (sub === 'list') {
       const rows = await listBackups(interaction.guildId);

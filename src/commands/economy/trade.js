@@ -92,7 +92,7 @@ module.exports = {
       if (status !== 'pending' && status !== 'accepted') return;
       await db.query("UPDATE trades SET status = 'expired' WHERE id = ? AND status IN ('pending', 'accepted')", [tradeId]);
       try {
-        await interaction.editReply({ephemeral, embeds: [statsEmbed(`🔀 Trade #${tradeId} — expired`, 'This trade expired after 60s with no confirmation.')], components: [] });
+        await interaction.editReply({embeds: [statsEmbed(`🔀 Trade #${tradeId} — expired`, 'This trade expired after 60s with no confirmation.')], components: [] });
       } catch {}
     }, 61_000).unref?.();
   },

@@ -51,7 +51,7 @@ module.exports = {
       return interaction.reply({ephemeral, embeds: [errorEmbed('Tempban failed', `**${user.tag}** is already tempbanned until <t:${Math.floor(new Date(existing.expires_at).getTime() / 1000)}:F>. Use /tempban-cancel first to change it.`)] });
     }
 
-    await interaction.guild.members.ban(user.id, { reason: `Tempban (${durationStr}): ${reason}`, deleteMessageDays: deleteDays });
+    await interaction.guild.members.ban(user.id, { reason: `Tempban (${durationStr}): ${reason}`, deleteMessageSeconds: deleteDays * 86400 });
     const recordId = await recordTempban(interaction.guild.id, user.id, interaction.user.id, reason, expiresAt).catch(() => null);
 
     const expiryTs = Math.floor(expiresAt.getTime() / 1000);

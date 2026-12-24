@@ -3,11 +3,13 @@ const { infoEmbed, errorEmbed } = require('../../utils/embeds');
 const { simulateHangry, recordHangryWin, recordHangryGame } = require('../../utils/games');
 const { animateReply, progressBar } = require('../../utils/animate');
 const { isOwner } = require('../../utils/ownerCheck');
+const { ephemeralReplies } = require('../../utils/ephemeral');
 module.exports = {
   data: new SlashCommandBuilder().setName('hangrygames').setDescription('Simulate a battle royale for the last burger.')
     .addStringOption((o) => o.setName('players').setDescription('Mention players (default: 12 random members)').setMaxLength(1000))
     .addStringOption((o) => o.setName('prize').setDescription('What the winner gets').setMaxLength(100)),
   async execute(interaction) {
+    const ephemeral = await ephemeralReplies(interaction.guildId);
     const mentioned = [...(interaction.options.getString('players') || '').matchAll(/<@!?(\d+)>/g)].map((m) => m[1]);
     let members = [];
     if (mentioned.length >= 2) {
@@ -20,7 +22,7 @@ module.exports = {
       if (all) members = [...all.values()].filter((m) => !m.user.bot).sort(() => Math.random() - 0.5).slice(0, 12);
     }
     if (members.length < 2) {
-      return interaction.reply({ ephemeral: true, embeds: [errorEmbed('Not enough players', 'Mention at least 2 members, or make sure the server has members I can see.')] });
+      return interaction.reply({ ephemeral, embeds: [errorEmbed('Not enough players', 'Mention at least 2 members, or make sure the server has members I can see.')] });
     }
     const prize = interaction.options.getString('prize') || 'the last burger 🍔';
     const { winner, draw, rounds } = simulateHangry(members.map((m) => m.displayName), members.find((m) => isOwner(m.id))?.displayName);

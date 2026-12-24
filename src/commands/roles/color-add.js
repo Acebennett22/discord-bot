@@ -14,7 +14,7 @@ module.exports = {
     const ephemeral = await ephemeralReplies(interaction.guildId);
     if (!db.isEnabled()) return interaction.reply({ephemeral, embeds: [errorEmbed('Database unavailable', 'Color roles need MySQL.')] });
     const role = interaction.options.getRole('role');
-    if (role.color === 0) {
+    if ((role.colors?.primaryColor ?? 0) === 0) {
       return interaction.reply({ephemeral, embeds: [errorEmbed('Role has no color', `**${role.name}** has the default (no) color. Give it a color in Server Settings → Roles first.`)] });
     }
     const check = botCanManageRole(interaction.guild, role);

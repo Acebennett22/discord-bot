@@ -4,6 +4,7 @@ const { SlashCommandBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, Permi
 const { infoEmbed, errorEmbed, successEmbed } = require('../../utils/embeds');
 const { GODS, REALMS, RUNES, HAVAMAL, QUIZ, LORE, BLOTS, SAGAS, KENNINGS, NAME_PARTS, GOD_QUIZ } = require('../../utils/norseContent');
 const { setDailyChannel, clearDailyChannel } = require('../../utils/norseDaily');
+const { ephemeralReplies } = require('../../utils/ephemeral');
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 const find = (arr, q) => arr.find((x) => x.name.toLowerCase() === q.toLowerCase())
   || arr.find((x) => x.name.toLowerCase().includes(q.toLowerCase()));
@@ -43,12 +44,13 @@ module.exports = {
     return interaction.respond(choices).catch(() => {});
   },
   async execute(interaction) {
+    const ephemeral = await ephemeralReplies(interaction.guildId);
     const sub = interaction.options.getSubcommand();
     const name = interaction.options.getString('name');
     if (sub === 'lore' || sub === 'god' || sub === 'realm') {
       const pool = sub === 'god' ? GODS : sub === 'realm' ? REALMS : LORE;
       const entry = name ? find(pool, name) : pick(pool);
-      if (!entry) return interaction.reply({ ephemeral: true, embeds: [errorEmbed('Not in the sagas', `No entry for "${name}". Try ${pool.slice(0, 5).map((x) => x.name).join(', ')}…`)] });
+      if (!entry) return interaction.reply({ ephemeral, embeds: [errorEmbed('Not in the sagas', `No entry for "${name}". Try ${pool.slice(0, 5).map((x) => x.name).join(', ')}…`)] });
       const embed = infoEmbed(`ᚱ ${entry.name}`, entry.desc).setColor(0x8b5a2b);
       if (entry.title) embed.addFields({ name: 'Domain', value: entry.title });
       if (entry.kind) embed.setFooter({ text: entry.kind });
@@ -56,7 +58,7 @@ module.exports = {
     }
     if (sub === 'rune') {
       const rune = name ? find(RUNES, name) : pick(RUNES);
-      if (!rune) return interaction.reply({ ephemeral: true, embeds: [errorEmbed('Unknown rune', `No rune named "${name}".`)] });
+      if (!rune) return interaction.reply({ ephemeral, embeds: [errorEmbed('Unknown rune', `No rune named "${name}".`)] });
       return interaction.reply({ embeds: [infoEmbed(`${rune.glyph} ${rune.name}`, rune.meaning).setColor(0x8b5a2b)] });
     }
     if (sub === 'cast') {
@@ -79,7 +81,8 @@ module.exports = {
       const order = item.a.map((text, i) => ({ text, correct: i === item.correct })).sort(() => Math.random() - 0.5);
       const row = new ActionRowBuilder().addComponents(order.map((opt, i) => new ButtonBuilder()
         .setCustomId(`norse-quiz-${i}`).setLabel(opt.text).setStyle(ButtonStyle.Secondary)));
-      const msg = await interaction.reply({ embeds: [infoEmbed('ᚱ Norse quiz', item.q).setColor(0x8b5a2b)], components: [row], fetchReply: true });
+      const response = await interaction.reply({ embeds: [infoEmbed('ᚱ Norse quiz', item.q).setColor(0x8b5a2b)], components: [row], withResponse: true });
+      const msg = response.resource.message;
       const collector = msg.createMessageComponentCollector({ time: 60_000 });
       collector.on('collect', async (btn) => {
         if (btn.user.id !== interaction.user.id) return btn.reply({ ephemeral: true, content: 'This quiz is not yours — run /norse quiz for your own.' }).catch(() => {});
@@ -101,15 +104,15 @@ module.exports = {
 
     if (sub === 'dailysetup') {
       if (!interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild)) {
-        return interaction.reply({ ephemeral: true, embeds: [errorEmbed('Admins only', 'You need Manage Server to set the daily verse channel.')] });
+        return interaction.reply({ ephemeral, embeds: [errorEmbed('Admins only', 'You need Manage Server to set the daily verse channel.')] });
       }
       const channel = interaction.options.getChannel('channel');
       if (!channel) {
         await clearDailyChannel(interaction.guildId);
-        return interaction.reply({ ephemeral: true, embeds: [successEmbed('Daily verse off', 'The daily Hávamál verse will no longer auto-post.')] });
+        return interaction.reply({ ephemeral, embeds: [successEmbed('Daily verse off', 'The daily Hávamál verse will no longer auto-post.')] });
       }
       const ok = await setDailyChannel(interaction.guildId, channel.id);
-      return interaction.reply({ ephemeral: true, embeds: [ok
+      return interaction.reply({ ephemeral, embeds: [ok
         ? successEmbed('Daily verse set', `The Hávamál verse of the day will post in ${channel} each morning.`)
         : errorEmbed('Database unavailable', 'Daily verse setup needs MySQL.')] });
     }
@@ -146,7 +149,7 @@ module.exports = {
     }
     if (sub === 'saga') {
       const entry = name ? find(SAGAS, name) : pick(SAGAS);
-      if (!entry) return interaction.reply({ ephemeral: true, embeds: [errorEmbed('Unknown saga', `No saga matching "${name}".`)] });
+      if (!entry) return interaction.reply({ ephemeral, embeds: [errorEmbed('Unknown saga', `No saga matching "${name}".`)] });
       return interaction.reply({ embeds: [infoEmbed(`📖 ${entry.name}`, entry.desc).setColor(0x8b5a2b)] });
     }
     if (sub === 'runeday') {
@@ -196,9 +199,9 @@ module.exports = {
         const row = new ActionRowBuilder().addComponents(item.opts.map(([label], i) => new ButtonBuilder()
           .setCustomId(`norse-god-${step}-${i}`).setLabel(label).setStyle(ButtonStyle.Secondary)));
         const payload = { embeds: [infoEmbed(`ᚱ Which god are you? (${step + 1}/${GOD_QUIZ.length})`, item.q).setColor(0x8b5a2b)], components: [row] };
-        if (btn) await btn.update(payload);
-        else await interaction.reply({ ...payload, fetchReply: true });
-        const msg = await interaction.fetchReply();
+        let msg;
+        if (btn) msg = (await btn.update({ ...payload, withResponse: true })).resource.message;
+        else msg = (await interaction.reply({ ...payload, withResponse: true })).resource.message;
         const btn2 = await msg.awaitMessageComponent({ time: 60_000, filter: (b) => b.user.id === interaction.user.id }).catch(() => null);
         if (!btn2) return interaction.editReply({ components: [] }).catch(() => {});
         const god = item.opts[Number(btn2.customId.split('-').pop())][1];

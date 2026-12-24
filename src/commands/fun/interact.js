@@ -3,6 +3,7 @@ const { SlashCommandBuilder } = require('discord.js');
 const { infoEmbed, errorEmbed } = require('../../utils/embeds');
 const { INTERACTIONS } = require('../../utils/funContent');
 const { fetchGif, animateReply } = require('../../utils/animate');
+const { ephemeralReplies } = require('../../utils/ephemeral');
 module.exports = {
   data: new SlashCommandBuilder().setName('interact').setDescription('GIF interaction with a member (pat, poke, dance, ...).')
     .addStringOption((o) => o.setName('action').setDescription('What to do').setRequired(true).setAutocomplete(true))
@@ -14,10 +15,11 @@ module.exports = {
     return interaction.respond(choices).catch(() => {});
   },
   async execute(interaction) {
+    const ephemeral = await ephemeralReplies(interaction.guildId);
     const action = interaction.options.getString('action').toLowerCase();
     const target = interaction.options.getUser('user');
     if (!INTERACTIONS.includes(action)) {
-      return interaction.reply({ ephemeral: true, embeds: [errorEmbed('Unknown action', `Pick one of: ${INTERACTIONS.slice(0, 20).join(', ')}, ...`)] });
+      return interaction.reply({ ephemeral, embeds: [errorEmbed('Unknown action', `Pick one of: ${INTERACTIONS.slice(0, 20).join(', ')}, ...`)] });
     }
     await interaction.deferReply().catch(() => {});
     const gifPromise = fetchGif(action);

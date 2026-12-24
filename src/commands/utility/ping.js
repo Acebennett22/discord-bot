@@ -13,7 +13,7 @@ module.exports = {
     const shard = client.shard;
 
     if (!shard) {
-      return interaction.editReply({ephemeral, embeds: [infoEmbed('Pong! 🏓', [
+      return interaction.editReply({embeds: [infoEmbed('Pong! 🏓', [
         '**Mode:** Unsharded (single process)',
         `**Round-trip:** ${roundTrip}ms`,
         `**API heartbeat:** ${client.ws.ping}ms`,
@@ -37,7 +37,7 @@ module.exports = {
     const avg = pings.length ? Math.round(pings.reduce((a, b) => a + b, 0) / pings.length) : null;
     const fields = [{ name: `Shards (${shard.count}) — ▶ = this shard`, value: lines.join('\n') || 'Could not fetch shard pings.' }];
     if (avg != null) fields.push({ name: 'Average ping', value: `${avg}ms`, inline: true });
-    return interaction.editReply({ephemeral, embeds: [infoEmbed('Pong! 🏓', [
+    return interaction.editReply({embeds: [infoEmbed('Pong! 🏓', [
       `**This shard:** ${myShardId} of ${shard.count}`,
       `**Round-trip (this shard):** ${roundTrip}ms`,
       `**API heartbeat (this shard):** ${client.ws.ping}ms`,

@@ -25,7 +25,7 @@ module.exports = {
       && member.roles.highest.position >= interaction.member.roles.highest.position) {
       return interaction.reply({ephemeral, embeds: [errorEmbed('Ban failed', 'That member has a higher or equal top role than you.')] });
     }
-    await interaction.guild.members.ban(user.id, { reason, deleteMessageDays: deleteDays });
+    await interaction.guild.members.ban(user.id, { reason, deleteMessageSeconds: deleteDays * 86400 });
     return interaction.reply({ephemeral,  embeds: [successEmbed('Member banned', `**${user.tag}** was banned.\nReason: ${reason}`)] });
   },
 };

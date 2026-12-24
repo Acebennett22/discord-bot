@@ -21,7 +21,7 @@ module.exports = {
       channelId: interaction.channelId,
       question: interaction.options.getString('question'),
     });
-    if (!result.ok) return interaction.editReply({ephemeral, embeds: [errorEmbed('AI error', result.error)] });
-    return interaction.editReply({ephemeral, embeds: [infoEmbed('💬 AI answer', result.reply)] });
+    if (!result.ok) return interaction.editReply({embeds: [errorEmbed('AI error', result.error)] });
+    return interaction.editReply({embeds: [infoEmbed('💬 AI answer', result.reply)] });
   },
 };

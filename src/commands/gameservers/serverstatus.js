@@ -38,7 +38,7 @@ module.exports = {
       const rows = await db.query('SELECT MAX(checked_at) AS last FROM game_server_status WHERE server_id IN (?)', [filtered.filter((s) => typeof s.id === 'number').map((s) => s.id)]);
       if (rows?.[0]?.last) lastChecked = `\n\nLast checked: ${new Date(rows[0].last).toLocaleString()}`;
     }
-    return interaction.editReply({ephemeral, embeds: [infoEmbed('🎮 Game server status', lines.join('\n\n') + lastChecked)] });
+    return interaction.editReply({embeds: [infoEmbed('🎮 Game server status', lines.join('\n\n') + lastChecked)] });
   },
 };
 const { ephemeralReplies } = require('../../utils/ephemeral');

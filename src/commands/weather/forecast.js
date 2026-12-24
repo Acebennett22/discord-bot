@@ -30,7 +30,7 @@ module.exports = {
     const units = interaction.options.getString('units') || settings.weatherUnits || 'imperial';
     await interaction.deferReply({ ephemeral });
     const result = await getWeather(location, units);
-    if (result.error) return interaction.editReply({ephemeral, embeds: [errorEmbed('Forecast', result.error)] });
+    if (result.error) return interaction.editReply({embeds: [errorEmbed('Forecast', result.error)] });
     const d = result.daily;
     const fields = d.time.slice(0, days).map((date, i) => {
       const [condition, emoji] = describeCode(d.weather_code[i]);
@@ -41,7 +41,7 @@ module.exports = {
         inline: false,
       };
     });
-    return interaction.editReply({ephemeral,
+    return interaction.editReply({
       embeds: [infoEmbed(`📅 ${days}-day forecast — ${result.place}`, `Temperatures in ${result.tempUnit}.`, fields)],
     });
   },

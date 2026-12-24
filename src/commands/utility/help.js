@@ -194,7 +194,7 @@ module.exports = {
       await i.update({ embeds: [embedFor(interaction.client, view)], components: componentsFor(interaction.client, view) });
     });
     collector.on('end', async () => {
-      await interaction.editReply({ephemeral, components: [] }).catch(() => {});
+      await interaction.editReply({components: [] }).catch(() => {});
     });
   },
   // Exported for tests (tmp/verify-help.js).

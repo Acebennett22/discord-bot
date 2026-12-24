@@ -129,14 +129,14 @@ module.exports = {
       // existing one instead of opening another channel.
       const existing = await tickets.getOpenTicketForUser(interaction.guildId, interaction.user.id);
       if (existing?.channel_id) {
-        return interaction.editReply({ephemeral: createEphemeral, embeds: [infoEmbed('Ticket already open', `You already have an open ticket: <#${existing.channel_id}>. Please use that one instead of opening another.`)] });
+        return interaction.editReply({embeds: [infoEmbed('Ticket already open', `You already have an open ticket: <#${existing.channel_id}>. Please use that one instead of opening another.`)] });
       }
       // Multi-panel (1.11.5): the panel's own category/staff role win.
       let panel = null;
       let channelOpts = {};
       if (panelId) {
         panel = await tickets.getPanel(interaction.guildId, panelId);
-        if (!panel) return interaction.editReply({ephemeral: createEphemeral, embeds: [errorEmbed('Panel gone', 'That ticket panel no longer exists — ask an admin to post a new one.')] }).catch(() => {});
+        if (!panel) return interaction.editReply({embeds: [errorEmbed('Panel gone', 'That ticket panel no longer exists — ask an admin to post a new one.')] }).catch(() => {});
         channelOpts = { categoryId: panel.category_id, supportRoleId: panel.staff_role_id };
       }
       // 2.2.30: channel creation (category + permission overwrites,
@@ -152,7 +152,7 @@ module.exports = {
         await logTicketFailure(interaction, 'channel-create', err, {
           panelId: panel ? panel.id : null, categoryId, supportRoleId,
         });
-        return interaction.editReply({ephemeral: createEphemeral, embeds: [errorEmbed('Ticket failed', `Could not create your ticket channel: ${err.message}. The failure was logged — please let staff know.`)] }).catch(() => {});
+        return interaction.editReply({embeds: [errorEmbed('Ticket failed', `Could not create your ticket channel: ${err.message}. The failure was logged — please let staff know.`)] }).catch(() => {});
       }
       const ticket = await tickets.createTicketRecord(interaction.guildId, channel.id, interaction.user.id, subject, panel ? panel.id : null);
       // 1.16.21: ping the panel's configured roles (else the global
@@ -171,9 +171,9 @@ module.exports = {
           panelId: panel ? panel.id : null, categoryId, supportRoleId,
           channelId: channel.id, ticketId: ticket?.id || null,
         });
-        return interaction.editReply({ephemeral: createEphemeral, embeds: [errorEmbed('Ticket created — opening message failed', `🎫 Your ticket channel is ready: <#${channel.id}>, but the opening message could not be sent (${err.message}). The failure was logged for staff — please describe your issue in the channel.`)] }).catch(() => {});
+        return interaction.editReply({embeds: [errorEmbed('Ticket created — opening message failed', `🎫 Your ticket channel is ready: <#${channel.id}>, but the opening message could not be sent (${err.message}). The failure was logged for staff — please describe your issue in the channel.`)] }).catch(() => {});
       }
-      return interaction.editReply({ephemeral: createEphemeral, embeds: [successEmbed('Ticket created', `🎫 Your ticket is ready: <#${channel.id}>`)] }).catch(() => {});
+      return interaction.editReply({embeds: [successEmbed('Ticket created', `🎫 Your ticket is ready: <#${channel.id}>`)] }).catch(() => {});
     }
 
     if (interaction.isModalSubmit() && interaction.customId === 'ticket_close_modal') {
@@ -188,9 +188,9 @@ module.exports = {
       }
       await interaction.deferReply({ ephemeral }).catch(() => {});
       const result = await tickets.closeTicket(interaction, interaction.channel, ticket, reason, interaction.user);
-      if (result?.alreadyClosed) return interaction.editReply({ephemeral, embeds: [infoEmbed('Already closed', 'This ticket was already closed.')] }).catch(() => {});
-      if (result?.transcriptFailed) return interaction.editReply({ephemeral, embeds: [successEmbed('Ticket closed', '🔒 Ticket closed, but the transcript failed to generate — the channel was kept so nothing is lost.')] }).catch(() => {});
-      return interaction.editReply({ephemeral, embeds: [successEmbed('Ticket closed', '🔒 Transcript generated — the channel will be deleted in 60 seconds unless reopened.')] }).catch(() => {});
+      if (result?.alreadyClosed) return interaction.editReply({embeds: [infoEmbed('Already closed', 'This ticket was already closed.')] }).catch(() => {});
+      if (result?.transcriptFailed) return interaction.editReply({embeds: [successEmbed('Ticket closed', '🔒 Ticket closed, but the transcript failed to generate — the channel was kept so nothing is lost.')] }).catch(() => {});
+      return interaction.editReply({embeds: [successEmbed('Ticket closed', '🔒 Transcript generated — the channel will be deleted in 60 seconds unless reopened.')] }).catch(() => {});
     }
 
     if (interaction.isModalSubmit() && interaction.customId === 'ticket_add_user_modal') {

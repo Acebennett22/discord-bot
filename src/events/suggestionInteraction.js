@@ -27,15 +27,15 @@ module.exports = {
       }
       await interaction.deferReply({ ephemeral });
       const id = await sugg.createSuggestion(interaction.guildId, interaction.user.id, channelId, title, text);
-      if (!id) return interaction.editReply({ephemeral, embeds: [errorEmbed('Database unavailable', 'Could not save your suggestion — try again.')] });
+      if (!id) return interaction.editReply({embeds: [errorEmbed('Database unavailable', 'Could not save your suggestion — try again.')] });
       const suggestion = await sugg.getSuggestion(id, interaction.guildId);
       const sent = await channel.send({
         embeds: [sugg.suggestionEmbed(suggestion)],
         components: [sugg.voteRow(id), sugg.reviewRow(id)],
       }).catch(() => null);
-      if (!sent) return interaction.editReply({ephemeral, embeds: [errorEmbed('Could not post', 'I could not post in the suggestions channel — check my permissions there.')] });
+      if (!sent) return interaction.editReply({embeds: [errorEmbed('Could not post', 'I could not post in the suggestions channel — check my permissions there.')] });
       await db.query('UPDATE suggestions SET message_id = ? WHERE id = ?', [sent.id, id]);
-      return interaction.editReply({ephemeral, embeds: [successEmbed('Suggestion posted', `Your suggestion **"${title}"** (#${id}) is live in <#${channelId}>. Use /suggest-status to track it.`)] });
+      return interaction.editReply({embeds: [successEmbed('Suggestion posted', `Your suggestion **"${title}"** (#${id}) is live in <#${channelId}>. Use /suggest-status to track it.`)] });
     }
 
     // --- Vote buttons (one vote per user, changeable, toggle to remove) ---

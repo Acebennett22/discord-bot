@@ -99,9 +99,10 @@ function armReplyAutoDelete(interaction) {
     // (Children ignore reply()'s return value — interactionCreate awaits
     // command.execute() and discards it — so this is behavior-preserving.)
     const opts = (options && typeof options === 'object')
-      ? { ...options, fetchReply: true }
-      : { content: options, fetchReply: true };
-    const message = await origReply(opts);
+      ? { ...options, withResponse: true }
+      : { content: options, withResponse: true };
+    const response = await origReply(opts);
+    const message = response?.resource?.message ?? response;
     scheduleOnce(message);
     return message;
   };

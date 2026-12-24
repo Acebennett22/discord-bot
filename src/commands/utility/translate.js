@@ -21,12 +21,12 @@ module.exports = {
       const detected = translate.detectLanguage(text);
       const result = await translate.translateText(text, to);
       if (detected === to) {
-        return interaction.editReply({ephemeral, embeds: [infoEmbed('🌐 Translate', `That text already looks like ${translate.SUPPORTED[to]} — nothing to translate.`) ] });
+        return interaction.editReply({embeds: [infoEmbed('🌐 Translate', `That text already looks like ${translate.SUPPORTED[to]} — nothing to translate.`) ] });
       }
-      return interaction.editReply({ephemeral, embeds: [infoEmbed('🌐 Translation',
+      return interaction.editReply({embeds: [infoEmbed('🌐 Translation',
         `${translate.FLAG[detected] || ''} **Original (${translate.SUPPORTED[detected] || detected}):** ${text}\n\n${translate.FLAG[to] || ''} **${translate.SUPPORTED[to]}:** ${result.translated}`)] });
     } catch (e) {
-      return interaction.editReply({ephemeral, embeds: [errorEmbed('Translation failed', 'The translation service did not respond — try again in a bit.')] });
+      return interaction.editReply({embeds: [errorEmbed('Translation failed', 'The translation service did not respond — try again in a bit.')] });
     }
   },
 };

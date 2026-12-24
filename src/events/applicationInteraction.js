@@ -48,14 +48,14 @@ module.exports = {
       await interaction.deferReply({ ephemeral });
       const answers = form.questions.map((_, i) => interaction.fields.getTextInputValue(`q${i}`) || '');
       const appId = await apps.submitApplication(form, interaction.user.id, answers);
-      if (!appId) return interaction.editReply({ephemeral, embeds: [errorEmbed('Database unavailable', 'Could not save your application — try again.')] });
+      if (!appId) return interaction.editReply({embeds: [errorEmbed('Database unavailable', 'Could not save your application — try again.')] });
       const app = await apps.getApplication(appId, interaction.guildId);
       const channel = interaction.guild.channels.cache.get(form.review_channel_id)
         || await interaction.guild.channels.fetch(form.review_channel_id).catch(() => null);
       if (channel?.isTextBased()) {
         await channel.send({ embeds: [apps.reviewEmbed(form, app, interaction.user.tag)], components: [apps.reviewRow(appId)] }).catch(() => {});
       }
-      return interaction.editReply({ephemeral, embeds: [successEmbed('Application submitted', `Your application for **${form.name}** was sent for review (application #${appId}). Use /application-status to check on it.`)] });
+      return interaction.editReply({embeds: [successEmbed('Application submitted', `Your application for **${form.name}** was sent for review (application #${appId}). Use /application-status to check on it.`)] });
     }
 
     // --- Review buttons ---
@@ -73,11 +73,11 @@ module.exports = {
       }
       await interaction.deferReply({ ephemeral });
       const app = await apps.getApplication(appId, interaction.guildId);
-      if (!app) return interaction.editReply({ephemeral, embeds: [errorEmbed('Not found', 'That application no longer exists.')] });
+      if (!app) return interaction.editReply({embeds: [errorEmbed('Not found', 'That application no longer exists.')] });
       const form = await apps.getForm(app.form_id, interaction.guildId);
       const result = await apps.reviewApplication(interaction.guild, form, app, 'accepted', interaction.user, null);
-      if (!result.ok) return interaction.editReply({ephemeral, embeds: [errorEmbed('Already reviewed', result.error)] });
-      return interaction.editReply({ephemeral, embeds: [successEmbed('Application accepted', `Application #${app.id} (<@${app.user_id}>) for **${form.name}** was accepted${form.role_to_grant ? ' and the role was granted' : ''}.`)] });
+      if (!result.ok) return interaction.editReply({embeds: [errorEmbed('Already reviewed', result.error)] });
+      return interaction.editReply({embeds: [successEmbed('Application accepted', `Application #${app.id} (<@${app.user_id}>) for **${form.name}** was accepted${form.role_to_grant ? ' and the role was granted' : ''}.`)] });
     }
 
     // --- Deny-reason modal ---
@@ -86,11 +86,11 @@ module.exports = {
       const reason = interaction.fields.getTextInputValue('reason')?.trim() || '';
       await interaction.deferReply({ ephemeral });
       const app = await apps.getApplication(appId, interaction.guildId);
-      if (!app) return interaction.editReply({ephemeral, embeds: [errorEmbed('Not found', 'That application no longer exists.')] });
+      if (!app) return interaction.editReply({embeds: [errorEmbed('Not found', 'That application no longer exists.')] });
       const form = await apps.getForm(app.form_id, interaction.guildId);
       const result = await apps.reviewApplication(interaction.guild, form, app, 'denied', interaction.user, reason);
-      if (!result.ok) return interaction.editReply({ephemeral, embeds: [errorEmbed('Already reviewed', result.error)] });
-      return interaction.editReply({ephemeral, embeds: [successEmbed('Application denied', `Application #${app.id} (<@${app.user_id}>) for **${form.name}** was denied${reason ? `: ${reason}` : ''}.`)] });
+      if (!result.ok) return interaction.editReply({embeds: [errorEmbed('Already reviewed', result.error)] });
+      return interaction.editReply({embeds: [successEmbed('Application denied', `Application #${app.id} (<@${app.user_id}>) for **${form.name}** was denied${reason ? `: ${reason}` : ''}.`)] });
     }
   },
 };

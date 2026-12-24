@@ -18,7 +18,7 @@ module.exports = {
     }
     await interaction.deferReply({ ephemeral });
     const channels = await createStatChannels(interaction.guild, keys);
-    return interaction.editReply({ephemeral, embeds: [successEmbed('Server Stats enabled', [
+    return interaction.editReply({embeds: [successEmbed('Server Stats enabled', [
       'Created the **📊 Server Stats** category with display-only voice channels:',
       ...keys.map((k) => `• ${STATS[k].emoji} ${STATS[k].label} — <#${channels[k]}>`),
       '',

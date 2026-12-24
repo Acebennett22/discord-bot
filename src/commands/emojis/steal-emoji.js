@@ -68,14 +68,14 @@ module.exports = {
     try {
       image = await fetchImage(imageUrl);
     } catch (err) {
-      return interaction.editReply({ephemeral, embeds: [errorEmbed('Could not fetch image', err.message)] });
+      return interaction.editReply({embeds: [errorEmbed('Could not fetch image', err.message)] });
     }
     try {
       const emoji = await interaction.guild.emojis.create({ attachment: image, name });
       await logEmoji(interaction.guildId, interaction.user.id, 'add', name);
-      return interaction.editReply({ephemeral, embeds: [successEmbed('Emoji stolen', `${emoji} \`:${name}:\` is now available in this server.`)] });
+      return interaction.editReply({embeds: [successEmbed('Emoji stolen', `${emoji} \`:${name}:\` is now available in this server.`)] });
     } catch (err) {
-      return interaction.editReply({ephemeral, embeds: [errorEmbed('Upload failed', err.message || 'Discord rejected the emoji. Check the image format and the server emoji limit.')] });
+      return interaction.editReply({embeds: [errorEmbed('Upload failed', err.message || 'Discord rejected the emoji. Check the image format and the server emoji limit.')] });
     }
   },
 };

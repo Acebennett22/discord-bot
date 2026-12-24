@@ -6,6 +6,54 @@ in `package.json` is the source of truth for the current release — every
 version below must match a `package.json` version, and the dashboard
 `/version` page renders from this file.
 
+## [2.2.37] - 2026-12-24
+
+### Changed
+- Deprecated discord.js APIs swept:
+  - `fetchReply: true` → `withResponse: true` + `response.resource.message`
+    (norse quiz, norse whichgod — including its `btn.update` path — and
+    the reply auto-delete wrapper, which still returns the message to
+    callers as before).
+  - `deleteMessageDays` → `deleteMessageSeconds: days * 86400`
+    (`/ban`, `/tempban`; the 0–7 day option range is unchanged).
+  - `role.color` → `role.colors.primaryColor` in `/color-add`. The
+    dashboard's raw-REST role reads keep using the REST `color` field,
+    which is not deprecated.
+  - Stripped the no-op `ephemeral` from all 73 `editReply` sites
+    (visibility is fixed by the original reply/defer).
+- `ephemeral` → `flags` is translated centrally instead of rewriting
+  ~1,300 call sites: `eventHandler.invoke()` — the single choke point
+  for all 25 InteractionCreate listeners, registered before any
+  component/modal collector — patches each interaction once
+  (`patchInteractionEphemeral` in `src/utils/ephemeral.js`).
+  `reply`/`deferReply`/`followUp` get `flags: MessageFlags.Ephemeral`
+  merged into any existing flags (number/array/string/bitfield; no
+  current call site passes `flags`, so no double-flag conflicts);
+  `editReply`/`update`/`deferUpdate`/`showModal` have `ephemeral`
+  stripped. Caller option objects are never mutated. Call sites keep
+  writing `{ ephemeral, ... }`; discord.js only sees `flags`, so the
+  deprecation warning is gone.
+- Ephemeral policy alignment: the error/validation/setup replies in
+  `interact`, `nickname`, `guess-setup`, `hangry-leaderboard`,
+  `hangrygames`, `sentence-setup`, `marry`, `reputation`, and `norse`
+  (26 sites) now follow the per-guild ephemeral toggle like the rest
+  of the bot instead of hardcoding `ephemeral: true`. Deliberately
+  left hardcoded (private-by-design, per the public-replies rule's
+  private/spam exceptions): kinky `autodelete`/`optout` and
+  `kinkyAction` gating (personal NSFW opt-out status), and the norse
+  quiz "not yours" per-click button reply. The 15 bare `deferReply()`
+  sites (hug/kiss/slap/interact, catfight, marry, reputation, facts,
+  norse ragnarök, and the `animate` reveal helper) are public-by-design
+  fun/game content and stay public — following the toggle would hide
+  them by default.
+
+### Deploy notes
+- `git pull`, restart bot + dashboard. No `npm install`, no
+  `npm run deploy` (no command definitions changed), no database
+  changes. Guilds that turned ephemeral replies off will now see the
+  aligned commands' error replies publicly, matching every other
+  command.
+
 ## [2.2.36] - 2026-12-24
 
 ### Fixed

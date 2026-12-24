@@ -17,8 +17,8 @@ module.exports = {
     if (!voiceChannel) return interaction.reply({ephemeral, embeds: [errorEmbed('Not in voice', 'Join a voice channel first, then use /music join.')] });
     await interaction.deferReply({ ephemeral });
     const result = await joinVoice(interaction.guildId, voiceChannel, interaction.channel);
-    if (!result.joined) return interaction.editReply({ephemeral, embeds: [errorEmbed('Could not join', result.reason)] });
-    if (result.already) return interaction.editReply({ephemeral, embeds: [successEmbed('Already here', `I'm already in <#${voiceChannel.id}>.`)] });
-    return interaction.editReply({ephemeral, embeds: [successEmbed('Joined', `Joined <#${voiceChannel.id}>.${result.moved ? ' (Moved from the previous channel.)' : ''} Use /music play to start the music.`)] });
+    if (!result.joined) return interaction.editReply({embeds: [errorEmbed('Could not join', result.reason)] });
+    if (result.already) return interaction.editReply({embeds: [successEmbed('Already here', `I'm already in <#${voiceChannel.id}>.`)] });
+    return interaction.editReply({embeds: [successEmbed('Joined', `Joined <#${voiceChannel.id}>.${result.moved ? ' (Moved from the previous channel.)' : ''} Use /music play to start the music.`)] });
   },
 };

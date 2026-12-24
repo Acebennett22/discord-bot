@@ -20,8 +20,8 @@ module.exports = {
     // 2.0.0 (M-07/M-10): closeTicket reports a double-close or a failed
     // transcript instead of silently re-doing the whole close.
     const result = await tickets.closeTicket(interaction, interaction.channel, ticket, interaction.options.getString('reason'), interaction.user);
-    if (result?.alreadyClosed) return interaction.editReply({ephemeral, embeds: [infoEmbed('Already closed', 'This ticket was already closed.')] });
-    if (result?.transcriptFailed) return interaction.editReply({ephemeral, embeds: [successEmbed('Ticket closed', '🔒 Ticket closed, but the transcript failed to generate — the channel was kept so nothing is lost.')] });
-    return interaction.editReply({ephemeral, embeds: [successEmbed('Ticket closed', '🔒 Transcript generated — the channel will be deleted in 60 seconds unless reopened.')] });
+    if (result?.alreadyClosed) return interaction.editReply({embeds: [infoEmbed('Already closed', 'This ticket was already closed.')] });
+    if (result?.transcriptFailed) return interaction.editReply({embeds: [successEmbed('Ticket closed', '🔒 Ticket closed, but the transcript failed to generate — the channel was kept so nothing is lost.')] });
+    return interaction.editReply({embeds: [successEmbed('Ticket closed', '🔒 Transcript generated — the channel will be deleted in 60 seconds unless reopened.')] });
   },
 };

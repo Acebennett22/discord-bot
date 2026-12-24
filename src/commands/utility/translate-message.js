@@ -27,13 +27,13 @@ module.exports = {
     try {
       const detected = translate.detectLanguage(text);
       if (detected === target) {
-        return interaction.editReply({ephemeral, embeds: [infoEmbed('🌐 Translate message', `That message already looks like ${translate.SUPPORTED[target]} — nothing to translate.`)] });
+        return interaction.editReply({embeds: [infoEmbed('🌐 Translate message', `That message already looks like ${translate.SUPPORTED[target]} — nothing to translate.`)] });
       }
       const result = await translate.translateText(text, target);
-      return interaction.editReply({ephemeral, embeds: [infoEmbed('🌐 Translation',
+      return interaction.editReply({embeds: [infoEmbed('🌐 Translation',
         `${translate.FLAG[detected] || ''} **Original (${translate.SUPPORTED[detected] || detected}):** ${truncated(text, 1500)}\n\n${translate.FLAG[target] || ''} **${translate.SUPPORTED[target]}:** ${truncated(result.translated, 1500)}`)] });
     } catch (e) {
-      return interaction.editReply({ephemeral, embeds: [errorEmbed('Translation failed', 'The translation service did not respond — try again in a bit.')] });
+      return interaction.editReply({embeds: [errorEmbed('Translation failed', 'The translation service did not respond — try again in a bit.')] });
     }
   },
 };
