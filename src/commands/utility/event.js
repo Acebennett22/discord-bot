@@ -24,14 +24,14 @@ module.exports = {
       .addChannelOption((o) => o.setName('channel').setDescription('Channel to post in (defaults to this one)')))
     .addSubcommand((s) => s.setName('list').setDescription('List upcoming events.'))
     .addSubcommand((s) => s.setName('cancel').setDescription('Admin: cancel an event.')
-      .addIntegerOption((o) => o.setName('id').setDescription('Event ID (from /event list)').setRequired(true))),
+      .addIntegerOption((o) => o.setName('id').setDescription('Event ID (from /tools event list)').setRequired(true))),
   async execute(interaction) {
     const ephemeral = await ephemeralReplies(interaction.guildId);
     if (!db.isEnabled()) return interaction.reply({ephemeral, embeds: [errorEmbed('Database unavailable', 'Events need MySQL.')] });
     const sub = interaction.options.getSubcommand();
     if (sub === 'list') {
       const list = await events.listUpcomingEvents(interaction.guildId, 10);
-      if (!list.length) return interaction.reply({ephemeral, embeds: [infoEmbed('📅 Upcoming events', 'No events scheduled. Staff can create one with /event create.')] });
+      if (!list.length) return interaction.reply({ephemeral, embeds: [infoEmbed('📅 Upcoming events', 'No events scheduled. Staff can create one with /tools event create.')] });
       const lines = await Promise.all(list.map(async (e) => {
         const counts = await events.getRsvpCounts(e.id);
         return `**#${e.id} ${e.title}** — <t:${Math.floor(new Date(e.starts_at).getTime() / 1000)}:F>\n<#${e.channel_id}> · ✅ ${counts.going} going · 🤔 ${counts.maybe} maybe`;

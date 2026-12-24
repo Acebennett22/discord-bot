@@ -9,7 +9,7 @@ const { ephemeralReplies } = require('../../utils/ephemeral');
 module.exports = {
   data: new SlashCommandBuilder()
     .setName('job')
-    .setDescription('Choose or unlock a work job — /work pays based on your job.')
+    .setDescription('Choose or unlock a work job — /economy work pays based on your job.')
     .addSubcommand((s) => s.setName('set').setDescription('Choose a job you have already unlocked.')
       .addStringOption((o) => o.setName('job').setDescription('Job name').setRequired(true).setAutocomplete(true)))
     .addSubcommand((s) => s.setName('buy').setDescription('Unlock a job with coins (needs the level requirement).')
@@ -31,15 +31,15 @@ module.exports = {
       const owned = await db.query('SELECT 1 FROM user_jobs WHERE guild_id = ? AND user_id = ? AND job_id = ?', [interaction.guildId, interaction.user.id, job.id]);
       // Jobs with cost 0 are free — anyone can pick them.
       if (!owned?.length && (job.cost || 0) > 0) {
-        return interaction.reply({ephemeral, embeds: [errorEmbed('Job not unlocked', `You haven't unlocked **${job.name}** yet — buy it with \`/job buy ${job.name}\` (${job.cost} coins, needs level ${job.required_level}).`)] });
+        return interaction.reply({ephemeral, embeds: [errorEmbed('Job not unlocked', `You haven't unlocked **${job.name}** yet — buy it with \`/economy job buy ${job.name}\` (${job.cost} coins, needs level ${job.required_level}).`)] });
       }
       await setUserJob(interaction.guildId, interaction.user.id, job.id);
-      return interaction.reply({ephemeral, embeds: [successEmbed('Job set', `You're now working as a **${job.name}** — /work pays ${job.min_payout}–${job.max_payout} coins per shift.`)] });
+      return interaction.reply({ephemeral, embeds: [successEmbed('Job set', `You're now working as a **${job.name}** — /economy work pays ${job.min_payout}–${job.max_payout} coins per shift.`)] });
     }
     // buy
     const result = await buyJob(interaction.guildId, interaction.user.id, job, level);
     if (!result.ok) return interaction.reply({ephemeral, embeds: [errorEmbed('Cannot unlock job', result.error)] });
-    return interaction.reply({ephemeral, embeds: [successEmbed('Job unlocked', `🎉 You unlocked **${job.name}**${job.cost ? ` for ${job.cost} coins` : ''} — and it's now your job. /work pays ${job.min_payout}–${job.max_payout} coins per shift.`)] });
+    return interaction.reply({ephemeral, embeds: [successEmbed('Job unlocked', `🎉 You unlocked **${job.name}**${job.cost ? ` for ${job.cost} coins` : ''} — and it's now your job. /economy work pays ${job.min_payout}–${job.max_payout} coins per shift.`)] });
   },
   async autocomplete(interaction) {
     const focused = interaction.options.getFocused();

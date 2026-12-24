@@ -72,7 +72,7 @@ module.exports = {
       return interaction.reply({ embeds: [successEmbed('Report filed', `Your report against <@${reported.id}> was saved as **#${reportId}**.\n\n⚠️ The configured moderation log channel could not be found, so the moderators were **not** pinged in a channel — please ask an admin to check the dashboard's Log Channels page.`)], ephemeral });
     }
     await logChannel.send({
-      embeds: [infoEmbed(`🚨 Report #${reportId}`, `**Reported:** <@${reported.id}> (${reported.tag})\n**Reporter:** <@${interaction.user.id}> (${interaction.user.tag})\n**Reason:** ${reason.slice(0, 1000)}${evidence ? `\n**Evidence:** ${evidence.slice(0, 1000)}` : ''}\n\nUse \`/report list\` to see open reports.`)],
+      embeds: [infoEmbed(`🚨 Report #${reportId}`, `**Reported:** <@${reported.id}> (${reported.tag})\n**Reporter:** <@${interaction.user.id}> (${interaction.user.tag})\n**Reason:** ${reason.slice(0, 1000)}${evidence ? `\n**Evidence:** ${evidence.slice(0, 1000)}` : ''}\n\nUse \`/mod report list\` to see open reports.`)],
     }).catch(() => null);
     return interaction.reply({ embeds: [successEmbed('Report filed', `Thanks — your report against <@${reported.id}> was sent to the moderators (report **#${reportId}**).`)], ephemeral });
   },

@@ -12,7 +12,7 @@ module.exports = {
   data: new SlashCommandBuilder()
     .setName('open-crate')
     .setDescription('Open one crate from your inventory and reveal the loot.')
-    .addIntegerOption((o) => o.setName('item').setDescription('Crate item ID (see /inventory)').setRequired(true).setMinValue(1)),
+    .addIntegerOption((o) => o.setName('item').setDescription('Crate item ID (see /economy inventory)').setRequired(true).setMinValue(1)),
   async execute(interaction) {
     const ephemeral = await ephemeralReplies(interaction.guildId);
     if (!interaction.guild) return interaction.reply({ephemeral, embeds: [errorEmbed('Server only', 'Crates only work in a server.')] });
@@ -27,9 +27,9 @@ module.exports = {
     if (!item) return interaction.reply({ephemeral, embeds: [errorEmbed('Not found', `No shop item with ID #${itemId}.`)] });
     if (item.type !== 'crate') return interaction.reply({ephemeral, embeds: [errorEmbed('Not a crate', `**${item.name}** is a ${item.type} item, not a crate.`)] });
     const have = await inv.getInventoryQuantity(interaction.guildId, interaction.user.id, itemId);
-    if (have < 1) return interaction.reply({ephemeral, embeds: [errorEmbed('No crate', `You don't have a ${inv.itemLabel(item)} in your inventory. Buy one with /buy ${itemId}.`)] });
+    if (have < 1) return interaction.reply({ephemeral, embeds: [errorEmbed('No crate', `You don't have a ${inv.itemLabel(item)} in your inventory. Buy one with /economy buy ${itemId}.`)] });
     const entry = inv.rollCrateContents(item);
-    if (!entry) return interaction.reply({ephemeral, embeds: [errorEmbed('Empty crate', 'This crate has no rewards configured — ask an admin to set its contents with /shop-add.')] });
+    if (!entry) return interaction.reply({ephemeral, embeds: [errorEmbed('Empty crate', 'This crate has no rewards configured — ask an admin to set its contents with /economy shop-add.')] });
     cooldowns.set(interaction.user.id, Date.now());
     setTimeout(() => cooldowns.delete(interaction.user.id), 11_000).unref?.();
 

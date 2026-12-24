@@ -7,7 +7,7 @@ module.exports = {
   data: new SlashCommandBuilder()
     .setName('stream-clip-toggle')
     .setDescription('Admin only: toggle whether a streamer\'s live announcements include their latest clip/video.')
-    .addIntegerOption((o) => o.setName('streamer').setDescription('Streamer ID (see /stream-list)').setRequired(true))
+    .addIntegerOption((o) => o.setName('streamer').setDescription('Streamer ID (see /stream list)').setRequired(true))
     .addBooleanOption((o) => o.setName('enabled').setDescription('Include the latest clip/video?').setRequired(true))
     .setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
   async execute(interaction) {

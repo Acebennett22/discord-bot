@@ -73,7 +73,7 @@ async function openThread(client, guild, member, settings, user) {
   );
   const rows = await db.query('SELECT * FROM modmail_threads WHERE channel_id = ? ORDER BY id DESC LIMIT 1', [channel.id]);
   const thread = rows?.[0];
-  await channel.send({ embeds: [infoEmbed(`📬 Modmail — ${user.tag}`, `Opened by **${user.tag}** (<@${user.id}>).\n\nReply in this channel to message them back. Close with /modmail-close.`) ] }).catch(() => {});
+  await channel.send({ embeds: [infoEmbed(`📬 Modmail — ${user.tag}`, `Opened by **${user.tag}** (<@${user.id}>).\n\nReply in this channel to message them back. Close with /modmail close.`) ] }).catch(() => {});
   return thread;
 }
 

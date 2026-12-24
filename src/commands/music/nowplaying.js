@@ -23,7 +23,7 @@ module.exports = {
   async execute(interaction) {
     const ephemeral = await ephemeralReplies(interaction.guildId);
     const np = getNowPlaying(interaction.guildId);
-    if (!np) return interaction.reply({ephemeral, embeds: [errorEmbed('Nothing playing', 'Use /play to start the music first.')] });
+    if (!np) return interaction.reply({ephemeral, embeds: [errorEmbed('Nothing playing', 'Use /music play to start the music first.')] });
     const { track, elapsedSec, durationSec, queueLength, filter } = np;
     const bar = durationSec
       ? `${progressBar(elapsedSec, durationSec)}\n${fmtTime(elapsedSec)} / ${fmtTime(durationSec)}`

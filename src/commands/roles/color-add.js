@@ -21,6 +21,6 @@ module.exports = {
     if (!check.ok) return interaction.reply({ephemeral, embeds: [errorEmbed('Bot cannot manage this role', check.reason)] });
     const hex = `#${role.hexColor.slice(1)}`;
     await addColorRole(interaction.guildId, role.id, hex, role.name);
-    return interaction.reply({ephemeral, embeds: [successEmbed('Color role added', `🎨 **${role.name}** (${hex}) is now a self-assignable color role. Members use /color set.`)] });
+    return interaction.reply({ephemeral, embeds: [successEmbed('Color role added', `🎨 **${role.name}** (${hex}) is now a self-assignable color role. Members use /role color set.`)] });
   },
 };

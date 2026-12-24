@@ -38,7 +38,7 @@ async function validateBet(guildId, userId, bet) {
   const bal = await getBalance(guildId, userId);
   if (!bal) return { ok: false, error: 'Economy is offline right now (database unavailable).' };
   if (bal.balance < bet) {
-    return { ok: false, error: `You only have ${bal.balance} coins in your wallet — the bank doesn't count. Use /withdraw first if you need more.` };
+    return { ok: false, error: `You only have ${bal.balance} coins in your wallet — the bank doesn't count. Use /economy withdraw first if you need more.` };
   }
   return { ok: true, balance: bal.balance };
 }

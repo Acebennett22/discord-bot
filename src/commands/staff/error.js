@@ -7,7 +7,7 @@ const { ephemeralReplies } = require('../../utils/ephemeral');
 
 module.exports = {
   data: new SlashCommandBuilder().setName('error').setDescription('Staff only: show full details of one error log entry.')
-    .addIntegerOption((o) => o.setName('id').setDescription('Error log ID (from /errors)').setRequired(true)),
+    .addIntegerOption((o) => o.setName('id').setDescription('Error log ID (from /staff errors)').setRequired(true)),
   async execute(interaction) {
     const ephemeral = await ephemeralReplies(interaction.guildId);
     if (!(await staff.isStaff(interaction.user.id))) return interaction.reply({ephemeral, embeds: [errorEmbed('Staff only', 'This command is for the bot owner and approved staff.')] });

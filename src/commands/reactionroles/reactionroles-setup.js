@@ -41,6 +41,6 @@ module.exports = {
     if (added.length) {
       await msg.edit({ embeds: [infoEmbed(title, `${description}\n\n${added.join('\n')}`)], components: await buildRows(msg.id, roleNameResolverFromGuild(interaction.guild)) });
     }
-    return interaction.reply({ephemeral, embeds: [successEmbed('Reaction roles posted', `Message is live in <#${channel.id}> (ID: ${msg.id}).${exclusive ? ' Exclusive: picking one removes the others on this message.' : ''}\n${added.length ? added.join('\n') : 'No pairs added yet — use /reactionroles-add to add emoji → role pairs.'}`)] });
+    return interaction.reply({ephemeral, embeds: [successEmbed('Reaction roles posted', `Message is live in <#${channel.id}> (ID: ${msg.id}).${exclusive ? ' Exclusive: picking one removes the others on this message.' : ''}\n${added.length ? added.join('\n') : 'No pairs added yet — use /reactionroles add to add emoji → role pairs.'}`)] });
   },
 };

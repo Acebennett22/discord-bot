@@ -53,7 +53,7 @@ async function ensureUserColorRole(member, hex) {
     return { ok: true, role, created: false };
   }
   try {
-    role = await guild.roles.create({ name: `color-${member.id}`, color: hex, reason: `Personal color role for ${member.user.tag} (/color custom)` });
+    role = await guild.roles.create({ name: `color-${member.id}`, color: hex, reason: `Personal color role for ${member.user.tag} (/role color custom)` });
   } catch {
     return { ok: false, error: 'Discord wouldn\'t let me create your personal color role — the bot needs the Manage Roles permission.' };
   }
@@ -75,7 +75,7 @@ async function removeUserColorRole(member) {
   if (!roleId) return false;
   await db.query('DELETE FROM user_color_roles WHERE guild_id = ? AND user_id = ?', [member.guild.id, member.id]);
   const role = member.guild.roles.cache.get(roleId);
-  if (role) await role.delete('Personal color role removed (/color remove)').catch(() => {});
+  if (role) await role.delete('Personal color role removed (/role color remove)').catch(() => {});
   return true;
 }
 

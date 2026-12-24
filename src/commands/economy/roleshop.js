@@ -34,7 +34,7 @@ module.exports = {
 
     if (sub === 'list') {
       const items = await getShopItems(interaction.guildId);
-      if (!items.length) return interaction.reply({ephemeral, embeds: [infoEmbed('🛒 Role shop', 'No roles are for sale yet — an admin can add some with /roleshop add.')] });
+      if (!items.length) return interaction.reply({ephemeral, embeds: [infoEmbed('🛒 Role shop', 'No roles are for sale yet — an admin can add some with /economy roleshop add.')] });
       const purchased = await db.query('SELECT role_id FROM roleshop_purchases WHERE guild_id = ? AND user_id = ?', [interaction.guildId, interaction.user.id]) || [];
       const ownedIds = new Set(purchased.map((p) => p.role_id));
       const lines = items.map((i) => {
@@ -43,7 +43,7 @@ module.exports = {
         const state = ownedIds.has(i.role_id) || interaction.member.roles.cache.has(i.role_id) ? ' ✅ Owned' : '';
         return `${label} — ${emoji} ${i.price} ${name}${state}`;
       });
-      return interaction.reply({ephemeral, embeds: [infoEmbed('🛒 Role shop', `${lines.join('\n')}\n\nBuy with \`/roleshop buy <role>\`. Purchases are one-time — no refunds, no re-buys.`)] });
+      return interaction.reply({ephemeral, embeds: [infoEmbed('🛒 Role shop', `${lines.join('\n')}\n\nBuy with \`/economy roleshop buy <role>\`. Purchases are one-time — no refunds, no re-buys.`)] });
     }
 
     if (sub === 'buy') {

@@ -9,7 +9,7 @@ Moderation, tickets, music, leveling, and giveaways — run your server from a d
 
 ## Short description (under 300 characters)
 
-Oracle Raven is an all-in-one Discord bot with 38 slash commands: moderation and automod, tickets with transcripts, leveling and prestige, economy and games, music, giveaways, polls, and live stream alerts — all configured from a web dashboard.
+Oracle Raven is an all-in-one Discord bot with 50 top-level commands: moderation and automod, tickets with transcripts, leveling and prestige, economy and games, music, giveaways, polls, and live stream alerts — all configured from a web dashboard.
 
 ## Long description
 
@@ -47,7 +47,7 @@ and custom commands.
 **Everything else**
 Applications, invites tracking with rewards, temporary voice channels,
 welcome messages, auto-translate, weather, server stats, and scheduled
-messages. 38 slash commands in total, documented in the built-in wiki.
+messages. 50 top-level commands in total, documented in the built-in wiki.
 
 ## Feature highlights (top.gg tags / bullet list)
 

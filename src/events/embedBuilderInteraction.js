@@ -19,7 +19,7 @@ module.exports = {
       const userId = interaction.customId.split(':')[3];
       if (interaction.user.id !== userId) return interaction.reply({ephemeral, content: 'That embed builder is not yours.' });
       const entry = pending.get(userId);
-      if (!entry) return interaction.reply({ephemeral, embeds: [errorEmbed('Expired', 'The embed draft expired — run /embed create again.')] });
+      if (!entry) return interaction.reply({ephemeral, embeds: [errorEmbed('Expired', 'The embed draft expired — run /utility embed create again.')] });
       const channelId = interaction.values[0];
       const channel = interaction.guild.channels.cache.get(channelId) || await interaction.guild.channels.fetch(channelId).catch(() => null);
       if (!channel?.isTextBased()) return interaction.reply({ephemeral, embeds: [errorEmbed('Bad channel', 'Pick a text channel.')] });
@@ -31,7 +31,7 @@ module.exports = {
       if (!id) {
         return interaction.update({ content: `⚠️ Embed posted in <#${channel.id}>, but I could not save it for later editing (database unavailable).`, components: [] }).catch(() => interaction.reply({ephemeral, embeds: [successEmbed('Embed posted', `Posted in <#${channel.id}>, but it was not saved for later editing (database unavailable).`)] }));
       }
-      return interaction.update({ content: `✅ Embed posted in <#${channel.id}> (embed #${id}). Edit it later with /embed edit.`, components: [] }).catch(() => interaction.reply({ephemeral, embeds: [successEmbed('Embed posted', `Posted in <#${channel.id}> (embed #${id}).`)] }));
+      return interaction.update({ content: `✅ Embed posted in <#${channel.id}> (embed #${id}). Edit it later with /utility embed edit.`, components: [] }).catch(() => interaction.reply({ephemeral, embeds: [successEmbed('Embed posted', `Posted in <#${channel.id}> (embed #${id}).`)] }));
     }
     if (!interaction.isModalSubmit() || !interaction.customId.startsWith('embed:')) return;
     const parts = interaction.customId.split(':');

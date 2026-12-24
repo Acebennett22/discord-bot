@@ -18,7 +18,7 @@ module.exports = {
     const sub = interaction.options.getSubcommand();
     const items = await getShopItems(interaction.guildId);
     if (sub === 'list') {
-      if (!items.length) return interaction.reply({ephemeral, embeds: [infoEmbed('XP shop', 'This server\'s XP shop is empty — admins add roles with /xpshop-add.')] });
+      if (!items.length) return interaction.reply({ephemeral, embeds: [infoEmbed('XP shop', 'This server\'s XP shop is empty — admins add roles with /level xpshop-add.')] });
       const rank = await getRank(interaction.user.id, interaction.guildId);
       const xp = rank?.xp || 0;
       const lines = items.map((i) => {

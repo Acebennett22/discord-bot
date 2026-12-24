@@ -22,7 +22,7 @@ module.exports = {
     if (ban) await interaction.guild.members.unban(user.id, `Tempban cancelled early by ${interaction.user.tag}`);
     const cancelled = await cancelTempban(interaction.guild.id, user.id).catch(() => false);
     if (!cancelled) {
-      return interaction.reply({ephemeral, embeds: [errorEmbed('Tempban cancel failed', 'The database could not update the tempban record. The user may already be unbanned — check /tempban-list.')] });
+      return interaction.reply({ephemeral, embeds: [errorEmbed('Tempban cancel failed', 'The database could not update the tempban record. The user may already be unbanned — check /mod tempban-list.')] });
     }
     return interaction.reply({ephemeral,
       

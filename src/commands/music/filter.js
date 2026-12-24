@@ -18,7 +18,7 @@ module.exports = {
     if (!isValidFilter(name)) return interaction.reply({ephemeral, embeds: [errorEmbed('Unknown filter', `Available filters: ${listFilters().join(', ')}.`)] });
     const queue = getQueue(interaction.guildId);
     if (!queue || !queue.playing) {
-      return interaction.reply({ephemeral, embeds: [errorEmbed('Nothing playing', 'Play something with /play first, then apply a filter.')] });
+      return interaction.reply({ephemeral, embeds: [errorEmbed('Nothing playing', 'Play something with /music play first, then apply a filter.')] });
     }
     applyFilter(interaction.guildId, name);
     return interaction.reply({ephemeral,

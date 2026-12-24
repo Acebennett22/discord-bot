@@ -13,7 +13,7 @@ module.exports = {
     const ephemeral = await ephemeralReplies(interaction.guildId);
     if (!(await requireDJ(interaction, 'play'))) return;
     const voiceChannel = interaction.member?.voice?.channel;
-    if (!voiceChannel) return interaction.reply({ephemeral, embeds: [errorEmbed('Not in voice', 'Join a voice channel first, then use /play.')] });
+    if (!voiceChannel) return interaction.reply({ephemeral, embeds: [errorEmbed('Not in voice', 'Join a voice channel first, then use /music play.')] });
     const query = interaction.options.getString('query');
     await interaction.deferReply({ ephemeral });
     try {

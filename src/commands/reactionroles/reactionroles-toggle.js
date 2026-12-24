@@ -29,7 +29,7 @@ module.exports = {
       [interaction.guildId, messageId],
     );
     if (!rows?.length) {
-      return interaction.reply({ephemeral, embeds: [errorEmbed('Not a reaction-role message', `No reaction-role mappings found for message **${messageId}** in this server. Use the message ID from /reactionroles-setup or /reactionroles-list.`)] });
+      return interaction.reply({ephemeral, embeds: [errorEmbed('Not a reaction-role message', `No reaction-role mappings found for message **${messageId}** in this server. Use the message ID from /reactionroles setup or /reactionroles list.`)] });
     }
     await db.query(
       'UPDATE reaction_roles SET enabled = ? WHERE guild_id = ? AND message_id = ?',

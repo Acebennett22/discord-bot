@@ -21,6 +21,6 @@ module.exports = {
       const when = Math.floor(new Date(r.flagged_at).getTime() / 1000);
       return `**<@${r.user_id}>** — score **${r.score}/100** · ${r.action_taken || 'flag'} · ${r.status} · <t:${when}:R>\n${(r.reason || '').slice(0, 180)}`;
     });
-    return interaction.reply({ephemeral, embeds: [infoEmbed(`Bot flags (latest ${rows.length})`, `${lines.join('\n\n')}\n\nUse \`/botflag <user>\` for the full score breakdown, \`/botflag-clear <user>\` to clear a flag.`)] });
+    return interaction.reply({ephemeral, embeds: [infoEmbed(`Bot flags (latest ${rows.length})`, `${lines.join('\n\n')}\n\nUse \`/staff botflag <user>\` for the full score breakdown, \`/staff botflag-clear <user>\` to clear a flag.`)] });
   },
 };

@@ -16,7 +16,7 @@ module.exports = {
       [interaction.guildId],
     ) || [];
     if (!rows.length) {
-      return interaction.reply({ephemeral, embeds: [infoEmbed('💤 AFK list', 'Nobody is AFK right now. Use `/afk` to mark yourself away.')] });
+      return interaction.reply({ephemeral, embeds: [infoEmbed('💤 AFK list', 'Nobody is AFK right now. Use `/tools afk` to mark yourself away.')] });
     }
     const lines = rows.map((r) => {
       const since = Math.floor(new Date(r.since).getTime() / 1000);

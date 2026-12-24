@@ -43,7 +43,7 @@ module.exports = {
     const logChannel = interaction.options.getChannel('log_channel');
     if (logChannel) patch.logChannelId = logChannel.id;
     if (!Object.keys(patch).length) {
-      return interaction.reply({ephemeral, embeds: [errorEmbed('Nothing to set', 'Give at least one option — or run /automod to see the current settings.')] });
+      return interaction.reply({ephemeral, embeds: [errorEmbed('Nothing to set', 'Give at least one option — or run /automod view to see the current settings.')] });
     }
     const { saved, settings } = await automod.setSettings(interaction.guildId, patch);
     // 1.16.20: show the effective automod log channel (per-type, else master).

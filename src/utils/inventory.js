@@ -51,7 +51,7 @@ function defaultCrates() {
 // Default consumable: the daily loot table hands these out, and /use spends one.
 const LUCKY_COIN = {
   name: 'Lucky Coin', emoji: '🍀', price: 200, type: 'consumable',
-  description: 'Use it with /use for a random 50–200 coin payout.',
+  description: 'Use it with /economy use for a random 50–200 coin payout.',
 };
 
 async function getShopItems(guildId) {

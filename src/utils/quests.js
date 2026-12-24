@@ -23,7 +23,7 @@ const QUESTS = [
   {
     id: 'daily-claim',
     name: 'Daily Grind',
-    description: 'Claim your /daily reward today.',
+    description: 'Claim your /economy daily reward today.',
     coins: 100,
     xp: 25,
     check: async (guildId, userId) => {
@@ -34,7 +34,7 @@ const QUESTS = [
   {
     id: 'work-shift',
     name: 'Clock In',
-    description: 'Work a shift with /work today.',
+    description: 'Work a shift with /economy work today.',
     coins: 80,
     xp: 25,
     check: async (guildId, userId) => {
@@ -71,7 +71,7 @@ const QUESTS = [
   {
     id: 'gambler',
     name: 'High Roller',
-    description: 'Play a casino game (/slots, /blackjack, /roulette, /gamble-coinflip, /gamble-dice) today.',
+    description: 'Play a casino game (/casino slots, /casino blackjack, /casino roulette, /casino gamble-coinflip, /casino gamble-dice) today.',
     coins: 50,
     xp: 20,
     check: async (guildId, userId) => {
@@ -131,7 +131,7 @@ async function awardQuestXp(guild, member, amount) {
 // inserts 0 rows, and is refused before any coins or XP move.
 async function claimQuest(guild, member, questId) {
   const quest = QUESTS.find((q) => q.id === questId);
-  if (!quest) return { ok: false, error: `No quest with ID \`${questId}\`. Use /quest list to see today's quests.` };
+  if (!quest) return { ok: false, error: `No quest with ID \`${questId}\`. Use /economy quest list to see today's quests.` };
   const date = await todayDate();
   const claimed = await getClaimedIds(guild.id, member.id, date);
   if (claimed.includes(questId)) return { ok: false, error: `You already claimed **${quest.name}** today.` };

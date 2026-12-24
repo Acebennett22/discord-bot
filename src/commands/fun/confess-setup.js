@@ -23,7 +23,7 @@ module.exports = {
     });
     return interaction.reply({ephemeral,
       embeds: [successEmbed('Confessions set up',
-        `🤫 Confessions will be posted in <#${channel.id}>.\n**Enabled:** ${enabled ? 'yes' : 'no'}\n**Staff approval required:** ${approval ? 'yes' : 'no'}${approval ? '\nStaff review confessions in the modlog channel (approve/deny buttons).' : ''}\nMembers submit with /confess.${saved ? '' : '\n⚠️ Database is offline, so this setup was only kept in memory and will be lost on restart.'}`)],
+        `🤫 Confessions will be posted in <#${channel.id}>.\n**Enabled:** ${enabled ? 'yes' : 'no'}\n**Staff approval required:** ${approval ? 'yes' : 'no'}${approval ? '\nStaff review confessions in the modlog channel (approve/deny buttons).' : ''}\nMembers submit with /fun confess.${saved ? '' : '\n⚠️ Database is offline, so this setup was only kept in memory and will be lost on restart.'}`)],
     });
   },
 };

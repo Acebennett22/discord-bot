@@ -17,7 +17,7 @@ module.exports = {
     if (sub === 'view') {
       const tpl = await getTemplate(interaction.guildId);
       return interaction.reply({ephemeral, embeds: [infoEmbed('Live channel name template',
-        `**Current:** \`${tpl}\`\n**Preview:** \`${renderTemplate(tpl, { name: 'ExampleStreamer', game: 'Just Chatting', title: 'Chilling with chat' })}\`\n\nPlaceholders: \`{name}\` (required), \`{game}\`, \`{title}\`. Max 100 characters, one line.\nSet it with \`/stream-template set\` or on the dashboard Streams tab — both read the same database field.`)] });
+        `**Current:** \`${tpl}\`\n**Preview:** \`${renderTemplate(tpl, { name: 'ExampleStreamer', game: 'Just Chatting', title: 'Chilling with chat' })}\`\n\nPlaceholders: \`{name}\` (required), \`{game}\`, \`{title}\`. Max 100 characters, one line.\nSet it with \`/stream template set\` or on the dashboard Streams tab — both read the same database field.`)] });
     }
     if (sub === 'reset') {
       const { setGuildSettings } = require('../../utils/guildSettings');

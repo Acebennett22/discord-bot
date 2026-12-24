@@ -34,7 +34,7 @@ module.exports = {
   execute(client) {
     const shardInfo = client.shard ? ` (shard ${client.shard.ids.join(',')} of ${client.shard.count})` : ' (unsharded)';
     console.log(`✅ Logged in as ${client.user.tag} — in ${client.guilds.cache.size} server(s)${shardInfo}.`);
-    safeStart('setActivity', () => client.user.setActivity('/ping • /play • /help', { type: ActivityType.Listening }));
+    safeStart('setActivity', () => client.user.setActivity('/utility ping • /music play • /utility help', { type: ActivityType.Listening }));
     // Live server-stats refresh (per-guild, only on the shard owning the guild).
     safeStart('serverStats interval', () => {
       const intervalMs = (config.serverStats?.updateIntervalMinutes || 10) * 60_000;

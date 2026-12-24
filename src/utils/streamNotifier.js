@@ -349,7 +349,7 @@ function startStreamChecker(client) {
   const yt = config.streams?.youtube || {};
   if (!tw.clientId || tw.clientId.includes('YOUR_')) console.warn('[streams] Twitch not configured (streams.twitch clientId/secret) — Twitch checks skipped.');
   if (!yt.apiKey || yt.apiKey.includes('YOUR_')) console.warn('[streams] YouTube not configured (streams.youtube.apiKey) — YouTube checks skipped.');
-  console.log('[streams] Kick checks need no key. Facebook/TikTok are manual-only (/stream-announce).');
+  console.log('[streams] Kick checks need no key. Facebook/TikTok are manual-only (/stream announce).');
   const intervalMs = (config.streams?.checkIntervalMinutes || 5) * 60_000;
   // M-38: in-flight guard — a slow poll (hung API, many streamers) must
   // never overlap the next tick, or two concurrent polls double-announce.

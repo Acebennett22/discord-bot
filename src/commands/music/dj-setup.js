@@ -24,7 +24,7 @@ module.exports = {
     const djRoleId = patch.djRoleId ?? current.djRoleId;
     const djEnabled = patch.djEnabled ?? current.djEnabled;
     if (djEnabled && !djRoleId) {
-      return interaction.reply({ephemeral, embeds: [errorEmbed('No DJ role set', 'Set a DJ role first — DJ mode cannot be enabled without one. Run `/dj-setup` with a role, then enable it.')] });
+      return interaction.reply({ephemeral, embeds: [errorEmbed('No DJ role set', 'Set a DJ role first — DJ mode cannot be enabled without one. Run `/music dj-setup` with a role, then enable it.')] });
     }
     const { settings } = await setGuildSettings(interaction.guildId, patch);
     const djRole = settings.djRoleId ? `<@&${settings.djRoleId}>` : 'none';
@@ -33,8 +33,8 @@ module.exports = {
       embeds: [successEmbed('DJ settings saved', [
         `**DJ mode:** ${settings.djEnabled ? '✅ on' : '❌ off'}`,
         `**DJ role:** ${djRole}`,
-        `**Gate only control commands:** ${settings.djOnlySkip ? '✅ on — /play, /lyrics, /queue and /nowplaying stay open to everyone' : '❌ off — every music command requires the DJ role'}`,
-        settings.djEnabled ? 'DJ-gated: `/skip`, `/stop`, `/pause`, `/resume`, `/filter`, `/queue-clear`.' : '',
+        `**Gate only control commands:** ${settings.djOnlySkip ? '✅ on — /music play, /music lyrics, /music queue and /music nowplaying stay open to everyone' : '❌ off — every music command requires the DJ role'}`,
+        settings.djEnabled ? 'DJ-gated: `/music skip`, `/music stop`, `/music pause`, `/music resume`, `/music filter`, `/music queue-clear`.' : '',
       ].filter(Boolean).join('\n'))],
     });
   },

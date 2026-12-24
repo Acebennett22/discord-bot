@@ -15,6 +15,6 @@ module.exports = {
     if (!channel.isTextBased()) return interaction.reply({ephemeral, embeds: [errorEmbed('Invalid channel', 'Pick a text channel for the ticket panel.')] });
     const label = tickets.resolveTicketButtonLabel(await getGuildSettings(interaction.guildId));
     await channel.send({ embeds: [tickets.ticketPanelEmbed(null, null, label)], components: [tickets.ticketPanelRow(null, label)] });
-    return interaction.reply({ephemeral,  embeds: [successEmbed('Ticket panel posted', `The ticket panel is live in <#${channel.id}>. Configure the category, support role, and log channel with /setup first if you haven't yet.`)] });
+    return interaction.reply({ephemeral,  embeds: [successEmbed('Ticket panel posted', `The ticket panel is live in <#${channel.id}>. Configure the category, support role, and log channel with /utility setup first if you haven't yet.`)] });
   },
 };

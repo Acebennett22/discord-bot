@@ -21,6 +21,6 @@ module.exports = {
     try { signals = JSON.parse(flag.details || '[]'); } catch {}
     const lines = signals.map((s) => `• **${s.name}** (+${s.points}) — ${s.detail || ''}`);
     const when = Math.floor(new Date(flag.flagged_at).getTime() / 1000);
-    return interaction.reply({ephemeral, embeds: [infoEmbed(`Bot flag — ${target.tag}`, `**Score:** ${flag.score}/100 · **Action:** ${flag.action_taken || 'flag'} · **Status:** ${flag.status} · flagged <t:${when}:R>${flag.reviewed_by ? ` · reviewed by <@${flag.reviewed_by}>` : ''}\n\n${lines.join('\n') || flag.reason || 'No signal breakdown stored.'}\n\nScores are heuristics, not proof — a real new user can trip them. Clear with \`/botflag-clear ${target.id}\`.`)] });
+    return interaction.reply({ephemeral, embeds: [infoEmbed(`Bot flag — ${target.tag}`, `**Score:** ${flag.score}/100 · **Action:** ${flag.action_taken || 'flag'} · **Status:** ${flag.status} · flagged <t:${when}:R>${flag.reviewed_by ? ` · reviewed by <@${flag.reviewed_by}>` : ''}\n\n${lines.join('\n') || flag.reason || 'No signal breakdown stored.'}\n\nScores are heuristics, not proof — a real new user can trip them. Clear with \`/staff botflag-clear ${target.id}\`.`)] });
   },
 };

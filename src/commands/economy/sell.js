@@ -8,7 +8,7 @@ module.exports = {
   data: new SlashCommandBuilder()
     .setName('sell')
     .setDescription('Sell items from your inventory back for coins.')
-    .addIntegerOption((o) => o.setName('item').setDescription('Shop item ID (see /inventory)').setRequired(true).setMinValue(1))
+    .addIntegerOption((o) => o.setName('item').setDescription('Shop item ID (see /economy inventory)').setRequired(true).setMinValue(1))
     .addIntegerOption((o) => o.setName('quantity').setDescription('How many (default 1)').setMinValue(1).setMaxValue(99)),
   async execute(interaction) {
     const ephemeral = await ephemeralReplies(interaction.guildId);

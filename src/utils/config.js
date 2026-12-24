@@ -82,7 +82,7 @@ config.presence = config.presence || {};
 config.presence.rotateSeconds = config.presence.rotateSeconds ?? 60;
 config.presence.activities = config.presence.activities || [
   'Watching {guilds} servers',
-  'Listening to /help',
+  'Listening to /utility help',
   'Playing with {users} users',
   'Watching {commands} commands',
 ];

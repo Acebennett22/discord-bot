@@ -1,6 +1,6 @@
 // Consolidation (1.15.0, breaking change): Discord caps an app at 100 top-level
-// CHAT_INPUT commands per scope, and this bot has 268 flat slash commands.
-// The 268 command files are NOT edited — grouping happens here, at the JSON
+// CHAT_INPUT commands per scope, and this bot has 321 flat slash commands.
+// The 321 command files are NOT edited — grouping happens here, at the JSON
 // level, and routing happens through a parent execute() that looks up the
 // original child module. /ban becomes /mod ban, /play becomes /music play.
 //

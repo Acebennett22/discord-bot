@@ -12,7 +12,7 @@ module.exports = {
       .addStringOption((o) => o.setName('reason').setDescription('Reason for the lockdown').setMaxLength(500)))
     .addSubcommand((s) => s.setName('release').setDescription('Unlock a locked channel and restore its previous permissions.')
       .addChannelOption((o) => o.setName('channel').setDescription('Channel to unlock (default: this channel)').addChannelTypes(ChannelType.GuildText)))
-    .addSubcommand((s) => s.setName('status').setDescription('List channels currently locked by /lockdown.'))
+    .addSubcommand((s) => s.setName('status').setDescription('List channels currently locked by /mod lockdown.'))
     .setDefaultMemberPermissions(PermissionFlagsBits.ManageChannels),
   async execute(interaction) {
     const ephemeral = await ephemeralReplies(interaction.guildId);
@@ -39,7 +39,7 @@ module.exports = {
         [interaction.guildId, channel.id, everyoneId],
       );
       if (existing?.length) {
-        return interaction.reply({ephemeral, embeds: [errorEmbed('Already locked', `<#${channel.id}> is already locked. Use /lockdown release to unlock it.`)] });
+        return interaction.reply({ephemeral, embeds: [errorEmbed('Already locked', `<#${channel.id}> is already locked. Use /mod lockdown release to unlock it.`)] });
       }
       // Remember the @everyone overwrite exactly so release can restore it.
       const prev = channel.permissionOverwrites.cache.get(everyoneId);
@@ -65,7 +65,7 @@ module.exports = {
       [interaction.guildId, channel.id, everyoneId],
     );
     if (!rows?.length) {
-      return interaction.reply({ephemeral, embeds: [errorEmbed('Not locked', `<#${channel.id}> is not locked by /lockdown.`)] });
+      return interaction.reply({ephemeral, embeds: [errorEmbed('Not locked', `<#${channel.id}> is not locked by /mod lockdown.`)] });
     }
     const { allow, deny } = rows[0];
     try {

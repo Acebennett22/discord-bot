@@ -11,7 +11,7 @@ module.exports = {
     const ephemeral = await ephemeralReplies(interaction.guildId);
     const rows = await getPrestigeLeaderboard(interaction.guildId, 10);
     if (!rows?.length) {
-      return interaction.reply({ephemeral, embeds: [infoEmbed('⭐ Prestige leaderboard', 'Nobody has prestiged in this server yet. Reach the max level and run `/prestige` to be the first.')] });
+      return interaction.reply({ephemeral, embeds: [infoEmbed('⭐ Prestige leaderboard', 'Nobody has prestiged in this server yet. Reach the max level and run `/level prestige` to be the first.')] });
     }
     const fields = rows.map((r, i) => ({
       name: `#${i + 1} — <@${r.user_id}>`,

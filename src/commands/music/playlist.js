@@ -38,7 +38,7 @@ module.exports = {
 
     if (sub === 'list') {
       const list = await playlists.listPlaylists(interaction.guildId, target.id);
-      if (!list.length) return interaction.reply({ephemeral, embeds: [infoEmbed('🎵 Playlists', `${target.id === interaction.user.id ? 'You have' : `<@${target.id}> has`} no saved playlists in this server yet. Use /playlist save while something is playing.`)] });
+      if (!list.length) return interaction.reply({ephemeral, embeds: [infoEmbed('🎵 Playlists', `${target.id === interaction.user.id ? 'You have' : `<@${target.id}> has`} no saved playlists in this server yet. Use /music playlist save while something is playing.`)] });
       const lines = list.map((p) => {
         const tracks = playlists.parseTracks(p);
         return `**${p.name}** — ${tracks.length} track${tracks.length === 1 ? '' : 's'}`;
@@ -59,7 +59,7 @@ module.exports = {
       // music command. Save/list/delete/rename stay open (harmless).
       if (!(await requireDJ(interaction, 'playlist'))) return;
       const voiceChannel = interaction.member?.voice?.channel;
-      if (!voiceChannel) return interaction.reply({ephemeral, embeds: [errorEmbed('Not in voice', 'Join a voice channel first, then use /playlist load.')] });
+      if (!voiceChannel) return interaction.reply({ephemeral, embeds: [errorEmbed('Not in voice', 'Join a voice channel first, then use /music playlist load.')] });
       const name = interaction.options.getString('name');
       const row = await playlists.getPlaylist(interaction.guildId, interaction.user.id, name);
       if (!row) return interaction.reply({ephemeral, embeds: [errorEmbed('Playlist not found', `You don't have a playlist called **${name}** in this server.`)] });

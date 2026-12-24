@@ -13,7 +13,7 @@ module.exports = {
     .addStringOption((o) => o.setName('description').setDescription('What the item is').setMaxLength(512))
     .addRoleOption((o) => o.setName('role').setDescription('Role granted when someone buys this item (makes it a role item)'))
     .addStringOption((o) => o.setName('type').setDescription('Item type (default: collectible; role is auto-set when a role is given)')
-      .addChoices({ name: 'Role (grants a role)', value: 'role' }, { name: 'Crate (open with /open-crate)', value: 'crate' }, { name: 'Consumable (use with /use)', value: 'consumable' }, { name: 'Collectible (inventory only)', value: 'collectible' }))
+      .addChoices({ name: 'Role (grants a role)', value: 'role' }, { name: 'Crate (open with /economy open-crate)', value: 'crate' }, { name: 'Consumable (use with /economy use)', value: 'consumable' }, { name: 'Collectible (inventory only)', value: 'collectible' }))
     .addStringOption((o) => o.setName('emoji').setDescription('Emoji shown with the item (e.g. 📦)').setMaxLength(16))
     .addIntegerOption((o) => o.setName('sell_price').setDescription('Sell-back price (default: half the buy price, never above it)').setMinValue(0))
     .addStringOption((o) => o.setName('crate_contents').setDescription('Crate only: JSON rewards, e.g. [{"kind":"coins","min":50,"max":150,"weight":60}]').setMaxLength(2000))
@@ -63,6 +63,6 @@ module.exports = {
       'INSERT INTO shop_items (guild_id, name, description, price, role_id, emoji, type, sell_price, crate_contents, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
       [interaction.guildId, itemName, description || null, price, role?.id || null, emojiOpt || null, type, sellPrice ?? null, crateContents, interaction.user.id],
     );
-    return interaction.reply({ephemeral, embeds: [successEmbed('Item added', `**${itemName}** (#${result.insertId}, ${type}) is now in the shop for ${emoji} ${price} ${cname}.${role ? ` Buyers get the ${role} role.` : ''}${type === 'crate' ? ' Open it with /open-crate.' : ''}`)] });
+    return interaction.reply({ephemeral, embeds: [successEmbed('Item added', `**${itemName}** (#${result.insertId}, ${type}) is now in the shop for ${emoji} ${price} ${cname}.${role ? ` Buyers get the ${role} role.` : ''}${type === 'crate' ? ' Open it with /economy open-crate.' : ''}`)] });
   },
 };

@@ -36,9 +36,9 @@ function verifyPanelComponents() {
 async function grantVerification(member, mode) {
   const settings = await getGuildSettings(member.guild.id);
   const roleId = settings.verificationRoleId;
-  if (!roleId) return { ok: false, reason: 'No verification role is set up yet — ask an admin to run /verify-setup.' };
+  if (!roleId) return { ok: false, reason: 'No verification role is set up yet — ask an admin to run /verify setup.' };
   const role = member.guild.roles.cache.get(roleId);
-  if (!role) return { ok: false, reason: 'The verification role no longer exists — ask an admin to re-run /verify-setup.' };
+  if (!role) return { ok: false, reason: 'The verification role no longer exists — ask an admin to re-run /verify setup.' };
   // H-12: capture the result — the old `.catch(() => null)` swallowed a
   // failed role add (bot role below the verification role, missing Manage
   // Roles, role deleted mid-flight) and the function still returned

@@ -20,7 +20,7 @@ module.exports = {
     const settings = await automod.getSettings(interaction.guildId);
     if (sub === 'list') {
       return interaction.reply({ephemeral,
-        embeds: [infoEmbed('🛡️ Banned words', settings.bannedWords.length ? settings.bannedWords.join(', ') : 'No banned words set. Add one with /automod-words add.')],
+        embeds: [infoEmbed('🛡️ Banned words', settings.bannedWords.length ? settings.bannedWords.join(', ') : 'No banned words set. Add one with /automod words add.')],
       });
     }
     const word = interaction.options.getString('word').trim().toLowerCase();

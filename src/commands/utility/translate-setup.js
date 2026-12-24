@@ -29,6 +29,6 @@ module.exports = {
       channels: [...channels],
       targetLang: target,
     });
-    return interaction.reply({ephemeral, embeds: [successEmbed('Auto-translate set up', `🌐 Messages in <#${channel.id}> will be auto-translated into **${translate.SUPPORTED[target]}**. Use /translate-setup again to add more channels.`)] });
+    return interaction.reply({ephemeral, embeds: [successEmbed('Auto-translate set up', `🌐 Messages in <#${channel.id}> will be auto-translated into **${translate.SUPPORTED[target]}**. Use /tools translate-setup again to add more channels.`)] });
   },
 };

@@ -44,7 +44,7 @@ module.exports = {
     }
     const limit = interaction.guild.emojiLimit || 50;
     if (interaction.guild.emojis.cache.size >= limit) {
-      return interaction.reply({ephemeral, embeds: [errorEmbed('Emoji slots full', `This server already has ${interaction.guild.emojis.cache.size}/${limit} custom emoji — remove one first with \`/emoji-remove\`.`)]  });
+      return interaction.reply({ephemeral, embeds: [errorEmbed('Emoji slots full', `This server already has ${interaction.guild.emojis.cache.size}/${limit} custom emoji — remove one first with \`/emoji remove\`.`)]  });
     }
     if (interaction.guild.emojis.cache.some((e) => e.name === name)) {
       return interaction.reply({ephemeral, embeds: [errorEmbed('Name taken', `An emoji named \`:${name}:\` already exists in this server.`)] });

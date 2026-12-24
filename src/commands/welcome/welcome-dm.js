@@ -31,7 +31,7 @@ module.exports = {
       embed.addFields(
         { name: 'Template', value: message.slice(0, 1024), inline: false },
         { name: 'Preview (for you)', value: preview.slice(0, 1024), inline: false },
-        { name: 'Status', value: '✅ Enabled — use /welcome-dm toggle to turn it off.', inline: false },
+        { name: 'Status', value: '✅ Enabled — use /welcome dm toggle to turn it off.', inline: false },
       );
       if (!saved) embed.addFields({ name: '⚠️ Not saved to database', value: 'MySQL is not connected — this is only kept in memory for this run.', inline: false });
       return interaction.reply({ephemeral, embeds: [embed] });
@@ -40,7 +40,7 @@ module.exports = {
     const enabled = interaction.options.getBoolean('enabled');
     const { settings } = await setGuildSettings(interaction.guildId, { welcomeDmEnabled: enabled });
     if (enabled && !settings.welcomeDmMessage) {
-      return interaction.reply({ephemeral, embeds: [successEmbed('Welcome DMs enabled', 'No DM message is set yet — run /welcome-dm set to write one first.')] });
+      return interaction.reply({ephemeral, embeds: [successEmbed('Welcome DMs enabled', 'No DM message is set yet — run /welcome dm set to write one first.')] });
     }
     const preview = settings.welcomeDmMessage
       ? formatMessage(settings.welcomeDmMessage, { id: interaction.user.id, user: interaction.user, guild: interaction.guild })

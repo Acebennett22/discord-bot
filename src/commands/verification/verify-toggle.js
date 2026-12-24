@@ -15,7 +15,7 @@ module.exports = {
     await setGuildSettings(interaction.guildId, { verificationEnabled: enabled });
     const settings = await getGuildSettings(interaction.guildId);
     if (enabled && !settings.verificationChannelId) {
-      return interaction.reply({ embeds: [successEmbed('Verification enabled', '⚠️ No verification channel is set yet — run /verify-setup first, or new members will have nowhere to verify.')], ephemeral });
+      return interaction.reply({ embeds: [successEmbed('Verification enabled', '⚠️ No verification channel is set yet — run /verify setup first, or new members will have nowhere to verify.')], ephemeral });
     }
     return interaction.reply({ embeds: [successEmbed('Verification updated', `The verification gate is now **${enabled ? 'enabled' : 'disabled'}**.`)], ephemeral });
   },

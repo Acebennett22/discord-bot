@@ -161,7 +161,7 @@
 
     <% if (section === 'features') { %>
       <h1>Feature management</h1>
-      <p class="muted">Whole-module toggles. Music off = /play refuses; streams off = the live checker skips that server; and so on. Per-server overrides live in the feature_toggles table.</p>
+      <p class="muted">Whole-module toggles. Music off = /music play refuses; streams off = the live checker skips that server; and so on. Per-server overrides live in the feature_toggles table.</p>
       <table><tr><th>Feature</th><th>Enabled</th></tr>
       <% data.features.forEach(f => { %>
         <tr><td><%= f %></td>

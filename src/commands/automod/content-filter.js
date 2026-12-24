@@ -48,7 +48,7 @@ module.exports = {
     const sub = interaction.options.getSubcommand();
     if (sub === 'list') {
       const rules = await contentFilter.getRules(interaction.guildId);
-      if (!rules.length) return interaction.reply({ephemeral, embeds: [infoEmbed('🛡️ Content filter', 'No rules yet — add one with /content-filter add.\n\nTip: use type "word" for slurs and banned phrases, type "domain" for scam/phishing sites (subdomains included).')] });
+      if (!rules.length) return interaction.reply({ephemeral, embeds: [infoEmbed('🛡️ Content filter', 'No rules yet — add one with /automod content-filter add.\n\nTip: use type "word" for slurs and banned phrases, type "domain" for scam/phishing sites (subdomains included).')] });
       const lines = rules.map((r) => `${r.severity === 'high' ? '🔴' : r.severity === 'low' ? '🟢' : '🟡'} **${r.value}** (${r.type}, ${r.action}, ${r.severity})`);
       return interaction.reply({ephemeral, embeds: [infoEmbed(`🛡️ Content filter (${rules.length})`, lines.join('\n').slice(0, 4000))] });
     }

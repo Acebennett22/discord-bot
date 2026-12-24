@@ -260,7 +260,7 @@ async function drawGuildWeek(client, guildId, week) {
         ? consolationWinners.map((w) => `<@${w.userId}>`).join(', ')
         : 'None';
       await channel.send({
-        embeds: [infoEmbed('🎰 Weekly lottery results', `**Winning numbers:** ${winning.join(', ')}\n**Tickets sold:** ${tickets.length} · **Jackpot:** ${emoji} ${jackpot} ${currency}\n\n**🏆 Jackpot winner(s):** ${winnersText}${share > 0 ? ` — ${emoji} ${share} ${currency} each` : ''}\n**🎖️ Consolation (2 matches, ${emoji} ${CONSOLATION_PRIZE} each):** ${consolationText}\n\nBuy next week's ticket with \`/lottery buy\`!`)],
+        embeds: [infoEmbed('🎰 Weekly lottery results', `**Winning numbers:** ${winning.join(', ')}\n**Tickets sold:** ${tickets.length} · **Jackpot:** ${emoji} ${jackpot} ${currency}\n\n**🏆 Jackpot winner(s):** ${winnersText}${share > 0 ? ` — ${emoji} ${share} ${currency} each` : ''}\n**🎖️ Consolation (2 matches, ${emoji} ${CONSOLATION_PRIZE} each):** ${consolationText}\n\nBuy next week's ticket with \`/economy lottery buy\`!`)],
       }).catch(() => {});
     }
   }

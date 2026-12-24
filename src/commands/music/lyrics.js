@@ -18,11 +18,11 @@ module.exports = {
     const named = interaction.options.getString('song');
     if (named) {
       const split = splitArtistTitle(named);
-      if (!split) return interaction.reply({ephemeral, embeds: [errorEmbed('Need artist and title', 'Use the format `Artist - Title`, e.g. `/lyrics song: Queen - Bohemian Rhapsody`.')] });
+      if (!split) return interaction.reply({ephemeral, embeds: [errorEmbed('Need artist and title', 'Use the format `Artist - Title`, e.g. `/music lyrics song: Queen - Bohemian Rhapsody`.')] });
       ({ artist, title } = split);
     } else {
       const queue = getQueue(interaction.guildId);
-      if (!queue?.playing) return interaction.reply({ephemeral, embeds: [errorEmbed('Nothing playing', 'Play something first, or name a song: `/lyrics song: Artist - Title`.')] });
+      if (!queue?.playing) return interaction.reply({ephemeral, embeds: [errorEmbed('Nothing playing', 'Play something first, or name a song: `/music lyrics song: Artist - Title`.')] });
       const split = splitArtistTitle(queue.playing.title);
       if (!split) return interaction.reply({ephemeral, embeds: [errorEmbed('Can\'t tell the artist', `The current track title ("${queue.playing.title}") has no "Artist - Title" split. Name the song instead.`)] });
       ({ artist, title } = split);

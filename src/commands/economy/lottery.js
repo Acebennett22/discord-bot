@@ -50,7 +50,7 @@ module.exports = {
       const drawAt = nextDrawDate();
       const drawUnix = Math.floor(drawAt.getTime() / 1000);
       const weekStart = weekStartOf(new Date()).toLocaleDateString('en-GB');
-      return interaction.reply({ephemeral, embeds: [infoEmbed('🎰 Weekly lottery', `**Jackpot:** ${emoji} ${jackpot} ${currency} (50% of this week's ticket sales)\n**Your ticket:** ${ticket ? ticket.join(', ') : 'None yet — use `/lottery buy`!'}\n**Week started:** ${weekStart} (Monday)\n**Draw:** <t:${drawUnix}:F> (<t:${drawUnix}:R> — ${formatDuration(drawAt - Date.now())} left)`, [
+      return interaction.reply({ephemeral, embeds: [infoEmbed('🎰 Weekly lottery', `**Jackpot:** ${emoji} ${jackpot} ${currency} (50% of this week's ticket sales)\n**Your ticket:** ${ticket ? ticket.join(', ') : 'None yet — use `/economy lottery buy`!'}\n**Week started:** ${weekStart} (Monday)\n**Draw:** <t:${drawUnix}:F> (<t:${drawUnix}:R> — ${formatDuration(drawAt - Date.now())} left)`, [
         { name: 'How it works', value: 'Pick 3 numbers from 1–30 (or go random). Match all 3 to split the jackpot; match 2 for a 100-coin consolation. One ticket per user per week.' },
       ])] });
     }

@@ -16,7 +16,7 @@ module.exports = {
     const emoji = settings.economyCurrencyEmoji || '🪙';
     const name = settings.economyCurrencyName || 'coins';
     const rows = await db.query('SELECT user_id, balance, bank FROM economy_users WHERE guild_id = ? ORDER BY (balance + bank) DESC LIMIT 10', [interaction.guildId]) || [];
-    if (!rows.length) return interaction.reply({ephemeral, embeds: [statsEmbed('💰 Richest members', 'Nobody has earned any coins yet — try /daily or /work!')] });
+    if (!rows.length) return interaction.reply({ephemeral, embeds: [statsEmbed('💰 Richest members', 'Nobody has earned any coins yet — try /economy daily or /economy work!')] });
     const medals = ['🥇', '🥈', '🥉'];
     const lines = rows.map((r, i) => `${medals[i] || `#${i + 1}`} <@${r.user_id}> — **${r.balance + r.bank} ${name}** (${r.balance} wallet / ${r.bank} bank)`);
     return interaction.reply({ephemeral, embeds: [statsEmbed('💰 Richest members', lines.join('\n'))] });

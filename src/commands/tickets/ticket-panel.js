@@ -15,7 +15,7 @@ module.exports = {
       .addStringOption((o) => o.setName('description').setDescription('Panel description text')))
     .addSubcommand((s) => s.setName('list').setDescription('List all ticket panels in this server.'))
     .addSubcommand((s) => s.setName('delete').setDescription('Delete a ticket panel (existing tickets are untouched).')
-      .addIntegerOption((o) => o.setName('id').setDescription('Panel ID (see /ticket-panel list)').setRequired(true)))
+      .addIntegerOption((o) => o.setName('id').setDescription('Panel ID (see /ticket panel list)').setRequired(true)))
     .setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
   async execute(interaction) {
     const ephemeral = false; // 2.1.8: ticket commands stay visible to everyone.
@@ -23,7 +23,7 @@ module.exports = {
     if (sub === 'list') {
       const panels = await tickets.listPanels(interaction.guildId);
       if (!panels.length) {
-        return interaction.reply({ephemeral, embeds: [infoEmbed('🎫 Ticket panels', 'No extra panels yet — the default panel from `/ticket-setup` is the only one. Create one with `/ticket-panel create`.')] });
+        return interaction.reply({ephemeral, embeds: [infoEmbed('🎫 Ticket panels', 'No extra panels yet — the default panel from `/ticket setup` is the only one. Create one with `/ticket panel create`.')] });
       }
       const fields = panels.map((p) => ({
         name: `#${p.id} — ${p.title}`,

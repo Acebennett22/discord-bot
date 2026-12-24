@@ -36,7 +36,7 @@ module.exports = {
     if (!result.ok) return interaction.reply({ephemeral, embeds: [errorEmbed('Robbery failed', result.error)] });
     if (result.success) {
       // Let the victim know (best effort — closed DMs are fine).
-      await target.send({ embeds: [infoEmbed('🦹 You were robbed!', `<@${interaction.user.id}> stole ${emoji} **${result.amount} ${name}** from your wallet in **${interaction.guild.name}**. Keep coins in your bank (/deposit) — the bank can't be robbed.`)] }).catch(() => {});
+      await target.send({ embeds: [infoEmbed('🦹 You were robbed!', `<@${interaction.user.id}> stole ${emoji} **${result.amount} ${name}** from your wallet in **${interaction.guild.name}**. Keep coins in your bank (/economy deposit) — the bank can't be robbed.`)] }).catch(() => {});
       return interaction.reply({ephemeral, embeds: [successEmbed('Clean getaway!', `🦹 You slipped away with ${emoji} **${result.amount} ${name}** from <@${target.id}>'s wallet!`)] });
     }
     const fineText = result.fine > 0

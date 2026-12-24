@@ -12,14 +12,14 @@ module.exports = {
       .addChannelOption((o) => o.setName('channel').setDescription('Channel to post in (defaults to this channel)')))
     .addSubcommand((s) => s.setName('list').setDescription('List active countdowns in this server.'))
     .addSubcommand((s) => s.setName('cancel').setDescription('Cancel a countdown.')
-      .addIntegerOption((o) => o.setName('id').setDescription('Countdown ID (see /countdown list)').setRequired(true)))
+      .addIntegerOption((o) => o.setName('id').setDescription('Countdown ID (see /utility countdown list)').setRequired(true)))
     .setDefaultMemberPermissions(PermissionFlagsBits.ManageMessages),
   async execute(interaction) {
     const ephemeral = await ephemeralReplies(interaction.guildId);
     const sub = interaction.options.getSubcommand();
     if (sub === 'list') {
       const rows = await listCountdowns(interaction.guildId);
-      if (!rows.length) return interaction.reply({ephemeral, embeds: [infoEmbed('⏳ Countdowns', 'No active countdowns in this server. Create one with `/countdown create`.')] });
+      if (!rows.length) return interaction.reply({ephemeral, embeds: [infoEmbed('⏳ Countdowns', 'No active countdowns in this server. Create one with `/utility countdown create`.')] });
       const fields = rows.map((r) => ({
         name: `#${r.id} — ${r.title}`,
         value: `${formatRemaining(new Date(r.ends_at).getTime() - Date.now())} left · <#${r.channel_id}> · ends <t:${Math.floor(new Date(r.ends_at).getTime() / 1000)}:F>`,

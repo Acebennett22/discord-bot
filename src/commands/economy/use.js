@@ -20,7 +20,7 @@ module.exports = {
   data: new SlashCommandBuilder()
     .setName('use')
     .setDescription('Use a consumable item from your inventory.')
-    .addIntegerOption((o) => o.setName('item').setDescription('Consumable item ID (see /inventory)').setRequired(true).setMinValue(1)),
+    .addIntegerOption((o) => o.setName('item').setDescription('Consumable item ID (see /economy inventory)').setRequired(true).setMinValue(1)),
   async execute(interaction) {
     const ephemeral = await ephemeralReplies(interaction.guildId);
     if (!interaction.guild) return interaction.reply({ephemeral, embeds: [errorEmbed('Server only', 'Items only work in a server.')] });

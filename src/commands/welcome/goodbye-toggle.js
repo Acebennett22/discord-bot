@@ -17,7 +17,7 @@ module.exports = {
     const enabled = interaction.options.getBoolean('enabled');
     const { settings } = await setGuildSettings(interaction.guildId, { goodbyeEnabled: enabled });
     if (!settings.goodbyeChannelId) {
-      return interaction.reply({ephemeral, embeds: [successEmbed('Goodbye messages ' + (enabled ? 'enabled' : 'disabled'), 'No goodbye channel is set yet — run /goodbye-setup to pick one.')] });
+      return interaction.reply({ephemeral, embeds: [successEmbed('Goodbye messages ' + (enabled ? 'enabled' : 'disabled'), 'No goodbye channel is set yet — run /welcome goodbye-setup to pick one.')] });
     }
     return interaction.reply({ephemeral, embeds: [successEmbed('Goodbye messages ' + (enabled ? 'enabled' : 'disabled'), `Goodbyes in <#${settings.goodbyeChannelId}> are now ${enabled ? '✅ on' : '❌ off'}.`)] });
   },

@@ -20,7 +20,7 @@ module.exports = {
     const sub = interaction.options.getSubcommand();
     if (sub === 'list') {
       const channels = await autopublish.getAutopublishChannels(interaction.guildId);
-      if (!channels.length) return interaction.reply({ephemeral, embeds: [infoEmbed('📣 Auto-publish', 'No announcement channels auto-publish yet. Add one with /autopublish add.')] });
+      if (!channels.length) return interaction.reply({ephemeral, embeds: [infoEmbed('📣 Auto-publish', 'No announcement channels auto-publish yet. Add one with /tools autopublish add.')] });
       return interaction.reply({ephemeral, embeds: [infoEmbed('📣 Auto-publish', `Messages posted in these announcement channels are published automatically:\n${channels.map((id) => `• <#${id}>`).join('\n')}`)] });
     }
     if (!interaction.memberPermissions?.has('ManageGuild')) {

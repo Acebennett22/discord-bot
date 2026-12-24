@@ -27,7 +27,7 @@ const ACTIVITY_TYPES = {
 
 const DEFAULT_ACTIVITIES = [
   'Watching {guilds} servers',
-  'Listening to /help',
+  'Listening to /utility help',
   'Playing with {users} users',
   'Watching {commands} commands',
 ];

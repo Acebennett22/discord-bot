@@ -29,7 +29,7 @@ module.exports = {
     if (tlog) patch.ticketLogChannelId = tlog.id;
     if (role) patch.ticketSupportRoleId = role.id;
     if (!Object.keys(patch).length) {
-      return interaction.reply({ephemeral, embeds: [errorEmbed('Nothing to set', 'Give at least one option, e.g. /setup welcome_channel:#general log_channel:#mod-logs')] });
+      return interaction.reply({ephemeral, embeds: [errorEmbed('Nothing to set', 'Give at least one option, e.g. /utility setup welcome_channel:#general log_channel:#mod-logs')] });
     }
     const { saved, settings } = await setGuildSettings(interaction.guildId, patch);
     // 1.16.20: show the effective log channels (per-type, else master).
@@ -42,7 +42,7 @@ module.exports = {
       `Ticket log channel: ${ticketLogChannelId ? `<#${ticketLogChannelId}>` : 'not set'}`,
       `Ticket support role: ${settings.ticketSupportRoleId ? `<@&${settings.ticketSupportRoleId}>` : 'not set'}`,
     ];
-    if (!saved) lines.push('\n⚠️ MySQL is not connected, so these settings are only kept in memory for this run — connect the database to make /setup permanent.');
+    if (!saved) lines.push('\n⚠️ MySQL is not connected, so these settings are only kept in memory for this run — connect the database to make /utility setup permanent.');
     return interaction.reply({ephemeral,  embeds: [successEmbed('Server setup saved', lines.join('\n'))] });
   },
 };

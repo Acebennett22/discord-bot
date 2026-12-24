@@ -7,7 +7,7 @@ module.exports = {
   data: new SlashCommandBuilder()
     .setName('schedule-cancel')
     .setDescription('Admin only: cancel a pending scheduled message.')
-    .addIntegerOption((o) => o.setName('id').setDescription('Scheduled message ID (see /schedule-list)').setRequired(true).setMinValue(1))
+    .addIntegerOption((o) => o.setName('id').setDescription('Scheduled message ID (see /tools schedule-list)').setRequired(true).setMinValue(1))
     .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild),
   async execute(interaction) {
     const ephemeral = await ephemeralReplies(interaction.guildId);

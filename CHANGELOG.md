@@ -6,6 +6,42 @@ in `package.json` is the source of truth for the current release — every
 version below must match a `package.json` version, and the dashboard
 `/version` page renders from this file.
 
+## [2.2.39] - 2026-12-24
+
+### Changed
+- Flat-command string sweep: 338 user-facing references to commands
+  that no longer exist under their flat names now use the consolidated
+  invocation paths from the 2.2.38 catalog (2.2.32 final names) —
+  `/play` → `/music play`, `/withdraw` → `/economy withdraw`,
+  `/buy` → `/economy buy`, `/suggest` → `/suggest server`,
+  `/birthday`-style lifted paths, and so on — across bot replies,
+  command/option descriptions, dashboard pages, quest and item text,
+  and audit-log reasons. Presence/activity strings included: the
+  ready activity is now `/utility ping • /music play • /utility help`
+  and the default rotation says `Listening to /utility help`
+  (presence.js, config defaults, config.example.json, README).
+  Deliberately untouched: dashboard routes and API paths (`/setup`,
+  `/suggest`, `/api/.../status`, form actions), URLs, the Spotify
+  playlist regex, and DISBOARD's `/bump` trigger/text in bump.js
+  (that one is DISBOARD's command, not this bot's — this bot's is
+  `/counting bump`, and strings meaning ours were updated).
+  Code comments still name flat commands in places (file headers,
+  historical notes) — they describe the flat files, not invocation.
+- Stale counts corrected to the verified totals (321 flat commands,
+  50 top-level: 39 parents + 9 standalones + 2 context menus):
+  top.gg listing draft "38 slash commands" → "50 top-level commands"
+  (both places), and the 268/~38 comments in consolidate.js,
+  commandHandler.js, and deploy-commands.js.
+- AI persona: the `/ai ask` system prompt now introduces the bot as
+  Oracle Raven instead of "Vikings Hall Clerk".
+
+### Deploy notes
+- `git pull`, restart bot + dashboard, and `npm run deploy` — command
+  and option descriptions changed text, so Discord needs the new
+  definitions for those to show. No `npm install`, no database
+  changes. Existing servers with a saved `presence.activities` in
+  config.json keep their saved strings until edited there.
+
 ## [2.2.38] - 2026-12-24
 
 ### Changed

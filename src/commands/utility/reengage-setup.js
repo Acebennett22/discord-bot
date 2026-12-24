@@ -23,7 +23,7 @@ module.exports = {
     if (sub === 'status') {
       return interaction.reply({ephemeral, embeds: [infoEmbed('👋 Re-engagement', settings.reengageEnabled
         ? `**On** — members inactive for **${settings.reengageDays || 30} days** are messaged once per 30 days, ${settings.reengageChannelId ? `in <#${settings.reengageChannelId}>` : 'by DM'}.`
-        : 'Off — inactive members are not messaged. Use /reengage-setup enable to turn it on.')] });
+        : 'Off — inactive members are not messaged. Use /tools reengage-setup enable to turn it on.')] });
     }
     if (!interaction.memberPermissions?.has('ManageGuild')) {
       return interaction.reply({ephemeral, embeds: [errorEmbed('Admin only', 'You need Manage Server to change re-engagement settings.')] });
@@ -32,7 +32,7 @@ module.exports = {
       const days = interaction.options.getInteger('days') || 30;
       const channel = interaction.options.getChannel('channel');
       await setGuildSettings(interaction.guildId, { reengageEnabled: 1, reengageDays: days, reengageChannelId: channel?.id || '' });
-      return interaction.reply({ephemeral, embeds: [successEmbed('Re-engagement on', `Members inactive for **${days} days** will get a friendly ${channel ? `message in <#${channel.id}>` : 'DM'} — at most once per 30 days. Members can opt out with /reengage-optout.`)] });
+      return interaction.reply({ephemeral, embeds: [successEmbed('Re-engagement on', `Members inactive for **${days} days** will get a friendly ${channel ? `message in <#${channel.id}>` : 'DM'} — at most once per 30 days. Members can opt out with /tools reengage-optout.`)] });
     }
     await setGuildSettings(interaction.guildId, { reengageEnabled: 0 });
     return interaction.reply({ephemeral, embeds: [successEmbed('Re-engagement off', 'Inactive members will no longer be messaged.')] });

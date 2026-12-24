@@ -20,10 +20,10 @@ module.exports = {
     const name = settings.economyCurrencyName || 'coins';
     const title = target.id === interaction.user.id ? '🎒 Your inventory' : `🎒 ${target.username}'s inventory`;
     if (!items.length) {
-      return interaction.reply({ephemeral, embeds: [statsEmbed(title, `Empty — buy something with /buy or open a crate!\n**Wallet:** ${emoji} ${bal?.balance ?? 0} ${name} | **Bank:** ${emoji} ${bal?.bank ?? 0} ${name}`)] });
+      return interaction.reply({ephemeral, embeds: [statsEmbed(title, `Empty — buy something with /economy buy or open a crate!\n**Wallet:** ${emoji} ${bal?.balance ?? 0} ${name} | **Bank:** ${emoji} ${bal?.bank ?? 0} ${name}`)] });
     }
     const lines = items.map((i) => `${i.emoji ? `${i.emoji} ` : ''}**${i.name}** x${i.quantity} — ${i.type}${i.type !== 'role' ? ` (sells for ${emoji} ${inv.sellPriceOf(i)} each)` : ''}`);
-    return interaction.reply({ephemeral, embeds: [statsEmbed(title, `${lines.join('\n')}\n\n**Wallet:** ${emoji} ${bal?.balance ?? 0} ${name} | **Bank:** ${emoji} ${bal?.bank ?? 0} ${name}\n\nSell with \`/sell <item id> [quantity]\` — item IDs are in /shop.`)] });
+    return interaction.reply({ephemeral, embeds: [statsEmbed(title, `${lines.join('\n')}\n\n**Wallet:** ${emoji} ${bal?.balance ?? 0} ${name} | **Bank:** ${emoji} ${bal?.bank ?? 0} ${name}\n\nSell with \`/economy sell <item id> [quantity]\` — item IDs are in /economy shop.`)] });
   },
 };
 const { ephemeralReplies } = require('../../utils/ephemeral');

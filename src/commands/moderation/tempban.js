@@ -48,7 +48,7 @@ module.exports = {
 
     const existing = await getActiveTempban(interaction.guild.id, user.id).catch(() => null);
     if (existing) {
-      return interaction.reply({ephemeral, embeds: [errorEmbed('Tempban failed', `**${user.tag}** is already tempbanned until <t:${Math.floor(new Date(existing.expires_at).getTime() / 1000)}:F>. Use /tempban-cancel first to change it.`)] });
+      return interaction.reply({ephemeral, embeds: [errorEmbed('Tempban failed', `**${user.tag}** is already tempbanned until <t:${Math.floor(new Date(existing.expires_at).getTime() / 1000)}:F>. Use /mod tempban-cancel first to change it.`)] });
     }
 
     await interaction.guild.members.ban(user.id, { reason: `Tempban (${durationStr}): ${reason}`, deleteMessageSeconds: deleteDays * 86400 });

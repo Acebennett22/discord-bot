@@ -27,7 +27,7 @@ module.exports = {
     const embed = infoEmbed('👋 Goodbye messages', `Members who leave will be said goodbye to in ${channel}:`);
     embed.addFields({ name: 'Template', value: (settings.goodbyeMessage || DEFAULT_GOODBYE_MESSAGE).slice(0, 1024), inline: false },
       { name: 'Preview (for you)', value: preview.slice(0, 1024), inline: false },
-      { name: 'Status', value: '✅ Enabled — use /goodbye-toggle to turn it off.', inline: false });
+      { name: 'Status', value: '✅ Enabled — use /welcome goodbye-toggle to turn it off.', inline: false });
     if (!saved) embed.addFields({ name: '⚠️ Not saved to database', value: 'MySQL is not connected — this is only kept in memory for this run.', inline: false });
     return interaction.reply({ephemeral, embeds: [embed] });
   },

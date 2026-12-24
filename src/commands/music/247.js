@@ -24,7 +24,7 @@ module.exports = {
         `**Status:** ${settings.music247Enabled ? '✅ enabled' : '❌ disabled'}`,
         `**Channel:** ${settings.music247ChannelId ? `<#${settings.music247ChannelId}>` : '—'}`,
         `**Connected right now:** ${connected ? '✅ yes' : '❌ no'}`,
-        settings.music247Enabled ? 'The bot stays connected even when the queue is empty, and rejoins if it gets disconnected or kicked.' : 'Enable it with `/247 enable` and pick a voice channel.',
+        settings.music247Enabled ? 'The bot stays connected even when the queue is empty, and rejoins if it gets disconnected or kicked.' : 'Enable it with `/music 247 enable` and pick a voice channel.',
       ].join('\n'))] });
     }
     if (sub === 'disable') {

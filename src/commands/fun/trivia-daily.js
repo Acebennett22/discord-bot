@@ -33,7 +33,7 @@ module.exports = {
       row = await daily.postDailyTrivia(interaction.client, interaction.guildId, now);
     }
     if (!row) {
-      return interaction.reply({ephemeral, embeds: [infoEmbed('🧠 Daily trivia', "Daily trivia isn't set up in this server yet — an admin can set it up with /trivia-daily setup.")] });
+      return interaction.reply({ephemeral, embeds: [infoEmbed('🧠 Daily trivia', "Daily trivia isn't set up in this server yet — an admin can set it up with /fun trivia-daily setup.")] });
     }
     if (row.winner_id) {
       return interaction.reply({ephemeral, embeds: [infoEmbed('🧠 Daily trivia', `Today's question was already answered by <@${row.winner_id}> — the answer was **${row.answer}**. Come back tomorrow!`)] });

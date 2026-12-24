@@ -41,7 +41,7 @@ module.exports = {
       verificationEnabled: true,
     });
     return interaction.reply({
-      embeds: [successEmbed('Verification set up', `**Channel:** <#${channel.id}>\n**Role:** <@&${role.id}>\n**Mode:** ${mode === 'captcha' ? 'Captcha (math question in a modal)' : 'Button (click to verify)'}\nNew members are DM'd where to verify. Verification is now **enabled** — turn it off with /verify-toggle.`)],
+      embeds: [successEmbed('Verification set up', `**Channel:** <#${channel.id}>\n**Role:** <@&${role.id}>\n**Mode:** ${mode === 'captcha' ? 'Captcha (math question in a modal)' : 'Button (click to verify)'}\nNew members are DM'd where to verify. Verification is now **enabled** — turn it off with /verify toggle.`)],
       ephemeral,
     });
   },

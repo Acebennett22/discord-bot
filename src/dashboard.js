@@ -809,7 +809,7 @@ app.post('/suggest', requireLoggedIn, suggestLimiter, async (req, res) => {
 });
 
 app.post('/suggest/:id/vote', requireLoggedIn, async (req, res) => {
-  const back = `/suggest${req.body?.back ? `?${String(req.body.back).replace(/[^a-zA-Z0-9=&_-]/g, '')}` : ''}`;
+  const back = `/suggest server${req.body?.back ? `?${String(req.body.back).replace(/[^a-zA-Z0-9=&_-]/g, '')}` : ''}`;
   if (!db.isEnabled()) return res.status(503).send('Database unavailable.');
   const id = parseInt(req.params.id, 10);
   const result = await featureSuggestions.castFeatureVote(id, actorId(req), req.body?.vote);
@@ -2830,7 +2830,7 @@ app.post('/api/guilds/:id/streamers/:streamerId/refresh', requireAuth, requireGu
   const row = rows[0];
   const { CHECKERS } = require('./utils/streamNotifier');
   const checker = CHECKERS[row.platform];
-  if (!checker) return res.json({ live: Boolean(row.is_live), manual: true, note: 'Facebook/TikTok have no live API — use /stream-announce.' });
+  if (!checker) return res.json({ live: Boolean(row.is_live), manual: true, note: 'Facebook/TikTok have no live API — use /stream announce.' });
   let status;
   try { status = await checker(row.channel_id_or_name); } catch (e) { return res.status(502).json({ error: `Check failed: ${e.message}` }); }
   if (!status) return res.status(503).json({ error: 'That platform is not configured (missing API key) — see README.' });

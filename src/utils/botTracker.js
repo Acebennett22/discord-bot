@@ -154,7 +154,7 @@ async function handleJoin(member) {
 
   const signalLines = signals.map((s) => `• ${s.name} (+${s.points}) — ${s.detail}`).join('\n');
   await postToModlog(guild,
-    `<@${member.user.id}> (${member.user.tag}) joined with suspicion score **${score}/100** (${level === 'bot' ? 'at/above' : 'below'} threshold ${threshold}).\n${signalLines}\nAction: **${actionTaken}**.${actionNote ? ` ${actionNote}` : ''}\nReview with \`/botflag ${member.user.id}\`.`);
+    `<@${member.user.id}> (${member.user.tag}) joined with suspicion score **${score}/100** (${level === 'bot' ? 'at/above' : 'below'} threshold ${threshold}).\n${signalLines}\nAction: **${actionTaken}**.${actionNote ? ` ${actionNote}` : ''}\nReview with \`/staff botflag ${member.user.id}\`.`);
 
   return { score, signals, level, actionTaken };
 }

@@ -37,7 +37,7 @@ module.exports = {
       });
       if (!formId) return interaction.reply({ephemeral, embeds: [errorEmbed('Database unavailable', 'Could not save the application form — try again.')] });
       return interaction.reply({ephemeral, embeds: [successEmbed('Application form created',
-        `**${name}** (ID #${formId}) is open.\n${questions.length} question(s) · reviews go to <#${reviewChannelId}>${roleId !== 'none' ? ` · grants <@&${roleId}> on accept` : ''}\nMembers can now use /apply.`)] });
+        `**${name}** (ID #${formId}) is open.\n${questions.length} question(s) · reviews go to <#${reviewChannelId}>${roleId !== 'none' ? ` · grants <@&${roleId}> on accept` : ''}\nMembers can now use /application apply.`)] });
     }
 
     // --- Apply modal submit ---
@@ -55,7 +55,7 @@ module.exports = {
       if (channel?.isTextBased()) {
         await channel.send({ embeds: [apps.reviewEmbed(form, app, interaction.user.tag)], components: [apps.reviewRow(appId)] }).catch(() => {});
       }
-      return interaction.editReply({embeds: [successEmbed('Application submitted', `Your application for **${form.name}** was sent for review (application #${appId}). Use /application-status to check on it.`)] });
+      return interaction.editReply({embeds: [successEmbed('Application submitted', `Your application for **${form.name}** was sent for review (application #${appId}). Use /application status to check on it.`)] });
     }
 
     // --- Review buttons ---

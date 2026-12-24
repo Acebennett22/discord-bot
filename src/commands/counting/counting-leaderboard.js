@@ -18,7 +18,7 @@ module.exports = {
     ) || [];
     const current = settings?.current_count ?? 0;
     const highest = settings?.highest_count ?? 0;
-    const header = `**Current count:** ${current}\n**Highest count:** ${highest}\n**Counting channel:** ${settings?.channel_id ? `<#${settings.channel_id}>` : 'not set (use /counting-setup)'}`;
+    const header = `**Current count:** ${current}\n**Highest count:** ${highest}\n**Counting channel:** ${settings?.channel_id ? `<#${settings.channel_id}>` : 'not set (use /counting setup)'}`;
     if (!rows.length) {
       return interaction.reply({ephemeral, embeds: [infoEmbed('🔢 Counting leaderboard', `${header}\n\nNo one has counted correctly yet. Be the first!`)] });
     }

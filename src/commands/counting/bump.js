@@ -18,7 +18,7 @@ module.exports = {
     }
     const settings = await getBumpSettings(interaction.guildId);
     if (!settings?.last_bump_at) {
-      return interaction.reply({ephemeral, embeds: [successEmbed('Bump timer', 'No bump has been recorded yet. Bump with `!d bump` on DISBOARD, then use `/bump record` if it is not picked up automatically.')] });
+      return interaction.reply({ephemeral, embeds: [successEmbed('Bump timer', 'No bump has been recorded yet. Bump with `!d bump` on DISBOARD, then use `/counting bump record` if it is not picked up automatically.')] });
     }
     const remaining = msUntilNextBump(settings.last_bump_at);
     if (remaining <= 0) {

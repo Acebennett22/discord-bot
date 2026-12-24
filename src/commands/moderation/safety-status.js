@@ -57,10 +57,10 @@ module.exports = {
       `**Automod:** ${onOff(am.enabled)} — spam ${am.spamMaxMessages}+/${am.spamWindowSeconds}s → ${am.spamAction}; links ${onOff(am.blockLinks)}, invites ${onOff(am.blockInvites)}; banned words: ${am.bannedWords.length}; log: ${amLogChannelId ? `<#${amLogChannelId}>` : 'not set'}`,
       `**Antispam:** duplicates ${onOff(am.dupEnabled)}, caps ${onOff(am.capsEnabled)}, mentions ${onOff(am.mentionEnabled)}, link limit ${am.linkMax > 0 ? `max ${am.linkMax}` : 'off'} — action: ${am.antispamAction}`,
       `**Content filter:** ${words} blocked word(s), ${domains} blocked domain(s)`,
-      `**Member logging:** ${memberLogChannelId ? `<#${memberLogChannelId}> — ${logEvents.length ? logEvents.join(', ') : 'all events off'}` : 'not set up (run /logging setup)'}`,
+      `**Member logging:** ${memberLogChannelId ? `<#${memberLogChannelId}> — ${logEvents.length ? logEvents.join(', ') : 'all events off'}` : 'not set up (run /mod logging setup)'}`,
       `**Autoresponders:** ${liveResponders}/${(responders || []).length} enabled`,
       `**Reaction roles:** ${Number(rrRows?.[0]?.total || 0)} mapping(s) on ${Number(rrRows?.[0]?.c || 0)} message(s)`,
-      `**Stream watchers:** ${Number(streamRows?.[0]?.c || 0)} (Twitch/YouTube/Kick auto-check; TikTok/Facebook manual via /stream-announce)`,
+      `**Stream watchers:** ${Number(streamRows?.[0]?.c || 0)} (Twitch/YouTube/Kick auto-check; TikTok/Facebook manual via /stream announce)`,
       `**Automod actions (24h):** ${totalActions} — ${actionLine}`,
     ];
     return interaction.reply({ephemeral, embeds: [statsEmbed(`🛡️ Safety status — ${interaction.guild.name}`, lines.join('\n\n'))] });

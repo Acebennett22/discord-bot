@@ -20,24 +20,24 @@ module.exports = {
 
     if (buyId) {
       const item = await inv.getShopItem(interaction.guildId, buyId);
-      if (!item) return interaction.reply({ephemeral, embeds: [errorEmbed('Not found', `No shop item with ID #${buyId}. Use /shop to see the list.`)] });
+      if (!item) return interaction.reply({ephemeral, embeds: [errorEmbed('Not found', `No shop item with ID #${buyId}. Use /economy shop to see the list.`)] });
       const res = await inv.buyItem(interaction, item, 1);
       if (!res.ok) return interaction.reply({ephemeral, embeds: [errorEmbed('Could not buy', res.error)] });
-      const where = item.type === 'role' ? 'The role has been granted.' : 'It has been added to your inventory — see /inventory.';
+      const where = item.type === 'role' ? 'The role has been granted.' : 'It has been added to your inventory — see /economy inventory.';
       return interaction.reply({ephemeral, embeds: [successEmbed('Purchase complete', `${inv.itemLabel(item)} — ${emoji} ${res.total} ${name}${res.onDeal ? ' (daily deal price!)' : ''}.\n${where}${res.roleNote || ''}`)] });
     }
 
     const items = await inv.getShopItems(interaction.guildId);
     const deal = await inv.getDailyDeal(interaction.guildId);
-    if (!items.length) return interaction.reply({ephemeral, embeds: [statsEmbed('🛒 Shop', 'The shop is empty — an admin can add items with /shop-add.')] });
+    if (!items.length) return interaction.reply({ephemeral, embeds: [statsEmbed('🛒 Shop', 'The shop is empty — an admin can add items with /economy shop-add.')] });
     const lines = items.map((i) => {
       const price = inv.dealPrice(i, deal);
       const onDeal = deal && String(deal.item_id) === String(i.id);
-      const tag = i.type === 'role' ? ` (grants <@&${i.role_id}>)` : i.type === 'crate' ? ' (open with /open-crate)' : i.type === 'consumable' ? ' (use with /use)' : '';
+      const tag = i.type === 'role' ? ` (grants <@&${i.role_id}>)` : i.type === 'crate' ? ' (open with /economy open-crate)' : i.type === 'consumable' ? ' (use with /economy use)' : '';
       const sell = i.type === 'role' ? '' : ` — sells for ${emoji} ${inv.sellPriceOf(i)}`;
       return `${onDeal ? '⭐ **DAILY DEAL −25%** ' : ''}**#${i.id} — ${i.emoji ? `${i.emoji} ` : ''}${i.name}** — ${onDeal ? `~~${i.price}~~ ` : ''}${emoji} ${price} ${name}${sell}${tag}${i.description ? `\n  ${i.description}` : ''}`;
     });
-    return interaction.reply({ephemeral, embeds: [statsEmbed('🛒 Shop', `${lines.join('\n\n')}\n\nBuy with \`/buy <id> [quantity]\` or \`/shop buy:<id>\`. Sell back with \`/sell <id> [quantity]\`.` )] });
+    return interaction.reply({ephemeral, embeds: [statsEmbed('🛒 Shop', `${lines.join('\n\n')}\n\nBuy with \`/economy buy <id> [quantity]\` or \`/economy shop buy:<id>\`. Sell back with \`/economy sell <id> [quantity]\`.` )] });
   },
 };
 const { ephemeralReplies } = require('../../utils/ephemeral');

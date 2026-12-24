@@ -64,7 +64,7 @@ module.exports = {
       }
     }
     const jump = `https://discord.com/channels/${interaction.guildId}/${interaction.channelId}/${sent.id}`;
-    return interaction.reply({ephemeral, embeds: [successEmbed('Poll started', `Your poll is live — [jump to it](${jump}).${endsAt ? ` It ends <t:${Math.floor(endsAt.getTime() / 1000)}:R>.` : ' End it anytime with /poll-end.'}`)] });
+    return interaction.reply({ephemeral, embeds: [successEmbed('Poll started', `Your poll is live — [jump to it](${jump}).${endsAt ? ` It ends <t:${Math.floor(endsAt.getTime() / 1000)}:R>.` : ' End it anytime with /tools poll-end.'}`)] });
   },
 };
 const { ephemeralReplies } = require('../../utils/ephemeral');

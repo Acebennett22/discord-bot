@@ -18,7 +18,7 @@ module.exports = {
     }
     const existing = await getRules(interaction.guildId);
     if (!existing) {
-      return interaction.reply({ephemeral, embeds: [errorEmbed('No rules set', 'There are no rules to edit yet — run /rules-setup to create them first.')] });
+      return interaction.reply({ephemeral, embeds: [errorEmbed('No rules set', 'There are no rules to edit yet — run /tools rules-setup to create them first.')] });
     }
     const modal = new ModalBuilder()
       .setCustomId('rules_edit_modal')

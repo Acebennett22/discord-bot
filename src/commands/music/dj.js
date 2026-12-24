@@ -19,8 +19,8 @@ module.exports = {
         `**DJ role:** ${settings.djRoleId ? `<@&${settings.djRoleId}>` : 'none'}`,
         `**Gate only control commands:** ${settings.djOnlySkip ? '✅ on' : '❌ off'}`,
         `**DJ-gated commands:** ${DJ_ONLY_COMMANDS.map((c) => `\`/${c}\``).join(', ')}`,
-        settings.djOnlySkip ? 'Open to everyone: `/play`, `/lyrics`, `/queue`, `/nowplaying`.' : 'Every music command requires the DJ role (or admin).',
-        'Change with `/dj-setup` or the dashboard Music tab.',
+        settings.djOnlySkip ? 'Open to everyone: `/music play`, `/music lyrics`, `/music queue`, `/music nowplaying`.' : 'Every music command requires the DJ role (or admin).',
+        'Change with `/music dj-setup` or the dashboard Music tab.',
       ].join('\n'))],
     });
   },

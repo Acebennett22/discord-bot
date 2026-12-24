@@ -32,6 +32,6 @@ module.exports = {
       'INSERT INTO scheduled_messages (guild_id, channel_id, author_id, content, embed_json, send_at) VALUES (?, ?, ?, ?, ?, ?)',
       [interaction.guildId, channel.id, interaction.user.id, embedJson ? null : content, embedJson, sendAt],
     );
-    return interaction.reply({ephemeral, embeds: [successEmbed('Message scheduled', `I'll post in ${channel} ${discordTimestamp(sendAt)} (ID #${result.insertId}).\nCancel it anytime with \`/schedule-cancel ${result.insertId}\`.`)]  });
+    return interaction.reply({ephemeral, embeds: [successEmbed('Message scheduled', `I'll post in ${channel} ${discordTimestamp(sendAt)} (ID #${result.insertId}).\nCancel it anytime with \`/tools schedule-cancel ${result.insertId}\`.`)]  });
   },
 };

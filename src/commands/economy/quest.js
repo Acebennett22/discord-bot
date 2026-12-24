@@ -28,7 +28,7 @@ module.exports = {
         const status = q.claimed ? '✅ Claimed' : q.done ? '🎉 Ready to claim!' : '⬜ Not done yet';
         return `**${q.name}** (\`${q.id}\`) — ${emoji} ${q.coins} ${name} + ${q.xp} XP\n${q.description}\n${status}`;
       });
-      return interaction.reply({ephemeral, embeds: [infoEmbed(`📜 Daily quests — ${date}`, `${lines.join('\n\n')}\n\nClaim with \`/quest claim [quest]\`.` )] });
+      return interaction.reply({ephemeral, embeds: [infoEmbed(`📜 Daily quests — ${date}`, `${lines.join('\n\n')}\n\nClaim with \`/economy quest claim [quest]\`.` )] });
     }
 
     // claim
@@ -41,7 +41,7 @@ module.exports = {
     const { states } = await getQuestStates(interaction.guildId, interaction.user.id);
     const claimable = states.filter((q) => q.done && !q.claimed);
     if (!claimable.length) {
-      return interaction.reply({ephemeral, embeds: [infoEmbed('Nothing to claim', 'No completed, unclaimed quests today. Check your progress with /quest list.')] });
+      return interaction.reply({ephemeral, embeds: [infoEmbed('Nothing to claim', 'No completed, unclaimed quests today. Check your progress with /economy quest list.')] });
     }
     const results = [];
     for (const q of claimable) {

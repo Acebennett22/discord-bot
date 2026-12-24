@@ -8,7 +8,7 @@ module.exports = {
   data: new SlashCommandBuilder()
     .setName('mcstatus-setup')
     .setDescription('Admin only: post a live Minecraft status widget in a channel.')
-    .addIntegerOption((o) => o.setName('server').setDescription('Game server ID (see /gameserver-list)').setRequired(true))
+    .addIntegerOption((o) => o.setName('server').setDescription('Game server ID (see /gameserver list)').setRequired(true))
     .addChannelOption((o) => o.setName('channel').setDescription('Channel for the status widget').setRequired(true))
     .setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
   async execute(interaction) {
@@ -18,7 +18,7 @@ module.exports = {
     const channel = interaction.options.getChannel('channel');
     const rows = await db.query('SELECT * FROM game_servers WHERE id = ? AND guild_id = ?', [serverId, interaction.guildId]);
     const server = rows?.[0];
-    if (!server) return interaction.reply({ephemeral, embeds: [errorEmbed('Server not found', `No game server with ID ${serverId} in this server. Use /gameserver-list to see IDs.`)] });
+    if (!server) return interaction.reply({ephemeral, embeds: [errorEmbed('Server not found', `No game server with ID ${serverId} in this server. Use /gameserver list to see IDs.`)] });
     if (server.provider !== 'minecraft') {
       return interaction.reply({ephemeral, embeds: [errorEmbed('Not a Minecraft server', `**${server.name}** uses the ${server.provider} provider — status widgets are for Minecraft servers.`)] });
     }

@@ -19,6 +19,6 @@ module.exports = {
       const cost = (j.cost || 0) > 0 ? `${j.cost} coins to unlock` : 'free';
       return `**${j.name}**${current?.id === j.id ? ' ⭐ (your job)' : ''} — ${j.min_payout}–${j.max_payout} coins/shift · ${cost} · needs level ${j.required_level || 0}${j.flavor_text ? `\n_${j.flavor_text}_` : ''}`;
     });
-    return interaction.reply({ephemeral, embeds: [infoEmbed('💼 Work jobs', `${lines.join('\n\n')}\n\nUnlock one with \`/job buy <name>\`, then pick it with \`/job set <name>\`. /work pays based on your job.`)]  });
+    return interaction.reply({ephemeral, embeds: [infoEmbed('💼 Work jobs', `${lines.join('\n\n')}\n\nUnlock one with \`/economy job buy <name>\`, then pick it with \`/economy job set <name>\`. /economy work pays based on your job.`)]  });
   },
 };

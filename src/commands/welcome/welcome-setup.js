@@ -26,7 +26,7 @@ module.exports = {
     const embed = infoEmbed('👋 Welcome messages', `New members will be welcomed in ${channel} with this message:`);
     embed.addFields({ name: 'Template', value: (settings.welcomeMessage || DEFAULT_WELCOME_MESSAGE).slice(0, 1024), inline: false },
       { name: 'Preview (for you)', value: preview.slice(0, 1024), inline: false },
-      { name: 'Status', value: '✅ Enabled — use /welcome-toggle to turn it off.', inline: false });
+      { name: 'Status', value: '✅ Enabled — use /welcome toggle to turn it off.', inline: false });
     if (!saved) embed.addFields({ name: '⚠️ Not saved to database', value: 'MySQL is not connected — this is only kept in memory for this run.', inline: false });
     return interaction.reply({ephemeral, embeds: [embed] });
   },

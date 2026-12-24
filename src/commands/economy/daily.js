@@ -38,7 +38,7 @@ async function grantItem(interaction, itemName) {
   await inv.addItem(interaction.guildId, interaction.user.id, item.id, 1);
   await db.query('INSERT INTO economy_transactions (guild_id, user_id, amount, type, reason) VALUES (?, ?, ?, ?, ?)',
     [interaction.guildId, interaction.user.id, 0, 'daily_item', `Daily loot: ${item.name}`]);
-  const verb = item.type === 'crate' ? 'Open it with /open-crate!' : item.type === 'consumable' ? 'Use it with /use!' : 'See /inventory!';
+  const verb = item.type === 'crate' ? 'Open it with /economy open-crate!' : item.type === 'consumable' ? 'Use it with /economy use!' : 'See /economy inventory!';
   return `Plus a ${inv.itemLabel(item)}! ${verb}`;
 }
 

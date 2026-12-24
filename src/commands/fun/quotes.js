@@ -19,7 +19,7 @@ module.exports = {
     const rows = user
       ? await db.query('SELECT * FROM quotes WHERE guild_id = ? AND author_id = ? ORDER BY created_at DESC LIMIT 10', [interaction.guildId, user.id])
       : await db.query('SELECT * FROM quotes WHERE guild_id = ? ORDER BY created_at DESC LIMIT 10', [interaction.guildId]);
-    if (!rows?.length) return interaction.reply({ephemeral, embeds: [infoEmbed('Quotes', user ? `${user.username} has no saved quotes yet.` : 'No quotes saved in this server yet. Use /quote to save one.')] });
+    if (!rows?.length) return interaction.reply({ephemeral, embeds: [infoEmbed('Quotes', user ? `${user.username} has no saved quotes yet.` : 'No quotes saved in this server yet. Use /fun quote to save one.')] });
     return interaction.reply({ephemeral, embeds: [infoEmbed(user ? `Quotes by ${user.username}` : 'Recent quotes', rows.map(quoteLine).join('\n'))] });
   },
 };

@@ -9,7 +9,7 @@ module.exports = {
     const ephemeral = await ephemeralReplies(interaction.guildId);
     const queue = getQueue(interaction.guildId);
     if (!queue || (!queue.playing && !queue.queue.length)) {
-      return interaction.reply({ephemeral, embeds: [errorEmbed('Queue is empty', 'Nothing is playing. Use /play to add a song.')] });
+      return interaction.reply({ephemeral, embeds: [errorEmbed('Queue is empty', 'Nothing is playing. Use /music play to add a song.')] });
     }
     const lines = [];
     if (queue.playing) lines.push(`▶️ **Now playing:** ${queue.playing.title}`);

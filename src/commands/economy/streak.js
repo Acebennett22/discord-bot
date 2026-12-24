@@ -16,7 +16,7 @@ module.exports = {
     const s = await getStreak(interaction.guildId, user.id);
     const nextMilestone = [7, 30, 100].find((m) => m > (s.daily_streak || 0));
     return interaction.reply({ephemeral,
-      embeds: [infoEmbed(`🔥 Daily streak — ${user.username}`, `**Current streak:** ${s.daily_streak || 0} day${(s.daily_streak || 0) === 1 ? '' : 's'}\n**Best streak:** ${s.best_streak || 0} days\n${nextMilestone ? `**Next milestone:** ${nextMilestone} days (${nextMilestone - (s.daily_streak || 0)} to go — earns a bonus crate)` : '**All milestones reached!**'}\n\nClaim /daily every day to keep it going — missing a day resets it to 1.`)],
+      embeds: [infoEmbed(`🔥 Daily streak — ${user.username}`, `**Current streak:** ${s.daily_streak || 0} day${(s.daily_streak || 0) === 1 ? '' : 's'}\n**Best streak:** ${s.best_streak || 0} days\n${nextMilestone ? `**Next milestone:** ${nextMilestone} days (${nextMilestone - (s.daily_streak || 0)} to go — earns a bonus crate)` : '**All milestones reached!**'}\n\nClaim /economy daily every day to keep it going — missing a day resets it to 1.`)],
     });
   },
 };

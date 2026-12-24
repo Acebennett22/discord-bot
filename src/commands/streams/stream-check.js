@@ -19,7 +19,7 @@ module.exports = {
     .setDescription('Admin only: check right now whether a watched streamer is live.')
     .addStringOption((o) => o.setName('platform').setDescription('Streaming platform').setRequired(true)
       .addChoices(...PLATFORMS.map((p) => ({ name: p, value: p }))))
-    .addStringOption((o) => o.setName('channel').setDescription('Channel name/ID as added with /stream-add').setRequired(true).setMaxLength(128))
+    .addStringOption((o) => o.setName('channel').setDescription('Channel name/ID as added with /stream add').setRequired(true).setMaxLength(128))
     .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild),
   async execute(interaction) {
     const ephemeral = await ephemeralReplies(interaction.guildId);
@@ -36,10 +36,10 @@ module.exports = {
     );
     const row = rows?.[0];
     if (!row) {
-      return interaction.reply({ephemeral, embeds: [errorEmbed('Not watched', `**${channelName}** on **${platform}** isn't being watched in this server. Add them with /stream-add first.`)] });
+      return interaction.reply({ephemeral, embeds: [errorEmbed('Not watched', `**${channelName}** on **${platform}** isn't being watched in this server. Add them with /stream add first.`)] });
     }
     if (MANUAL_ONLY.includes(platform)) {
-      return interaction.reply({ephemeral, embeds: [infoEmbed('Manual-only platform', `**${platform}** has no public live-status API, so there's nothing to check automatically. Use /stream-announce to post when **${channelName}** goes live.`)] });
+      return interaction.reply({ephemeral, embeds: [infoEmbed('Manual-only platform', `**${platform}** has no public live-status API, so there's nothing to check automatically. Use /stream announce to post when **${channelName}** goes live.`)] });
     }
     await interaction.deferReply({ ephemeral });
     const status = await checkOneStreamer(interaction.client, row.id).catch(() => null);

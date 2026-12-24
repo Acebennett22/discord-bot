@@ -13,7 +13,7 @@ module.exports = {
       .addStringOption((o) => o.setName('text').setDescription('What to remind you about').setRequired(true).setMaxLength(1000)))
     .addSubcommand((s) => s.setName('list').setDescription('List your pending reminders in this server.'))
     .addSubcommand((s) => s.setName('cancel').setDescription('Cancel one of your pending reminders.')
-      .addIntegerOption((o) => o.setName('id').setDescription('Reminder ID (see /remind list)').setRequired(true).setMinValue(1))),
+      .addIntegerOption((o) => o.setName('id').setDescription('Reminder ID (see /tools remind list)').setRequired(true).setMinValue(1))),
   async execute(interaction) {
     const ephemeral = await ephemeralReplies(interaction.guildId);
     if (!interaction.guild) return interaction.reply({ephemeral, embeds: [errorEmbed('Server only', 'Reminders only work in a server.')] });
@@ -39,7 +39,7 @@ module.exports = {
         [interaction.guildId, interaction.user.id],
       ) || [];
       if (!rows.length) {
-        return interaction.reply({ embeds: [infoEmbed('Your reminders', 'You have no pending reminders in this server. Use `/remind set` to add one.')], ephemeral });
+        return interaction.reply({ embeds: [infoEmbed('Your reminders', 'You have no pending reminders in this server. Use `/tools remind set` to add one.')], ephemeral });
       }
       const lines = rows.map((r) => `**#${r.id}** — ${discordTimestamp(r.remind_at)}\n> ${String(r.text).slice(0, 200)}`);
       const extra = rows.length === 25 ? '\n\n*(Showing the first 25 — cancel old ones to see more.)*' : '';
@@ -53,7 +53,7 @@ module.exports = {
       [id, interaction.guildId, interaction.user.id],
     );
     if (!result || result.affectedRows === 0) {
-      return interaction.reply({ephemeral, embeds: [errorEmbed('Not found', `No pending reminder **#${id}** belongs to you in this server. Check the ID with \`/remind list\`.`)] });
+      return interaction.reply({ephemeral, embeds: [errorEmbed('Not found', `No pending reminder **#${id}** belongs to you in this server. Check the ID with \`/tools remind list\`.`)] });
     }
     return interaction.reply({ephemeral, embeds: [successEmbed('Reminder cancelled', `Reminder **#${id}** has been cancelled.`)] });
   },

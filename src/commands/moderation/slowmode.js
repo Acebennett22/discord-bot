@@ -22,7 +22,7 @@ module.exports = {
     const sub = interaction.options.getSubcommand();
     if (sub === 'list') {
       const rows = await slowmode.listSchedules(interaction.guildId);
-      if (!rows.length) return interaction.reply({ephemeral, embeds: [infoEmbed('⏱️ Slowmode schedules', 'No slowmode schedules set. Use /slowmode-schedule to add one.')] });
+      if (!rows.length) return interaction.reply({ephemeral, embeds: [infoEmbed('⏱️ Slowmode schedules', 'No slowmode schedules set. Use /mod slowmode-schedule to add one.')] });
       const lines = rows.map((r) => `<#${r.channel_id}> — day **${r.day_seconds}s** · night **${r.night_seconds}s** (${r.night_start_hour}:00–${r.night_end_hour}:00)`);
       return interaction.reply({ephemeral, embeds: [infoEmbed('⏱️ Slowmode schedules', lines.join('\n'))] });
     }

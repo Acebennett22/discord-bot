@@ -56,7 +56,7 @@ module.exports = {
         `Mentions: ${s.mentionEnabled ? `on (max ${s.mentionMax} per message)` : 'off'}`,
         `Link count: ${s.linkMax > 0 ? `max ${s.linkMax} links per message` : 'off'}`,
         `Action on a hit: ${s.antispamAction}`,
-        'Rate-limit spam (messages per window) is set with /automod-setup.',
+        'Rate-limit spam (messages per window) is set with /automod setup.',
       ].join('\n'))] });
     }
     const { saved, settings } = await automod.setSettings(interaction.guildId, patch);

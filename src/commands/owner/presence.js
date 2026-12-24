@@ -15,7 +15,7 @@ module.exports = {
   data: new SlashCommandBuilder()
     .setName('presence')
     .setDescription('Owner only: manage the bot\'s Discord status/activity.')
-    .addSubcommand((s) => s.setName('set').setDescription('Set a custom activity now (holds until the next rotation or /presence reset)')
+    .addSubcommand((s) => s.setName('set').setDescription('Set a custom activity now (holds until the next rotation or /owner presence reset)')
       .addStringOption((o) => o.setName('text').setDescription('Activity text — supports {guilds}, {users}, {commands}, {uptime}, {version}').setRequired(true).setMaxLength(128))
       .addStringOption((o) => o.setName('type').setDescription('Activity type').addChoices(...TYPE_CHOICES)))
     .addSubcommand((s) => s.setName('reset').setDescription('Clear the override and go back to rotating templates'))
@@ -30,7 +30,7 @@ module.exports = {
       const text = interaction.options.getString('text');
       const type = interaction.options.getString('type') || 'Watching';
       const applied = await presence.setOverride(client, text, type);
-      return interaction.reply({ embeds: [successEmbed('Presence set', `Now showing **${applied.type} ${applied.text}**.\nThis holds until the next rotation or \`/presence reset\`.`)] , ephemeral });
+      return interaction.reply({ embeds: [successEmbed('Presence set', `Now showing **${applied.type} ${applied.text}**.\nThis holds until the next rotation or \`/owner presence reset\`.`)] , ephemeral });
     }
     if (sub === 'reset') {
       await presence.clearOverride(client);

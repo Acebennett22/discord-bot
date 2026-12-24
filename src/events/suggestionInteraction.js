@@ -35,7 +35,7 @@ module.exports = {
       }).catch(() => null);
       if (!sent) return interaction.editReply({embeds: [errorEmbed('Could not post', 'I could not post in the suggestions channel — check my permissions there.')] });
       await db.query('UPDATE suggestions SET message_id = ? WHERE id = ?', [sent.id, id]);
-      return interaction.editReply({embeds: [successEmbed('Suggestion posted', `Your suggestion **"${title}"** (#${id}) is live in <#${channelId}>. Use /suggest-status to track it.`)] });
+      return interaction.editReply({embeds: [successEmbed('Suggestion posted', `Your suggestion **"${title}"** (#${id}) is live in <#${channelId}>. Use /suggest status to track it.`)] });
     }
 
     // --- Vote buttons (one vote per user, changeable, toggle to remove) ---

@@ -8,7 +8,7 @@ module.exports = {
   async execute(interaction) {
     const ephemeral = await ephemeralReplies(interaction.guildId);
     const servers = await allServers(interaction.guildId);
-    if (!servers.length) return interaction.reply({ephemeral,  embeds: [infoEmbed('Game servers', 'No game servers are tracked yet. Add one with /gameserver-add or in config.json `gameServers.custom`.')] });
+    if (!servers.length) return interaction.reply({ephemeral,  embeds: [infoEmbed('Game servers', 'No game servers are tracked yet. Add one with /gameserver add or in config.json `gameServers.custom`.')] });
     return interaction.reply({ephemeral,  embeds: [infoEmbed('🎮 Tracked game servers', servers.map((s) => `**${s.name}** — ${providers[s.provider]?.name || s.provider} · \`${s.host}${s.port ? `:${s.port}` : ''}\` · ${s.source === 'config' ? 'config' : 'this server'}`).join('\n'))] });
   },
 };

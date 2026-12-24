@@ -16,7 +16,7 @@ module.exports = {
     const optOut = interaction.options.getString('choice') === 'out';
     await reengage.setOptOut(interaction.guildId, interaction.user.id, optOut);
     return interaction.reply({ephemeral, embeds: [optOut
-      ? successEmbed('Opted out', 'You will no longer receive re-engagement messages in this server. You can opt back in any time with /reengage-optout.')
+      ? successEmbed('Opted out', 'You will no longer receive re-engagement messages in this server. You can opt back in any time with /tools reengage-optout.')
       : successEmbed('Opted back in', 'You may receive a "we miss you" message again if you go inactive for a while.')]
        });
   },

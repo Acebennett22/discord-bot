@@ -27,6 +27,6 @@ module.exports = {
     const bits = [];
     if (location !== null) bits.push(`Default location: **${location || 'cleared'}**`);
     if (units) bits.push(`Default units: **${units === 'metric' ? 'Metric (°C, km/h)' : 'Imperial (°F, mph)'}**`);
-    return interaction.reply({ephemeral, embeds: [successEmbed('Weather defaults saved', `${bits.join('\n')}\n/weather and /forecast with no location will use the default.`)] });
+    return interaction.reply({ephemeral, embeds: [successEmbed('Weather defaults saved', `${bits.join('\n')}\n/weather and /weather forecast with no location will use the default.`)] });
   },
 };

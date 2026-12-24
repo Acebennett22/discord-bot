@@ -17,7 +17,7 @@ module.exports = {
     const enabled = interaction.options.getBoolean('enabled');
     const { settings } = await setGuildSettings(interaction.guildId, { welcomeEnabled: enabled });
     if (!settings.welcomeChannelId) {
-      return interaction.reply({ephemeral, embeds: [successEmbed('Welcome messages ' + (enabled ? 'enabled' : 'disabled'), 'No welcome channel is set yet — run /welcome-setup to pick one.')] });
+      return interaction.reply({ephemeral, embeds: [successEmbed('Welcome messages ' + (enabled ? 'enabled' : 'disabled'), 'No welcome channel is set yet — run /welcome setup to pick one.')] });
     }
     return interaction.reply({ephemeral, embeds: [successEmbed('Welcome messages ' + (enabled ? 'enabled' : 'disabled'), `Welcomes in <#${settings.welcomeChannelId}> are now ${enabled ? '✅ on' : '❌ off'}.`)] });
   },

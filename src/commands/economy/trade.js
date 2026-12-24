@@ -15,7 +15,7 @@ module.exports = {
     .setDescription('Propose an item/coin trade with another member.')
     .addUserOption((o) => o.setName('user').setDescription('Who to trade with').setRequired(true))
     .addIntegerOption((o) => o.setName('give_coins').setDescription('Coins you give').setMinValue(1))
-    .addIntegerOption((o) => o.setName('give_item').setDescription('Shop item ID you give (see /inventory)').setMinValue(1))
+    .addIntegerOption((o) => o.setName('give_item').setDescription('Shop item ID you give (see /economy inventory)').setMinValue(1))
     .addIntegerOption((o) => o.setName('give_qty').setDescription('How many of that item (default 1)').setMinValue(1))
     .addIntegerOption((o) => o.setName('get_coins').setDescription('Coins you want from them').setMinValue(1))
     .addIntegerOption((o) => o.setName('get_item').setDescription('Shop item ID you want from them').setMinValue(1))
@@ -43,7 +43,7 @@ module.exports = {
         : [],
     };
     if (trading.offerIsEmpty(proposerOffer) || trading.offerIsEmpty(partnerOffer)) {
-      return interaction.reply({ephemeral, embeds: [errorEmbed('Empty side', 'A trade needs both sides to offer something — set what you give (give_coins / give_item) AND what you want (get_coins / get_item). Use /pay for one-way coin gifts.')] });
+      return interaction.reply({ephemeral, embeds: [errorEmbed('Empty side', 'A trade needs both sides to offer something — set what you give (give_coins / give_item) AND what you want (get_coins / get_item). Use /economy pay for one-way coin gifts.')] });
     }
     // Proposer must own what they offer (checked again atomically at confirm).
     if (proposerOffer.coins > 0) {

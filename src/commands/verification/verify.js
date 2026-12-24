@@ -13,7 +13,7 @@ module.exports = {
     if (!interaction.guild) return interaction.reply({ embeds: [errorEmbed('Server only', 'Verification only works in a server.')], ephemeral });
     const settings = await getGuildSettings(interaction.guildId);
     if (!settings.verificationEnabled) {
-      return interaction.reply({ embeds: [errorEmbed('Verification isn\'t set up', 'This server doesn\'t have verification enabled yet — ask an admin to run `/verify-setup`.')], ephemeral });
+      return interaction.reply({ embeds: [errorEmbed('Verification isn\'t set up', 'This server doesn\'t have verification enabled yet — ask an admin to run `/verify setup`.')], ephemeral });
     }
     const roleId = settings.verificationRoleId || '';
     if (roleId && interaction.member.roles.cache.has(roleId)) {

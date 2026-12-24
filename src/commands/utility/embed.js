@@ -28,14 +28,14 @@ module.exports = {
     const sub = interaction.options.getSubcommand();
     if (sub === 'list') {
       const rows = await customEmbeds.listEmbeds(interaction.guildId, 25);
-      if (!rows.length) return interaction.reply({ephemeral, embeds: [infoEmbed('🧩 Embeds', 'No embeds built yet. Use /embed create.')] });
+      if (!rows.length) return interaction.reply({ephemeral, embeds: [infoEmbed('🧩 Embeds', 'No embeds built yet. Use /utility embed create.')] });
       const lines = rows.map((r) => {
         // 2.0.0 (H-01): mysql2 returns the JSON column already parsed — a
         // bare JSON.parse() threw and every embed listed as "(no title)".
         const data = parseJsonObject(r.embed_json);
         return `**#${r.id}** — ${data.title || '(no title)'} — <#${r.channel_id}> — [jump](https://discord.com/channels/${interaction.guildId}/${r.channel_id}/${r.message_id})`;
       });
-      return interaction.reply({ephemeral, embeds: [infoEmbed('🧩 Built embeds', `${lines.join('\n')}\n\nEdit one with /embed edit <message link>.`)] });
+      return interaction.reply({ephemeral, embeds: [infoEmbed('🧩 Built embeds', `${lines.join('\n')}\n\nEdit one with /utility embed edit <message link>.`)] });
     }
     if (sub === 'edit') {
       const ref = parseMessageRef(interaction.options.getString('message'));

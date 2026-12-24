@@ -23,6 +23,6 @@ module.exports = {
       params) || [];
     if (!rows.length) return interaction.reply({ephemeral, embeds: [infoEmbed('Recent errors', 'No error logs match — clean slate. 🎉')] });
     return interaction.reply({ephemeral, embeds: [infoEmbed('Recent errors (last 10)', rows.map((r) =>
-      `**#${r.id}** [${r.level}]${r.shard_id != null ? ` shard ${r.shard_id}` : ''}${r.command_name ? ` \`/${r.command_name}\`` : ''}${r.resolved ? ' ✅ resolved' : ''}\n${r.message.slice(0, 200)}\n<t:${Math.floor(new Date(r.created_at).getTime() / 1000)}:R>`).join('\n\n') + '\n\nUse `/error <id>` for full details.')] });
+      `**#${r.id}** [${r.level}]${r.shard_id != null ? ` shard ${r.shard_id}` : ''}${r.command_name ? ` \`/${r.command_name}\`` : ''}${r.resolved ? ' ✅ resolved' : ''}\n${r.message.slice(0, 200)}\n<t:${Math.floor(new Date(r.created_at).getTime() / 1000)}:R>`).join('\n\n') + '\n\nUse `/staff error <id>` for full details.')] });
   },
 };

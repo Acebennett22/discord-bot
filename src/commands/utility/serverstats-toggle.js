@@ -25,7 +25,7 @@ module.exports = {
         if (ch) await ch.delete('Server stats disabled').catch(() => {});
       }
       await setGuildSettings(interaction.guildId, { serverStatsEnabled: false, serverStatsChannels: {} });
-      return interaction.reply({ephemeral,  embeds: [successEmbed('Server Stats disabled', 'All stat channels were deleted. Run /serverstats-setup to turn them back on.')] });
+      return interaction.reply({ephemeral,  embeds: [successEmbed('Server Stats disabled', 'All stat channels were deleted. Run /utility serverstats-setup to turn them back on.')] });
     }
     if (channels[stat]) {
       const ch = interaction.guild.channels.cache.get(channels[stat]);
@@ -35,7 +35,7 @@ module.exports = {
       return interaction.reply({ephemeral,  embeds: [successEmbed('Stat disabled', `The **${STATS[stat].label}** stat channel was removed.`)] });
     }
     if (!settings.serverStatsEnabled) {
-      return interaction.reply({ephemeral, embeds: [errorEmbed('Stats not set up', 'Run /serverstats-setup first — it creates the category the stat channels live in.')] });
+      return interaction.reply({ephemeral, embeds: [errorEmbed('Stats not set up', 'Run /utility serverstats-setup first — it creates the category the stat channels live in.')] });
     }
     const created = await createStatChannels(interaction.guild, [stat]);
     await updateServerStats(interaction.guild);

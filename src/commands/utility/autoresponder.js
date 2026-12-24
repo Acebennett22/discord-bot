@@ -36,7 +36,7 @@ module.exports = {
     const sub = interaction.options.getSubcommand();
     if (sub === 'list') {
       const rules = await getRules(interaction.guildId);
-      if (!rules.length) return interaction.reply({ephemeral, embeds: [infoEmbed('💬 Autoresponders', 'No automatic replies yet — add one with /autoresponder add.')] });
+      if (!rules.length) return interaction.reply({ephemeral, embeds: [infoEmbed('💬 Autoresponders', 'No automatic replies yet — add one with /tools autoresponder add.')] });
       const lines = rules.map((r) => `${r.enabled ? '✅' : '⏸️'} **${r.trigger}** (${r.match_type}, used ${r.use_count}×)\n> ${String(r.response).slice(0, 200)}`);
       return interaction.reply({ephemeral, embeds: [infoEmbed(`💬 Autoresponders (${rules.length})`, lines.join('\n\n').slice(0, 4000))] });
     }

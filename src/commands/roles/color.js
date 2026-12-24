@@ -22,13 +22,13 @@ module.exports = {
       const roles = await getColorRoles(interaction.guildId);
       const personalId = await getUserColorRole(interaction.guildId, interaction.user.id);
       const personalRole = personalId ? interaction.guild.roles.cache.get(personalId) : null;
-      if (!roles.length && !personalRole) return interaction.reply({ephemeral, embeds: [infoEmbed('Color roles', 'No color roles are set up in this server yet. Admins register them with /color-add, or set your own with /color custom <#hex>.')] });
-      const embed = new EmbedBuilder().setColor(0x5865f2).setTitle('🎨 Color roles').setDescription('Pick one with /color set — you can only wear one at a time. Or make your own with /color custom <#hex>.');
+      if (!roles.length && !personalRole) return interaction.reply({ephemeral, embeds: [infoEmbed('Color roles', 'No color roles are set up in this server yet. Admins register them with /role color-add, or set your own with /role color custom <#hex>.')] });
+      const embed = new EmbedBuilder().setColor(0x5865f2).setTitle('🎨 Color roles').setDescription('Pick one with /role color set — you can only wear one at a time. Or make your own with /role color custom <#hex>.');
       for (const r of roles) {
         const role = interaction.guild.roles.cache.get(r.role_id);
         embed.addFields({ name: `${role ? role.name : r.name || r.role_id}`, value: `Color: \`${r.hex}\``, inline: true });
       }
-      if (personalRole) embed.addFields({ name: `⭐ Your custom color (${personalRole.name})`, value: `Color: \`${personalRole.hexColor}\` — change it with /color custom, delete it with /color remove.`, inline: false });
+      if (personalRole) embed.addFields({ name: `⭐ Your custom color (${personalRole.name})`, value: `Color: \`${personalRole.hexColor}\` — change it with /role color custom, delete it with /role color remove.`, inline: false });
       return interaction.reply({ephemeral, embeds: [embed] });
     }
     if (sub === 'set') {

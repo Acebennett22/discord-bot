@@ -20,14 +20,14 @@ module.exports = {
       .addStringOption((o) => o.setName('note').setDescription('A note for yourself').setMaxLength(256)))
     .addSubcommand((s) => s.setName('list').setDescription('List your bookmarks.'))
     .addSubcommand((s) => s.setName('remove').setDescription('Remove one of your bookmarks.')
-      .addIntegerOption((o) => o.setName('id').setDescription('Bookmark ID (from /bookmark list)').setRequired(true))),
+      .addIntegerOption((o) => o.setName('id').setDescription('Bookmark ID (from /tools bookmark list)').setRequired(true))),
   async execute(interaction) {
     const ephemeral = await ephemeralReplies(interaction.guildId);
     if (!db.isEnabled()) return interaction.reply({ephemeral, embeds: [errorEmbed('Database unavailable', 'Bookmarks need MySQL.')] });
     const sub = interaction.options.getSubcommand();
     if (sub === 'list') {
       const rows = await bookmarks.listBookmarks(interaction.guildId, interaction.user.id, 25);
-      if (!rows.length) return interaction.reply({ embeds: [infoEmbed('🔖 Your bookmarks', 'No bookmarks yet. Use /bookmark add, or right-click a message → Apps → Bookmark message.')], ephemeral });
+      if (!rows.length) return interaction.reply({ embeds: [infoEmbed('🔖 Your bookmarks', 'No bookmarks yet. Use /tools bookmark add, or right-click a message → Apps → Bookmark message.')], ephemeral });
       const lines = rows.map((b) => `**#${b.id}** — <@${b.author_id || 'unknown'}> in <#${b.channel_id}> — [jump](${bookmarks.jumpLink(interaction.guildId, b.channel_id, b.message_id)})${b.note ? `\n> ${b.note.slice(0, 120)}` : ''}${b.content_excerpt ? `\n> ${(b.content_excerpt || '').slice(0, 120)}` : ''}`);
       return interaction.reply({ embeds: [infoEmbed('🔖 Your bookmarks', lines.join('\n\n'))], ephemeral });
     }
@@ -47,6 +47,6 @@ module.exports = {
     if (!message) return interaction.reply({ephemeral, embeds: [errorEmbed('Not found', 'I could not read that message — it may be in a channel you cannot see, or it was deleted.')] });
     const id = await bookmarks.addBookmark(interaction.guildId, interaction.user.id, message, interaction.options.getString('note'));
     if (!id) return interaction.reply({ephemeral, embeds: [errorEmbed('Database unavailable', 'Could not save the bookmark — try again.')] });
-    return interaction.reply({ephemeral, embeds: [successEmbed('Bookmarked', `Saved as bookmark **#${id}**. See your list with /bookmark list.`)] });
+    return interaction.reply({ephemeral, embeds: [successEmbed('Bookmarked', `Saved as bookmark **#${id}**. See your list with /tools bookmark list.`)] });
   },
 };

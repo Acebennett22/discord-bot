@@ -16,10 +16,10 @@ module.exports = {
     }
     const settings = await getGuildSettings(interaction.guildId);
     if (!settings.welcomeChannelId) {
-      return interaction.reply({ephemeral, embeds: [errorEmbed('Not set up', 'No welcome channel is set yet — run /welcome-setup first.')] });
+      return interaction.reply({ephemeral, embeds: [errorEmbed('Not set up', 'No welcome channel is set yet — run /welcome setup first.')] });
     }
     if (!settings.welcomeEnabled) {
-      return interaction.reply({ephemeral, embeds: [errorEmbed('Welcomes disabled', 'Welcome messages are toggled off — run /welcome-toggle enabled:true first.')] });
+      return interaction.reply({ephemeral, embeds: [errorEmbed('Welcomes disabled', 'Welcome messages are toggled off — run /welcome toggle enabled:true first.')] });
     }
     const result = await sendWelcome(interaction.member);
     if (!result.sent) {
