@@ -6,6 +6,32 @@ in `package.json` is the source of truth for the current release — every
 version below must match a `package.json` version, and the dashboard
 `/version` page renders from this file.
 
+## [3.2.7] - 2026-12-24
+
+### Fixed — music/command error logging actually diagnosable
+- Investigated the Dec 24 Staff Errors music rows (#9691-#9744,
+  `/play ...: failed`, `No active music player in guild ...`, plus
+  auto-translate #9745 webhook `channel_id required`): none of those
+  message strings, command names (`autotranslate`), or the earlier
+  `[MusicNode] Player ... disconnected` row exist anywhere in this
+  codebase or its git history — this bot's music is
+  @discordjs/voice + @distube/ytdl-core with no Lavalink/MusicNode
+  backend, and its auto-translate replies with an embed, never a
+  webhook. Those rows are being written to the shared `error_logs`
+  table by another process/bot, not by Oracle Raven; no code change
+  here can stop them (check what else on the server shares the bot
+  database).
+- What was fixable here: `/music play` failures were only
+  `console.error`'d and never reached Staff Errors at all — they now
+  log there with the real error. Command-dispatcher and music error
+  rows now use a shared `describeError()` (error name + code +
+  message + cause chain) instead of bare `err.message`, so a terse
+  library error like "failed" keeps its Discord/voice/network code.
+  New rows are tagged `context.source: oracle-raven` so they can be
+  told apart from foreign rows in the same table.
+- Deploy: `git pull`, restart the bot and dashboard. No command
+  definition changed, so no `npm run deploy`.
+
 ## [3.2.6] - 2026-12-24
 
 ### Added — full changelog history backfill

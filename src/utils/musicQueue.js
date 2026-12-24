@@ -1,5 +1,6 @@
 // Per-guild music queue manager built on @discordjs/voice + @distube/ytdl-core.
 const errorLogger = require('./errorLogger');
+const { describeError } = require('./describeError');
 // One queue per guild: { connection, player, queue: [], textChannel, playing }.
 // src/utils/youtube.js wraps ytdl-core for search + streaming; no API keys
 // are needed for it. (play-dl was dropped in 1.15.11 — its extraction broke.)
@@ -51,7 +52,7 @@ async function ensureJoined(guildId, voiceChannel, textChannel) {
     try {
       return await createQueue(guildId, voiceChannel, textChannel);
     } catch (err) {
-      errorLogger.log({ level: 'error', guildId, commandName: 'play', message: `Voice join failed: ${err?.message || err}`, stack: err?.stack });
+      errorLogger.log({ level: 'error', guildId, commandName: 'play', message: `Voice join failed: ${describeError(err)}`, stack: err?.stack, context: { source: 'oracle-raven' } });
       return { ok: false, reason: JOIN_FAILED_REASON };
     }
   })();
@@ -211,7 +212,7 @@ async function createQueue(guildId, voiceChannel, textChannel) {
     playNext(guildId);
   });
   player.on('error', (err) => {
-    errorLogger.log({ level: 'error', guildId, commandName: 'play', message: `Music player error: ${err.message}`, stack: err.stack });
+    errorLogger.log({ level: 'error', guildId, commandName: 'play', message: `Music player error: ${describeError(err)}`, stack: err.stack, context: { source: 'oracle-raven' } });
     if (queue.textChannel) queue.textChannel.send({ embeds: [errorEmbed('Playback error', '⚠️ Something went wrong playing that track — skipping it.')] }).catch(() => {});
     playNext(guildId);
   });
@@ -341,7 +342,7 @@ async function playNext(guildId) {
       destroyQueue(guildId);
       return 'voice-failed';
     }
-    errorLogger.log({ level: 'error', guildId, commandName: 'play', message: `Failed to play ${next.url}: ${err.message}`, stack: err.stack });
+    errorLogger.log({ level: 'error', guildId, commandName: 'play', message: `Failed to play ${next.url}: ${describeError(err)}`, stack: err.stack, context: { source: 'oracle-raven' } });
     if (queue.textChannel) queue.textChannel.send({ embeds: [errorEmbed('Playback error', `⚠️ Couldn't play **${next.title}** — skipping it.`)] }).catch(() => {});
     return playNext(guildId);
   }

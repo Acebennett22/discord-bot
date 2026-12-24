@@ -5,6 +5,7 @@ const { fetchLogChannel } = require('../utils/logChannels');
 const { isCommandEnabled } = require('../utils/featureToggles');
 const { resolveChild } = require('../handlers/consolidate');
 const errorLogger = require('../utils/errorLogger');
+const { describeError } = require('../utils/describeError');
 const { ephemeralReplies } = require('../utils/ephemeral');
 const { isOwner } = require('../utils/ownerCheck');
 const { isGuildBlacklisted, isUserBlacklisted } = require('../utils/blacklist');
@@ -60,7 +61,7 @@ module.exports = {
         try {
           await target.autocomplete(interaction);
         } catch (err) {
-          await errorLogger.log({ level: 'error', guildId: interaction.guildId, commandName: interaction.commandName, userId: interaction.user.id, message: `Autocomplete for /${interaction.commandName} failed: ${err.message}`, stack: err.stack }).catch(() => {});
+          await errorLogger.log({ level: 'error', guildId: interaction.guildId, commandName: interaction.commandName, userId: interaction.user.id, message: `Autocomplete for /${interaction.commandName} failed: ${describeError(err)}`, stack: err.stack, context: { channelId: interaction.channelId, source: 'oracle-raven' } }).catch(() => {});
         }
       }
       return;
@@ -131,8 +132,8 @@ module.exports = {
       await command.execute(interaction);
     } catch (err) {
       success = false;
-      errorMessage = err.message;
-      await errorLogger.log({ level: 'error', guildId: interaction.guildId, commandName: effectiveName, userId: interaction.user.id, message: `/${effectiveName} failed: ${err.message}`, stack: err.stack, context: { channelId: interaction.channelId } });
+      errorMessage = describeError(err);
+      await errorLogger.log({ level: 'error', guildId: interaction.guildId, commandName: effectiveName, userId: interaction.user.id, message: `/${effectiveName} failed: ${describeError(err)}`, stack: err.stack, context: { channelId: interaction.channelId, source: 'oracle-raven' } });
       const payload = { ephemeral, embeds: [errorEmbed('Command error', 'Something went wrong running that command.')] };
       if (interaction.replied || interaction.deferred) await interaction.followUp(payload).catch(() => {});
       else await interaction.reply(payload).catch(() => {});

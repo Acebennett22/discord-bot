@@ -3,6 +3,8 @@ const { addTrack, getQueue } = require('../../utils/musicQueue');
 const { successEmbed, errorEmbed } = require('../../utils/embeds');
 const { requireDJ } = require('../../utils/djCheck');
 const { ephemeralReplies } = require('../../utils/ephemeral');
+const errorLogger = require('../../utils/errorLogger');
+const { describeError } = require('../../utils/describeError');
 
 module.exports = {
   data: new SlashCommandBuilder()
@@ -24,7 +26,9 @@ module.exports = {
       const nowPlaying = queue.playing && queue.playing.url === result.track.url;
       return interaction.editReply({embeds: [successEmbed(nowPlaying ? 'Now playing' : 'Added to queue', `**${result.track.title}**\n${result.track.url}${nowPlaying ? '' : `\nPosition in queue: ${result.position}`}${result.spotifyNote ? `\n\n_${result.spotifyNote}_` : ''}`)] });
     } catch (err) {
-      console.error('[play]', err);
+      // Staff Errors, not just the console: a /play failure (search,
+      // resolve, stream setup) used to be invisible on the dashboard.
+      await errorLogger.log({ level: 'error', guildId: interaction.guildId, commandName: 'play', userId: interaction.user.id, message: `/play failed: ${describeError(err)}`, stack: err?.stack, context: { channelId: interaction.channelId, source: 'oracle-raven' } }).catch(() => {});
       return interaction.editReply({embeds: [errorEmbed('Playback error', 'Could not load that track. Try a different song or URL.')] });
     }
   },
