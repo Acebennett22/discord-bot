@@ -25,11 +25,11 @@
    "q": "How do I set up streams?"
   },
   {
-   "a": "Leveling runs automatically: members earn XP from chatting and commands. Check progress with /level rank, see the top 10 with /level leaderboard, and set levels with /level setlevel (admin). Level-up messages and level roles are on the dashboard Leveling tab.",
+   "a": "Leveling runs automatically: members earn XP from chatting and commands. Check progress with /level rank, see the top 10 with /level leaderboard, and set levels with /level set (admin). Level-up messages and level roles are on the dashboard Leveling tab.",
    "q": "How do I set up leveling?"
   },
   {
-   "a": "Invite tracking is automatic once the bot has Manage Server permission \u2014 it works out who invited each new member. See stats with /invite invites and /invite inviteleaderboard, details with /invite info, and reset with /invite reset (admin). The fake-account age threshold is on the dashboard Invites tab.",
+   "a": "Invite tracking is automatic once the bot has Manage Server permission \u2014 it works out who invited each new member. See stats with /invite stats and /invite leaderboard, details with /invite info, and reset with /invite reset (admin). The fake-account age threshold is on the dashboard Invites tab.",
    "q": "How do I set up invites?"
   },
   {
@@ -65,7 +65,7 @@
    "q": "How do bump reminders work?"
   },
   {
-   "a": "Admins add hubs on the dashboard Temp VC tab or with /tempvc setup add — each hub is a 'join to create' voice channel in one category. Joining a hub makes a personal voice channel using that hub's name template (or \"{name}'s Channel\" by default); it is deleted when empty. Owners can edit theirs with the Edit button on the control message in the channel, or with /tempvc tempvc (limit, lock, unlock, rename, kick, claim).",
+   "a": "Admins add hubs on the dashboard Temp VC tab or with /tempvc setup add — each hub is a 'join to create' voice channel in one category. Joining a hub makes a personal voice channel using that hub's name template (or \"{name}'s Channel\" by default); it is deleted when empty. Owners can edit theirs with the Edit button on the control message in the channel, or with /tempvc (limit, lock, unlock, rename, kick, claim).",
    "q": "How do temporary voice channels work?"
   },
   {
@@ -73,7 +73,7 @@
    "q": "Can I play Spotify links?"
   },
   {
-   "a": "An admin runs /birthday setup with the announcement channel and the hour (default 9 AM). Members set theirs with /birthday birthday set (month, day, optional year). The bot posts a birthday embed once per user per year.",
+   "a": "An admin runs /birthday setup with the announcement channel and the hour (default 9 AM). Members set theirs with /birthday set (month, day, optional year). The bot posts a birthday embed once per user per year.",
    "q": "How do I set up birthdays?"
   },
   {
@@ -81,7 +81,7 @@
    "q": "Why can't I take a reaction role?"
   },
   {
-   "a": "Use /weather weather <city, ZIP, or \"lat,lon\"> for current conditions. /weather forecast shows up to 7 days ahead. An admin can set a server default location and units with /weather set \u2014 imperial (\u00b0F/mph) by default, metric (\u00b0C/km/h) if set.",
+   "a": "Use /weather current <city, ZIP, or \"lat,lon\"> for current conditions. /weather forecast shows up to 7 days ahead. An admin can set a server default location and units with /weather set \u2014 imperial (\u00b0F/mph) by default, metric (\u00b0C/km/h) if set.",
    "q": "How does the weather command work?"
   },
   {
@@ -101,7 +101,7 @@
    "q": "What are member milestones?"
   },
   {
-   "a": "A select-menu message where members pick roles from a dropdown \u2014 select again to remove. Admins build them with /role rolemenu create and /role rolemenu add. Reaction-role requirements apply.",
+   "a": "A select-menu message where members pick roles from a dropdown \u2014 select again to remove. Admins build them with /role menu create and /role menu add. Reaction-role requirements apply.",
    "q": "What is a role menu?"
   },
   {
@@ -125,7 +125,7 @@
    "q": "Can I have more than one ticket panel?"
   },
   {
-   "a": "An admin maps an invite code to a role with /invite inviterole add. Anyone who joins through that invite automatically gets the role \u2014 it's based on the invite code used, not who invited them. The code must be a real active invite in the server.",
+   "a": "An admin maps an invite code to a role with /invite role add. Anyone who joins through that invite automatically gets the role \u2014 it's based on the invite code used, not who invited them. The code must be a real active invite in the server.",
    "q": "How do invite-based auto-roles work?"
   },
   {
@@ -177,7 +177,7 @@
    "q": "Does /mod snipe store deleted messages?"
   },
   {
-   "a": "Custom statuses only update when Discord sends a presence update, so there can be a delay. The bot also runs a 10-minute sweep to catch missed updates. Check the rule with /role statusrole list.",
+   "a": "Custom statuses only update when Discord sends a presence update, so there can be a delay. The bot also runs a 10-minute sweep to catch missed updates. Check the rule with /role status list.",
    "q": "Why didn't my status role apply right away?"
   },
   {
@@ -185,7 +185,7 @@
    "q": "How do I stop getting \"we miss you\" messages?"
   },
   {
-   "a": "An admin sets milestones with /invite invitereward add <invites> <role|coins> <value>. When your valid invite count reaches one, the role or coins grant automatically (once per milestone) and you're DM'd. Check your progress with /invite myinviterewards.",
+   "a": "An admin sets milestones with /invite reward add <invites> <role|coins> <value>. When your valid invite count reaches one, the role or coins grant automatically (once per milestone) and you're DM'd. Check your progress with /invite myrewards.",
    "q": "How do invite rewards work?"
   }
  ],
@@ -260,7 +260,7 @@
     "An admin runs /automod setup: spam limits (messages per window), what happens on spam (delete / warn / timeout), link and invite blocking, and the log channel.",
     "Add banned words with /automod words add, remove with /automod words remove, list with /automod words list.",
     "Exempt roles or channels with /automod exempt so staff and announcement channels are never filtered.",
-    "View current settings anytime with /automod automod. Everything is also on the dashboard Automod tab.",
+    "View current settings anytime with /automod view. Everything is also on the dashboard Automod tab.",
     "Extra spam detectors: /automod antispam turns on duplicate-message, ALL-CAPS, mention-spam, and link-count detection, each with its own thresholds and action.",
     "Finer filtering: /automod content-filter add blocks a word or a link domain with its own action and severity (low/medium/high) \u2014 no built-in word list ships with the bot; each server defines its own entries."
    ],
@@ -269,8 +269,8 @@
   {
    "id": "suggestions",
    "steps": [
-    "An admin runs /suggest suggestions-setup with the channel suggestions go to.",
-    "Members submit with /suggest suggest (title + details in a modal). The bot posts it with \ud83d\udc4d / \ud83d\udc4e voting \u2014 one vote per user.",
+    "An admin runs /suggest setup with the channel suggestions go to.",
+    "Members submit with /suggest server (title + details in a modal). The bot posts it with \ud83d\udc4d / \ud83d\udc4e voting \u2014 one vote per user.",
     "Staff review with /suggest status (your own) or the dashboard Suggestions tab, and Approve, Deny, or mark Implemented.",
     "The suggester is told the outcome."
    ],
@@ -280,7 +280,7 @@
    "id": "economy",
    "steps": [
     "Everyone starts with 100 coins. Earn more with /economy daily (once a day, 100\u2013500 coins plus a random daily item) and /economy work (once an hour, 50\u2013250 coins).",
-    "Check your wallet and bank with /economy balance, move coins with /economy deposit and /economy withdraw, send coins with /economy pay, and see the richest members with /economy eco-leaderboard.",
+    "Check your wallet and bank with /economy balance, move coins with /economy deposit and /economy withdraw, send coins with /economy pay, and see the richest members with /economy leaderboard.",
     "Spend in the shop: /economy shop lists items, /economy buy <id> buys (role items grant the role, everything else lands in /economy inventory). One item per guild per day is 25% off as the daily deal.",
     "Crates (Common 500, Rare 1,500, Legendary 5,000) are opened with /economy open-crate for random loot. Sell items back with /economy sell (usually half price). Trade with another member using /economy trade \u2014 they accept, you confirm, and the swap happens in one go.",
     "Feeling lucky? /casino slots, /casino blackjack, /casino roulette, /casino gamble-coinflip, and /casino gamble-dice all use the same wallet. Minimum bet 10, maximum 10,000, 5 seconds between games."
@@ -323,8 +323,8 @@
     "Admins add hubs with /tempvc setup add (or on the dashboard Temp VC tab) — each hub is a 'join to create' voice channel in one category, and a server can have up to 10 hubs.",
     "Each hub can have its own name template, set with /tempvc setup template — use {name} for the member's display name or {username} for their username, e.g. 🎮 {name}'s Lounge. Without a template, new channels are named {name}'s Channel.",
     "Joining a hub spins up a personal voice channel using that hub's template and moves you in. It is deleted when it becomes empty.",
-    "The bot posts a control message in your new channel with an Edit button — tap it to rename the channel or change the user limit (owner only). Owners can also use /tempvc tempvc limit, /tempvc tempvc lock, /tempvc tempvc unlock, /tempvc tempvc rename, and /tempvc tempvc kick.",
-    "If the owner leaves, someone else in the channel can take over with /tempvc tempvc claim."
+    "The bot posts a control message in your new channel with an Edit button — tap it to rename the channel or change the user limit (owner only). Owners can also use /tempvc limit, /tempvc lock, /tempvc unlock, /tempvc rename, and /tempvc kick.",
+    "If the owner leaves, someone else in the channel can take over with /tempvc claim."
    ],
    "title": "Temporary voice channels"
   },
@@ -342,7 +342,7 @@
    "id": "birthdays",
    "steps": [
     "Members set their birthday with /birthday set (month, day, and an optional year for ages).",
-    "An admin runs /birthday-setup with the announcement channel and the hour (default 9 AM).",
+    "An admin runs /birthday setup with the announcement channel and the hour (default 9 AM).",
     "On the day, the bot posts a birthday embed once per user per year. See what's coming with /birthday list, or remove yours with /birthday remove.",
     "Admins can set or remove a birthday for another member with /birthday add and /birthday remove (with the user option), or from the dashboard Birthdays tab."
    ],
@@ -361,11 +361,11 @@
   {
    "id": "weather",
    "steps": [
-    "Check the weather anywhere with /weather weather <city, ZIP, or \"lat,lon\"> \u2014 temperature, feels-like, condition, humidity, wind, pressure, visibility, sunrise and sunset.",
+    "Check the weather anywhere with /weather current <city, ZIP, or \"lat,lon\"> \u2014 temperature, feels-like, condition, humidity, wind, pressure, visibility, sunrise and sunset.",
     "See ahead with /weather forecast <location> [days 1-7] \u2014 high/low, condition, and precipitation chance per day.",
-    "An admin can set a server default with /weather set (location + imperial/metric units), so /weather weather with no location just works.",
+    "An admin can set a server default with /weather set (location + imperial/metric units), so /weather current with no location just works.",
     "Weather data comes from Open-Meteo \u2014 free, no sign-up needed.",
-    "Save a personal home with /weather home set <location> \u2014 bare /weather weather uses your home first, then the server default."
+    "Save a personal home with /weather home set <location> \u2014 bare /weather current uses your home first, then the server default."
    ],
    "title": "Weather"
   },
@@ -412,10 +412,10 @@
   {
    "id": "rolemenu",
    "steps": [
-    "An admin runs /role rolemenu create with a title (and optional channel) to post a menu message.",
-    "Add options with /role rolemenu add (menu ID, role, label, optional emoji and description). A menu holds up to 25 options.",
+    "An admin runs /role menu create with a title (and optional channel) to post a menu message.",
+    "Add options with /role menu add (menu ID, role, label, optional emoji and description). A menu holds up to 25 options.",
     "Members pick a role from the dropdown \u2014 selecting it again removes it. Reaction-role requirements (required role, days in server, level) apply.",
-    "Remove options with /role rolemenu remove and delete the whole menu with /role rolemenu delete."
+    "Remove options with /role menu remove and delete the whole menu with /role menu delete."
    ],
    "title": "Button role menus"
   },
@@ -483,10 +483,10 @@
   {
    "id": "invite-roles",
    "steps": [
-    "An admin runs /invite inviterole add with an invite code and a role \u2014 e.g. the \"youtube\" invite gets the \"From YouTube\" role.",
+    "An admin runs /invite role add with an invite code and a role \u2014 e.g. the \"youtube\" invite gets the \"From YouTube\" role.",
     "When someone joins through that invite, the role is granted automatically. The role is based on the code used, not the inviter.",
     "The code must be a real active invite in the server (checked on add) and the role must sit below the bot's highest role.",
-    "/invite inviterole list shows all rules; /invite inviterole remove deletes one. The dashboard Invites tab has the same list with add/remove."
+    "/invite role list shows all rules; /invite role remove deletes one. The dashboard Invites tab has the same list with add/remove."
    ],
    "title": "Invite-based auto-roles"
   },
@@ -552,8 +552,8 @@
   {
    "id": "statusroles",
    "steps": [
-    "An admin adds a rule with /role statusrole add <text> <role> \u2014 when a member's custom status contains the text (case-insensitive), they get the role; when it stops containing it, the role is removed.",
-    "Manage rules with /role statusrole list and /role statusrole remove <text>, or on the dashboard Roles tab.",
+    "An admin adds a rule with /role status add <text> <role> \u2014 when a member's custom status contains the text (case-insensitive), they get the role; when it stops containing it, the role is removed.",
+    "Manage rules with /role status list and /role status remove <text>, or on the dashboard Roles tab.",
     "Roles must sit below the bot's highest role, and bots never get status roles.",
     "Custom statuses only update when Discord sends a presence update, so there can be a delay \u2014 a 10-minute sweep catches missed updates."
    ],
@@ -598,18 +598,18 @@
   {
    "id": "levelupannounce",
    "steps": [
-    "Level role rewards already auto-grant on level-up (see /level levelrewards). This feature adds the announcement side.",
-    "Set a channel with /level levelup-channel set <channel> (or on the dashboard Leveling tab) \u2014 when a member levels up AND gains a role, the bot posts an announcement embed there.",
-    "Level-ups without a role reward are still announced in the channel where they happened. Clear it with /level levelup-channel clear."
+    "Level role rewards already auto-grant on level-up (see /level rewards). This feature adds the announcement side.",
+    "Set a channel with /level channel set <channel> (or on the dashboard Leveling tab) \u2014 when a member levels up AND gains a role, the bot posts an announcement embed there.",
+    "Level-ups without a role reward are still announced in the channel where they happened. Clear it with /level channel clear."
    ],
    "title": "Level-up announcements"
   },
   {
    "id": "inviterewards",
    "steps": [
-    "An admin adds a milestone with /invite invitereward add <invites> <role|coins> <value> \u2014 e.g. 10 invites \u2192 a role, or 25 invites \u2192 500 coins.",
+    "An admin adds a milestone with /invite reward add <invites> <role|coins> <value> \u2014 e.g. 10 invites \u2192 a role, or 25 invites \u2192 500 coins.",
     "When a member's valid invite count reaches a milestone, the reward grants automatically (once per milestone) and they're DM'd \u2014 plus a post in the invite log channel if one is set.",
-    "Fake joins never count toward milestones. Members check their progress with /invite myinviterewards; manage milestones with /invite invitereward list and /invite invitereward remove, or on the dashboard Invites tab."
+    "Fake joins never count toward milestones. Members check their progress with /invite myrewards; manage milestones with /invite reward list and /invite reward remove, or on the dashboard Invites tab."
    ],
    "title": "Invite rewards"
   },
@@ -674,7 +674,7 @@
    "steps": [
     "Report someone with /mod report submit @user <reason> [evidence] \u2014 the report is saved and posted to the modlog channel.",
     "Moderators list open reports with /mod report list (needs Manage Messages).",
-    "Reports only work if an admin has set a modlog channel with /mod modlog-setup."
+    "Reports only work if an admin has set a modlog channel with /mod log-setup."
    ],
    "title": "Reporting users"
   },
@@ -682,7 +682,7 @@
    "id": "verify-anywhere",
    "steps": [
     "New members verify from the panel posted by /verify setup (button, or a math-question captcha).",
-    "Any member can also run /verify verify anywhere \u2014 it tells you if you are already verified, or sends you a working Verify button."
+    "Any member can also run /verify start anywhere \u2014 it tells you if you are already verified, or sends you a working Verify button."
    ],
    "title": "Verifying"
   },
@@ -746,7 +746,7 @@
   {
    "id": "weather-home",
    "steps": [
-    "Save a personal home with /weather home set <location> \u2014 /weather weather with no location uses it first, then the server default from /weather set.",
+    "Save a personal home with /weather home set <location> \u2014 /weather current with no location uses it first, then the server default from /weather set.",
     "/weather home view shows your saved home; /weather home clear removes it."
    ],
    "title": "Weather home location"
@@ -762,7 +762,7 @@
   {
    "id": "steal-emoji",
    "steps": [
-    "/emoji steal-emoji <emoji> [name] copies a custom emoji from another server into this one (or use a direct image URL).",
+    "/emoji steal <emoji> [name] copies a custom emoji from another server into this one (or use a direct image URL).",
     "Same rules as /emoji add: PNG/JPG/GIF under 256KB, name 2\u201332 letters/numbers/underscores, and the server must have a free emoji slot."
    ],
    "title": "Stealing an emoji"
@@ -773,7 +773,7 @@
    "steps": [
     "An admin runs /mod logging setup <channel> and picks which events to log: joins, leaves, bans, kicks, timeouts, role changes (all on by default).",
     "Kicks are told apart from plain leaves using the audit log (needs View Audit Log); without that permission every removal logs as a leave.",
-    "Message deletes/edits stay on the modlog (/mod modlog-setup) and Automod actions on the Automod log channel \u2014 point all three at the same channel for one audit feed, or keep them separate.",
+    "Message deletes/edits stay on the modlog (/mod log-setup) and Automod actions on the Automod log channel \u2014 point all three at the same channel for one audit feed, or keep them separate.",
     "Check the current setup anytime with /mod logging status."
    ]
   },

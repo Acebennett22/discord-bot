@@ -18,7 +18,7 @@ module.exports = {
     const sub = interaction.options.getSubcommand();
     const settings = await getGuildSettings(interaction.guildId);
     if (sub === 'view') {
-      return interaction.reply({ephemeral, embeds: [infoEmbed('Nitro booster role', settings.boosterRoleId ? `Boosters automatically get <@&${settings.boosterRoleId}>, and lose it when they stop boosting.` : 'No booster role is configured. Set one with `/boosterrole set`.')] });
+      return interaction.reply({ephemeral, embeds: [infoEmbed('Nitro booster role', settings.boosterRoleId ? `Boosters automatically get <@&${settings.boosterRoleId}>, and lose it when they stop boosting.` : 'No booster role is configured. Set one with `/role booster set`.')] });
     }
     if (sub === 'remove') {
       await setGuildSettings(interaction.guildId, { boosterRoleId: '' });

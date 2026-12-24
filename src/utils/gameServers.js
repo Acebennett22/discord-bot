@@ -159,7 +159,7 @@ async function dbServers(guildId) {
   return rows.map((r) => ({
     id: r.id, guild_id: r.guild_id, name: r.name, provider: r.provider,
     // 2.0.0 (H-01): mysql2 returns the JSON column already parsed — a bare
-    // JSON.parse() threw UNGUARDED here (no try/catch), so /serverstatus
+    // JSON.parse() threw UNGUARDED here (no try/catch), so /gameserver status
     // and the game-server checker crashed on any DB-tracked server.
     host: r.host, port: r.port, extra: parseJsonObject(r.extra),
     notify_channel_id: r.notify_channel_id, source: 'db',

@@ -24,7 +24,7 @@ module.exports = {
     if (sub === 'list') {
       const rules = await listRules(interaction.guildId);
       if (!rules.length) {
-        return interaction.reply({ephemeral, embeds: [infoEmbed('📨 Invite role rules', 'No rules yet. Add one with `/inviterole add <code> <role>` — members who join via that invite link get the role automatically.')] });
+        return interaction.reply({ephemeral, embeds: [infoEmbed('📨 Invite role rules', 'No rules yet. Add one with `/invite role add <code> <role>` — members who join via that invite link get the role automatically.')] });
       }
       const fields = rules.map((r) => ({
         name: `discord.gg/${r.invite_code}`,

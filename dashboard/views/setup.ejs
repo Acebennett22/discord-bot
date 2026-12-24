@@ -130,7 +130,7 @@
       </form>
     <% } else if (step.id === 'steam') { %>
       <h1>Steam API <span class="muted">(optional)</span></h1>
-      <p class="muted">Needed only for /steam and /linksteam. Get a free key at <a href="https://steamcommunity.com/dev/apikey" target="_blank" rel="noopener">steamcommunity.com/dev/apikey</a>.</p>
+      <p class="muted">Needed only for /steam profile and /steam link. Get a free key at <a href="https://steamcommunity.com/dev/apikey" target="_blank" rel="noopener">steamcommunity.com/dev/apikey</a>.</p>
       <form method="post" action="/setup/6"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <label>Steam Web API key</label>
         <input type="password" name="steamApiKey" value="<%= data.steamApiKey || '' %>" autocomplete="off">

@@ -23,7 +23,7 @@ module.exports = {
     const sub = interaction.options.getSubcommand();
     if (sub === 'list') {
       const rewards = await inviteRewards.getInviteRewards(interaction.guildId);
-      if (!rewards.length) return interaction.reply({ephemeral, embeds: [infoEmbed('🎉 Invite rewards', 'No invite milestones set. Add one with /invitereward add.')] });
+      if (!rewards.length) return interaction.reply({ephemeral, embeds: [infoEmbed('🎉 Invite rewards', 'No invite milestones set. Add one with /invite reward add.')] });
       const lines = rewards.map((r) => `**${r.invites_required} invites** → ${r.reward_type === 'role' ? `<@&${r.role_id}>` : `**${r.coins} coins**`}`);
       return interaction.reply({ephemeral, embeds: [infoEmbed('🎉 Invite rewards', `${lines.join('\n')}\n\nRewards grant automatically when a member's valid invite count reaches a milestone (once per milestone).`)] });
     }

@@ -210,7 +210,7 @@
       <br><br><button class="btn" type="submit">Save ghost-ping settings</button>
     </form>
     <h2>Message logging (modlog)</h2>
-    <p class="muted">Deleted and edited messages are stored in MySQL and posted here. Content that looks like a token or password is redacted before it is stored. Same channel as /modlog-setup in Discord.</p>
+    <p class="muted">Deleted and edited messages are stored in MySQL and posted here. Content that looks like a token or password is redacted before it is stored. Same channel as /mod log-setup in Discord.</p>
     <form method="post" action="/api/guilds/<%= guild.id %>/premium"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <label>Modlog channel</label>
       <select name="modlogChannelId"><option value="">— off —</option>
@@ -504,7 +504,7 @@
     </form>
     <h2>🎖️ Reward levels</h2>
     <% const rewardLevels = Object.entries(settings.levelRoles || {}).map(([lvl, roleId]) => ({ level: parseInt(lvl, 10), roleId })).sort((a, b) => a.level - b.level); %>
-    <% if (!rewardLevels.length) { %><p class="muted">No reward roles configured yet. Members can check their next rewards with /levelrewards, and get a "Remind me" button when a reward is 1 level away.</p><% } else { %>
+    <% if (!rewardLevels.length) { %><p class="muted">No reward roles configured yet. Members can check their next rewards with /level rewards, and get a "Remind me" button when a reward is 1 level away.</p><% } else { %>
       <table><tr><th>Level</th><th>Role</th></tr>
       <% rewardLevels.forEach(r => { %><tr><td><%= r.level %></td><td><%= (roles.find(x => x.id === r.roleId) || {}).name || r.roleId %></td></tr><% }); %></table>
     <% } %>
@@ -559,7 +559,7 @@
       <% prestigeLeaderboard.forEach((r, i) => { %><tr><td><%= i + 1 %></td><td>&lt;@<%= r.user_id %>&gt;</td><td>⭐ <%= r.prestige %></td><td>x<%= (1 + Math.min(r.prestige, 10) * 0.1).toFixed(1) %></td></tr><% }); %></table>
     <% } %>
     <h2>📣 Level-up announcements</h2>
-    <p class="muted">When a member levels up <strong>and gains a role</strong>, the bot posts an announcement here. Level-ups without a role reward are still announced in the channel where they happened. Same as /levelup-channel in Discord.</p>
+    <p class="muted">When a member levels up <strong>and gains a role</strong>, the bot posts an announcement here. Level-ups without a role reward are still announced in the channel where they happened. Same as /level channel in Discord.</p>
     <form method="post" action="/api/guilds/<%= guild.id %>/settings"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <label>Level-up announcement channel</label>
       <select name="levelupChannelId"><option value="">— none (in-channel only) —</option>
@@ -832,7 +832,7 @@
 
     <% if (module === 'birthdays') { %>
     <h1>Birthdays</h1>
-    <p class="muted">Members set their birthday with /birthday set (year optional). On the day, the bot posts a birthday embed in the announcement channel at the hour below (bot host local time), once per user per year. Same settings as /birthday-setup in Discord.</p>
+    <p class="muted">Members set their birthday with /birthday set (year optional). On the day, the bot posts a birthday embed in the announcement channel at the hour below (bot host local time), once per user per year. Same settings as /birthday setup in Discord.</p>
     <form method="post" action="/api/guilds/<%= guild.id %>/settings"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <label>Birthday announcement channel</label>
       <select name="birthdayChannelId"><option value="">— none —</option>
@@ -941,7 +941,7 @@
     </form>
     <p class="muted">The bot needs Manage Server permission to fetch the invite list — without it, joins show as "unknown invite".</p>
     <h2>Invite role rules <button class="btn ghost" type="button" data-refresh-section="#invite-roles-list">🔄 Refresh</button></h2>
-    <p class="muted">Members who join via a specific invite link automatically get the matching role. Same as /inviterole in Discord.</p>
+    <p class="muted">Members who join via a specific invite link automatically get the matching role. Same as /invite role in Discord.</p>
     <div id="invite-roles-list">
     <% if (!inviteRoleRules.length) { %><p class="muted">No rules yet.</p><% } else { %>
       <table><tr><th>Invite</th><th>Role granted</th><th></th></tr>
@@ -966,7 +966,7 @@
     <% inviteStats.forEach(r => { %><tr><td>&lt;@<%= r.user_id %>&gt;</td><td><%= r.valid_invites %></td><td><%= r.total_invites %></td><td><%= r.leaves %></td><td><%= r.fake_invites %></td><td><%= r.updated_at %></td></tr><% }); %></table>
     </div>
     <h2>🎉 Invite rewards</h2>
-    <p class="muted">When a member's valid invite count reaches a milestone, they automatically get the reward (a role, or coins in their economy wallet) — once per milestone. Fake joins never count. Same as /invitereward in Discord.</p>
+    <p class="muted">When a member's valid invite count reaches a milestone, they automatically get the reward (a role, or coins in their economy wallet) — once per milestone. Fake joins never count. Same as /invite reward in Discord.</p>
     <div id="invite-rewards-list">
     <% if (!inviteRewardList.length) { %><p class="muted">No invite milestones yet.</p><% } else { %>
       <table><tr><th>Invites</th><th>Reward</th><th></th></tr>
@@ -1245,7 +1245,7 @@
       <br><br><button class="btn" type="submit">Save role settings</button>
     </form>
     <h2>🚀 Nitro booster role</h2>
-    <p class="muted">Granted automatically when a member starts boosting, removed when they stop. Same settings as /boosterrole in Discord.</p>
+    <p class="muted">Granted automatically when a member starts boosting, removed when they stop. Same settings as /role booster in Discord.</p>
     <form method="post" action="/api/guilds/<%= guild.id %>/settings"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <label>Booster role</label>
       <select name="boosterRoleId"><option value="">— none —</option>
@@ -1267,7 +1267,7 @@
       <br><br><button class="btn" type="submit">Add color role</button>
     </form>
     <h2>⏳ Temporary roles</h2>
-    <p class="muted">Roles granted with an expiry (/temprole) — the bot removes them automatically when they expire. Remove one early here.</p>
+    <p class="muted">Roles granted with an expiry (/role temp) — the bot removes them automatically when they expire. Remove one early here.</p>
     <% if (!tempRoles.length) { %><p class="muted">No active temporary roles.</p><% } else { %>
       <table><tr><th>User</th><th>Role</th><th>Expires</th><th></th></tr>
       <% tempRoles.forEach(t => { %><tr><td>&lt;@<%= t.user_id %>&gt;</td><td><%= (roles.find(r => r.id === t.role_id) || {}).name || t.role_id %></td><td><%= t.expires_at %></td><td><button class="btn danger" data-post="/api/guilds/<%= guild.id %>/temproles/<%= t.id %>/remove">Remove early</button></td></tr><% }); %></table>
@@ -1286,7 +1286,7 @@
       <br><br><button class="btn" type="submit">Add to XP shop</button>
     </form>
     <h2>🏷️ Custom status roles</h2>
-    <p class="muted">When a member's custom status contains the trigger text (case-insensitive), they get the role; when it stops containing it, the role is removed. Roles must sit below the bot's highest role, and bots never get them. Custom statuses only update when Discord sends a presence update, so there can be a delay — a 10-minute sweep catches missed updates. Same as /statusrole in Discord.</p>
+    <p class="muted">When a member's custom status contains the trigger text (case-insensitive), they get the role; when it stops containing it, the role is removed. Roles must sit below the bot's highest role, and bots never get them. Custom statuses only update when Discord sends a presence update, so there can be a delay — a 10-minute sweep catches missed updates. Same as /role status in Discord.</p>
     <div id="statusrole-list">
     <% if (!statusRoleRules.length) { %><p class="muted">No status role rules yet.</p><% } else { %>
       <table><tr><th>Trigger text</th><th>Role</th><th></th></tr>
@@ -1302,7 +1302,7 @@
     </form>
     <p id="statusrole-result" class="muted"></p>
     <h2>🎭 Role menus</h2>
-    <p class="muted">Select-menu role pickers — members pick a role from a dropdown, select again to remove it. Reaction-role requirements (required role / days / level) apply. Manage options with /rolemenu in Discord.</p>
+    <p class="muted">Select-menu role pickers — members pick a role from a dropdown, select again to remove it. Reaction-role requirements (required role / days / level) apply. Manage options with /role menu in Discord.</p>
     <% if (!roleMenus.length) { %><p class="muted">No role menus yet.</p><% } else { %>
       <table><tr><th>ID</th><th>Title</th><th>Channel</th><th>Options</th><th></th></tr>
       <% roleMenus.forEach(m => { %><tr><td>#<%= m.id %></td><td><%= m.title %></td><td>#<%= (channels.find(c => c.id === m.channel_id) || {}).name || m.channel_id %></td><td><%= m.item_count %></td><td><button class="btn danger" data-delete="/api/guilds/<%= guild.id %>/rolemenus/<%= m.id %>">Delete</button></td></tr><% }); %></table>
@@ -1399,7 +1399,7 @@
 
     <% if (module === 'suggestions') { %>
     <h1>Suggestions</h1>
-    <p class="muted">Members submit ideas with /suggest; they land in the suggestions channel with 👍/👎 voting (one vote per user, changeable). Staff approve, deny, or mark implemented — the suggester gets a DM. Bot feature ideas from <code>/suggest feature</code> or the dashboard Suggest a feature page (when this server is picked) post here too, with the same voting buttons.</p>
+    <p class="muted">Members submit ideas with /suggest server; they land in the suggestions channel with 👍/👎 voting (one vote per user, changeable). Staff approve, deny, or mark implemented — the suggester gets a DM. Bot feature ideas from <code>/suggest feature</code> or the dashboard Suggest a feature page (when this server is picked) post here too, with the same voting buttons.</p>
     <form method="post" action="/api/guilds/<%= guild.id %>/settings"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <label>Suggestions channel</label>
       <select name="suggestionChannelId"><option value="">— none —</option>

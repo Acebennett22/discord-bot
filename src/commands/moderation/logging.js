@@ -1,6 +1,6 @@
 // Logging setup (1.14.2): one channel for member joins/leaves, bans,
 // kicks, timeouts, and role changes — each toggleable. Message
-// deletes/edits stay on the modlog (/modlog-setup); Automod actions stay
+// deletes/edits stay on the modlog (/mod log-setup); Automod actions stay
 // on the Automod log channel. Point them all at the same channel if you
 // want a single audit feed.
 const { SlashCommandBuilder, PermissionFlagsBits, ChannelType } = require('discord.js');

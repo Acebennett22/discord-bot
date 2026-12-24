@@ -21,7 +21,7 @@ module.exports = {
       const settings = await getGuildSettings(interaction.guildId);
       return interaction.reply({ephemeral, embeds: [infoEmbed('🏆 Level-up announcements', settings.levelupChannelId
         ? `Level-up role announcements post in <#${settings.levelupChannelId}>.`
-        : 'No level-up announcement channel is set — level-ups are announced in the channel where the member leveled up. Use /levelup-channel set to pick one.')] });
+        : 'No level-up announcement channel is set — level-ups are announced in the channel where the member leveled up. Use /level channel set to pick one.')] });
     }
     if (!interaction.memberPermissions?.has('ManageGuild')) {
       return interaction.reply({ephemeral, embeds: [errorEmbed('Admin only', 'You need Manage Server to change the level-up channel.')] });

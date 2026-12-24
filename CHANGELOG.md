@@ -6,6 +6,32 @@ in `package.json` is the source of truth for the current release — every
 version below must match a `package.json` version, and the dashboard
 `/version` page renders from this file.
 
+## [2.2.32] - 2026-12-24
+
+### Changed
+- Slash commands no longer double their parent name. A grouped child
+  named exactly like its parent now lifts its subcommands up:
+  `/birthday set|remove|add|list|today|next` (was `/birthday birthday
+  …`), `/tempvc limit|lock|unlock|rename|kick|claim` (was `/tempvc
+  tempvc …`). Plain children named like the parent got short names:
+  `/suggest server`, `/weather current`, `/verify start`, `/steam
+  profile`, `/automod view`. Children repeating the parent stem
+  without a hyphen were shortened too — `/suggest setup` (was
+  suggestions-setup), `/steam link`, `/invite stats|leaderboard|
+  reward|role|myrewards`, `/level rewards|channel|set`, `/role
+  booster|menu|status|temp|color-remove`, `/emoji steal`,
+  `/gameserver status`, `/economy leaderboard`, `/mod log-setup`.
+  Subcommands are ordered main-action-first, setup/admin last.
+  Help, the docs command reference, dashboard text, and in-bot
+  messages now show the new names. Flat command files, feature
+  toggles, and permissions are unchanged — only the deployed
+  subcommand names moved.
+
+### Deploy notes
+- Server needs `git pull`, **`npm run deploy`** (subcommand renames),
+  and restart BOTH the bot and the dashboard. No `npm install`, no
+  database changes.
+
 ## [2.2.31] - 2026-12-24
 
 ### Added

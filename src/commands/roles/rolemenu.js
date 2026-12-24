@@ -13,7 +13,7 @@ module.exports = {
       .addStringOption((o) => o.setName('description').setDescription('Menu description').setMaxLength(500))
       .addChannelOption((o) => o.setName('channel').setDescription('Channel to post in (default: this channel)')))
     .addSubcommand((s) => s.setName('add').setDescription('Add a role option to a menu.')
-      .addIntegerOption((o) => o.setName('menu_id').setDescription('Menu ID (see /rolemenu list)').setRequired(true))
+      .addIntegerOption((o) => o.setName('menu_id').setDescription('Menu ID (see /role menu list)').setRequired(true))
       .addRoleOption((o) => o.setName('role').setDescription('Role to offer').setRequired(true))
       .addStringOption((o) => o.setName('label').setDescription('Option label').setRequired(true).setMaxLength(100))
       .addStringOption((o) => o.setName('emoji').setDescription('Emoji for the option'))
@@ -35,7 +35,7 @@ module.exports = {
 
     if (sub === 'list') {
       const list = await menus.listMenus(interaction.guildId);
-      if (!list.length) return interaction.reply({ephemeral, embeds: [infoEmbed('🎭 Role menus', 'No role menus in this server yet. Create one with /rolemenu create.')] });
+      if (!list.length) return interaction.reply({ephemeral, embeds: [infoEmbed('🎭 Role menus', 'No role menus in this server yet. Create one with /role menu create.')] });
       const lines = await Promise.all(list.map(async (m) => {
         const items = await menus.getMenuItems(m.id);
         return `**#${m.id} — ${m.title}** (${items.length} option${items.length === 1 ? '' : 's'}) — <#${m.channel_id}>`;
@@ -49,9 +49,9 @@ module.exports = {
       const channel = interaction.options.getChannel('channel') || interaction.channel;
       const menuId = await menus.createMenu(interaction.guildId, channel.id, title, description);
       if (!menuId) return interaction.reply({ephemeral, embeds: [errorEmbed('Could not create menu', 'The database insert failed — try again.')] });
-      const posted = await channel.send({ embeds: [infoEmbed(`🎭 ${title}`, `${description || 'Pick a role from the menu below — select it again to remove it.'}\n\n*No roles yet — add some with /rolemenu add.*`)] });
+      const posted = await channel.send({ embeds: [infoEmbed(`🎭 ${title}`, `${description || 'Pick a role from the menu below — select it again to remove it.'}\n\n*No roles yet — add some with /role menu add.*`)] });
       await menus.updateMenuMessage(menuId, posted.id);
-      return interaction.reply({ephemeral, embeds: [successEmbed('Role menu created', `🎭 Menu **#${menuId} — ${title}** posted in <#${channel.id}>. Add options with /rolemenu add (menu_id ${menuId}).`)] });
+      return interaction.reply({ephemeral, embeds: [successEmbed('Role menu created', `🎭 Menu **#${menuId} — ${title}** posted in <#${channel.id}>. Add options with /role menu add (menu_id ${menuId}).`)] });
     }
 
     if (sub === 'add') {

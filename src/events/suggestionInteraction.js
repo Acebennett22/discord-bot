@@ -18,12 +18,12 @@ module.exports = {
       const settings = await getGuildSettings(interaction.guildId);
       const channelId = settings.suggestionChannelId;
       if (!channelId) {
-        return interaction.reply({ephemeral, embeds: [errorEmbed('Suggestions not set up', 'No suggestions channel is configured — an admin needs to run /suggestions-setup first.')] });
+        return interaction.reply({ephemeral, embeds: [errorEmbed('Suggestions not set up', 'No suggestions channel is configured — an admin needs to run /suggest setup first.')] });
       }
       const channel = interaction.guild.channels.cache.get(channelId)
         || await interaction.guild.channels.fetch(channelId).catch(() => null);
       if (!channel?.isTextBased()) {
-        return interaction.reply({ephemeral, embeds: [errorEmbed('Suggestions channel unavailable', 'The configured suggestions channel could not be found — ask an admin to re-run /suggestions-setup.')] });
+        return interaction.reply({ephemeral, embeds: [errorEmbed('Suggestions channel unavailable', 'The configured suggestions channel could not be found — ask an admin to re-run /suggest setup.')] });
       }
       await interaction.deferReply({ ephemeral });
       const id = await sugg.createSuggestion(interaction.guildId, interaction.user.id, channelId, title, text);

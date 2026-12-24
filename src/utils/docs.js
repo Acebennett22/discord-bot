@@ -5,10 +5,13 @@
 // staff/owner checks in its source — never hand-written.
 //
 // `scanCommands` reads the flat file name, then maps it through the same
-// PARENT_MAP / UTILITY_TOOLS / stripPrefix rules as
+// PARENT_MAP / UTILITY_TOOLS / subcommandName rules as
 // src/handlers/consolidate.js, so /ban shows as "mod ban" and
 // /ticket-panel as "ticket panel" (its own subcommands stay listed
-// under it). Standalone commands (serverbackup, giveaway,
+// under it). De-doubling (2.2.32): a grouped child named like its
+// parent (birthday, tempvc) shows as just the parent with its lifted
+// subcommands, and renamed children (suggest -> "suggest server")
+// match the deployed names. Standalone commands (serverbackup, giveaway,
 // mediathreads, botidentity) keep their own names. The two message
 // context-menu commands have no description, so the scan skips them —
 // unchanged behavior; they were never in the reference.
@@ -17,7 +20,7 @@
 // silently skipped it, so wordle never appeared in the reference.
 const fs = require('fs');
 const path = require('path');
-const { PARENT_MAP, UTILITY_TOOLS, stripPrefix } = require('../handlers/consolidate');
+const { PARENT_MAP, UTILITY_TOOLS, subcommandName } = require('../handlers/consolidate');
 
 let contentCache = null;
 let contentMtime = 0;
@@ -107,7 +110,10 @@ function scanCommands() {
       let displayName = name;
       if (!/ContextMenuCommandBuilder/.test(source)) {
         const parent = folder === 'utility' && UTILITY_TOOLS.has(name) ? 'tools' : PARENT_MAP[folder];
-        if (parent) displayName = `${parent} ${stripPrefix(name, parent) || name}`;
+        if (parent) {
+          const sub = subcommandName(name, parent, subs.length > 0);
+          displayName = sub ? `${parent} ${sub}` : parent;
+        }
       }
       out.push({
         name: displayName, description: desc,

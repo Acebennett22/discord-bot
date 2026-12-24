@@ -178,12 +178,73 @@ function stripPrefix(childName, parentName) {
   return childName;
 }
 
+// De-doubling (2.2.32): a child whose name repeats its parent must not
+// surface as `/birthday birthday set` or `/suggest suggest`. Grouped
+// children named exactly like the parent (birthday, tempvc) have their
+// own subcommands lifted to parent level in buildConsolidated below.
+// Plain children named like the parent, and children that repeat the
+// parent stem without a hyphen stripPrefix can cut (suggestions-setup,
+// inviteleaderboard, linksteam, ...), get a short explicit name here.
+// Keyed `${parent}:${flatName}` so docs.js shows the same names.
+const SUBCOMMAND_RENAMES = {
+  'automod:automod': 'view',
+  'economy:eco-leaderboard': 'leaderboard',
+  'emoji:steal-emoji': 'steal',
+  'gameserver:serverstatus': 'status',
+  'invite:invites': 'stats',
+  'invite:inviteleaderboard': 'leaderboard',
+  'invite:invitereward': 'reward',
+  'invite:inviterole': 'role',
+  'invite:myinviterewards': 'myrewards',
+  'level:levelrewards': 'rewards',
+  'level:levelup-channel': 'channel',
+  'level:setlevel': 'set',
+  'mod:modlog-setup': 'log-setup',
+  'role:boosterrole': 'booster',
+  'role:color-remove-role': 'color-remove',
+  'role:rolemenu': 'menu',
+  'role:statusrole': 'status',
+  'role:temprole': 'temp',
+  'steam:steam': 'profile',
+  'steam:linksteam': 'link',
+  'suggest:suggest': 'server',
+  'suggest:suggestions-setup': 'setup',
+  'verify:verify': 'start',
+  'weather:weather': 'current',
+};
+
+// The subcommand/group name a flat child gets under its parent. Returns
+// '' for a grouped child named exactly like the parent — buildConsolidated
+// lifts those subcommands instead of nesting them under a doubled name.
+function subcommandName(flatName, parentName, isGrouped) {
+  if (isGrouped && flatName === parentName) return '';
+  return SUBCOMMAND_RENAMES[`${parentName}:${flatName}`]
+    || stripPrefix(flatName, parentName)
+    || flatName;
+}
+
+// Picker ordering: main action first, setup/admin last, everything else
+// keeps its existing (file) order between them. Lifted subcommands and
+// the renamed main actions lead their parent.
+const MAIN_FIRST = new Set([
+  'suggest:server', 'weather:current', 'steam:profile',
+  'verify:start', 'invite:stats', 'automod:view', 'application:apply',
+]);
+const ADMIN_LAST = new Set(['level:set']);
+function optionTier(parentName, option, lifted) {
+  if (lifted || MAIN_FIRST.has(`${parentName}:${option.name}`)) return 0;
+  if (option.name === 'setup' || option.name.endsWith('-setup')
+    || ADMIN_LAST.has(`${parentName}:${option.name}`)) return 2;
+  return 1;
+}
+
 function buildConsolidated() {
   const flat = loadFlatCommands();
   const topLevel = [];
   const parents = new Map(); // parentName -> { children: Map, perms: Set, options: [] }
   const collisions = [];
   const seenFlat = new Set();
+  let groupedChildCount = 0;
 
   const getParent = (name) => {
     if (!parents.has(name)) parents.set(name, { children: new Map(), perms: new Set(), options: [] });
@@ -226,9 +287,32 @@ function buildConsolidated() {
     }
 
     const isGrouped = (childJson.options || []).some((o) => o.type === 1 || o.type === 2);
-    let subName = stripPrefix(json.name, parentName) || json.name;
+    const entry = { module, flatName: json.name, perms: json.default_member_permissions ?? null };
+    parent.perms.add(entry.perms);
+    groupedChildCount += 1;
+
+    // Lifted child (2.2.32): grouped and named exactly like the parent
+    // (birthday, tempvc) — its subcommands move up to parent level so
+    // the path is /birthday set, never /birthday birthday set. Every
+    // lifted name maps to the same child entry, so routing, permission
+    // checks, resolveChild, and hot-reload keep working unchanged; the
+    // child's own getSubcommand() still returns its subcommand name.
+    // Only plain subcommands can lift — a nested group would exceed
+    // Discord's parent > group > subcommand depth.
+    if (subcommandName(json.name, parentName, isGrouped) === '') {
+      for (const inner of childJson.options) {
+        if (inner.type !== 1) throw new Error(`Cannot lift /${parentName} ${json.name}: "${inner.name}" is not a plain subcommand`);
+        if (parent.children.has(inner.name)) throw new Error(`Unresolvable subcommand collision in ${parentName}: ${inner.name}`);
+        parent.options.push({ option: inner, tier: optionTier(parentName, inner, true) });
+        parent.children.set(inner.name, entry);
+      }
+      continue;
+    }
+
+    let subName = subcommandName(json.name, parentName, isGrouped);
     if (parent.children.has(subName)) {
-      // Collision after stripping — keep the fuller name, and report it.
+      // Collision after stripping/renaming — keep the fuller name, and
+      // report it. (No collisions exist as of 2.2.32; this is a guard.)
       collisions.push(`${parentName}: "${subName}" taken, keeping full name "${json.name}"`);
       subName = json.name;
       if (parent.children.has(subName)) throw new Error(`Unresolvable subcommand collision in ${parentName}: ${subName}`);
@@ -236,12 +320,14 @@ function buildConsolidated() {
     const option = isGrouped
       ? { type: 2, name: subName, description: childJson.description, options: childJson.options }
       : { type: 1, name: subName, description: childJson.description, ...(childJson.options?.length ? { options: childJson.options } : {}) };
-    parent.options.push(option);
-    parent.children.set(subName, { module, flatName: json.name, perms: json.default_member_permissions ?? null });
-    parent.perms.add(json.default_member_permissions ?? null);
+    parent.options.push({ option, tier: optionTier(parentName, option, false) });
+    parent.children.set(subName, entry);
   }
 
   for (const [parentName, parent] of parents) {
+    // Main action first, setup/admin last (stable within each tier).
+    parent.options.sort((a, b) => a.tier - b.tier);
+    parent.options = parent.options.map(({ option }) => option);
     if (parent.options.length > 25) throw new Error(`Parent /${parentName} has ${parent.options.length} options — over Discord's 25 cap`);
     const json = {
       name: parentName,
@@ -307,7 +393,9 @@ function buildConsolidated() {
   return {
     topLevel,
     flatCount: flat.length,
-    childCount: [...parents.values()].reduce((n, p) => n + p.children.size, 0),
+    // Flat children grouped under parents. Not children.size: a lifted
+    // child (birthday/tempvc) registers one key per subcommand.
+    childCount: groupedChildCount,
     parentCount: parents.size,
   };
 }
@@ -327,4 +415,4 @@ function resolveChild(command, interaction) {
   }
 }
 
-module.exports = { PARENT_MAP, UTILITY_TOOLS, PARENT_DESCRIPTIONS, loadFlatCommands, stripPrefix, buildConsolidated, resolveChild };
+module.exports = { PARENT_MAP, UTILITY_TOOLS, PARENT_DESCRIPTIONS, SUBCOMMAND_RENAMES, loadFlatCommands, stripPrefix, subcommandName, buildConsolidated, resolveChild };

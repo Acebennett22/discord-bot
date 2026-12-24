@@ -21,7 +21,7 @@ module.exports = {
     const sub = interaction.options.getSubcommand();
     if (sub === 'list') {
       const rules = await statusRoles.getStatusRoles(interaction.guildId);
-      if (!rules.length) return interaction.reply({ephemeral, embeds: [infoEmbed('🎭 Status roles', 'No status role rules yet. Add one with /statusrole add.')] });
+      if (!rules.length) return interaction.reply({ephemeral, embeds: [infoEmbed('🎭 Status roles', 'No status role rules yet. Add one with /role status add.')] });
       const lines = rules.map((r) => `Status contains **"${r.trigger_text}"** → <@&${r.role_id}>`);
       return interaction.reply({ephemeral, embeds: [infoEmbed('🎭 Status roles', `${lines.join('\n')}\n\n_Note: roles update when Discord sends a presence update, so there can be a short delay. A sweep runs every 10 minutes to catch missed updates._`)] });
     }

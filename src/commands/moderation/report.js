@@ -64,7 +64,7 @@ module.exports = {
     const logChannelId = (await resolveLogChannel(interaction.guildId, 'moderation'))
       || (await resolveLogChannel(interaction.guildId, 'message'));
     if (!logChannelId) {
-      return interaction.reply({ embeds: [successEmbed('Report filed', `Your report against <@${reported.id}> was saved as **#${reportId}**.\n\n⚠️ No moderation log channel is set up yet, so the moderators were **not** pinged in a channel — please ask an admin to set one on the dashboard's Log Channels page (or run \`/modlog-setup\`) so future reports reach the mod team.`)], ephemeral });
+      return interaction.reply({ embeds: [successEmbed('Report filed', `Your report against <@${reported.id}> was saved as **#${reportId}**.\n\n⚠️ No moderation log channel is set up yet, so the moderators were **not** pinged in a channel — please ask an admin to set one on the dashboard's Log Channels page (or run \`/mod log-setup\`) so future reports reach the mod team.`)], ephemeral });
     }
     const logChannel = interaction.guild.channels.cache.get(logChannelId)
       || await interaction.guild.channels.fetch(logChannelId).catch(() => null);

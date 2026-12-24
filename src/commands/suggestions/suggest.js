@@ -11,7 +11,7 @@ module.exports = {
     const ephemeral = await ephemeralReplies(interaction.guildId);
     const settings = await getGuildSettings(interaction.guildId);
     if (!settings.suggestionChannelId) {
-      return interaction.reply({ephemeral, embeds: [errorEmbed('Suggestions not set up', 'No suggestions channel is configured — an admin needs to run /suggestions-setup first.')] });
+      return interaction.reply({ephemeral, embeds: [errorEmbed('Suggestions not set up', 'No suggestions channel is configured — an admin needs to run /suggest setup first.')] });
     }
     const modal = new ModalBuilder().setCustomId('suggest_submit').setTitle('Submit a suggestion');
     modal.addComponents(

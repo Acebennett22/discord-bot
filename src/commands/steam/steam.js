@@ -21,7 +21,7 @@ module.exports = {
     if (input) steamId = await steam.resolveSteamId(input).catch(() => null);
     else steamId = await steam.getLinkedSteamId(user?.id || interaction.user.id);
     if (!steamId) {
-      return interaction.editReply({ embeds: [errorEmbed('No Steam profile', user ? `${user.tag} has not linked a Steam profile (use /linksteam).` : 'You have not linked a Steam profile yet — use /linksteam, or pass a Steam ID/vanity to this command.')] });
+      return interaction.editReply({ embeds: [errorEmbed('No Steam profile', user ? `${user.tag} has not linked a Steam profile (use /steam link).` : 'You have not linked a Steam profile yet — use /steam link, or pass a Steam ID/vanity to this command.')] });
     }
     const profile = await steam.getPlayerSummary(steamId).catch(() => null);
     if (!profile) return interaction.editReply({ embeds: [errorEmbed('Profile not found', 'Steam returned no profile for that ID.')] });
