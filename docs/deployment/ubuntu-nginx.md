@@ -211,7 +211,10 @@ npm install
 # (both files; either order):
 mysql -u discord_bot -p discord_bot < sql/schema.sql
 mysql -u discord_bot -p discord_bot < sql/premium.sql
-# For existing installs, also run any ALTER TABLE lines noted in sql/schema.sql.
+# Existing installs: do NOT run the commented ALTER TABLE notes in the
+# schema files by hand — the bot self-heals missing columns/tables on
+# startup (runMigrations in src/utils/database.js), and a manual ALTER
+# errors as a duplicate once the column exists.
 npm run deploy
 sudo systemctl restart discord-bot.service discord-bot-dashboard.service
 ```
