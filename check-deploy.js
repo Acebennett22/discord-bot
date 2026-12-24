@@ -3,12 +3,12 @@
 // Discord's documented limits, and verifies every flat command is
 // reachable through exactly one (parent, group?, subcommand) path.
 // Expected counts are derived from the flat command files themselves
-// (loadFlatCommands + PARENT_MAP), never hardcoded — adding a command
+// (loadFlatCommands + parentNameFor), never hardcoded — adding a command
 // must not require editing this file.
 // This validator needs no real token: loading command modules pulls in
 // config, which exits on placeholder credentials unless setup mode is on.
 process.env.ALLOW_PLACEHOLDER_CONFIG ??= '1';
-const { buildConsolidated, loadFlatCommands, PARENT_MAP, UTILITY_TOOLS } = require('./src/handlers/consolidate');
+const { buildConsolidated, loadFlatCommands, parentNameFor } = require('./src/handlers/consolidate');
 
 const { topLevel, flatCount, childCount, parentCount } = buildConsolidated();
 const all = topLevel.map((c) => ({ file: c.data.name, json: c.data.toJSON(), isParent: !!c.isParent }));
@@ -77,9 +77,9 @@ let expectedContextCount = 0;
 let expectedGroupedCount = 0;
 for (const { folder, json } of flat) {
   if ((json.type ?? 1) !== 1) { expectedContextCount++; continue; }
-  if (PARENT_MAP[folder] === null) { expectedLeafCount += 1; continue; }
+  const parentName = parentNameFor(folder, json.name);
+  if (parentName === null) { expectedLeafCount += 1; continue; }
   expectedGroupedCount++;
-  const parentName = folder === 'utility' && UTILITY_TOOLS.has(json.name) ? 'tools' : PARENT_MAP[folder];
   const isGrouped = (json.options || []).some((o) => o.type === 1 || o.type === 2);
   expectedLeafCount += (isGrouped && json.name === parentName) ? (json.options || []).length : 1;
 }

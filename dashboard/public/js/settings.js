@@ -797,7 +797,8 @@
       const rows = await AceBot.getJSON(api('/commands'));
       let html = '<table><tr><th>Command</th><th>Category</th><th>Enabled in this server</th></tr>';
       rows.forEach((c) => {
-        html += `<tr><td>/${AceBot.esc(c.name)}</td><td>${AceBot.esc(c.category)}</td><td>${c.globallyDisabled ? 'Disabled globally by staff' : `<label class="toggle"><input type="checkbox" data-guild-command="${AceBot.esc(c.name)}" ${c.enabled ? 'checked' : ''}><span class="track"></span></label>`}</td></tr>`;
+        const label = c.type === 3 ? c.displayName : `/${c.displayName}`;
+        html += `<tr><td>${AceBot.esc(label)}</td><td>${AceBot.esc(c.category)}</td><td>${c.globallyDisabled ? 'Disabled globally by staff' : `<label class="toggle"><input type="checkbox" data-guild-command="${AceBot.esc(c.name)}" data-guild-command-label="${AceBot.esc(label)}" ${c.enabled ? 'checked' : ''}><span class="track"></span></label>`}</td></tr>`;
       });
       cmdList.innerHTML = html + '</table>';
     } catch { cmdList.innerHTML = '<p class="muted">Could not load commands.</p>'; }
@@ -845,7 +846,7 @@
     if (!cb) return;
     try {
       await AceBot.postJSON(api('/commands'), { commandName: cb.dataset.guildCommand, enabled: cb.checked });
-      AceBot.toast(`/${cb.dataset.guildCommand} ${cb.checked ? 'enabled' : 'disabled'} in this server`);
+      AceBot.toast(`${cb.dataset.guildCommandLabel || cb.dataset.guildCommand} ${cb.checked ? 'enabled' : 'disabled'} in this server`);
     } catch (err) { AceBot.toast('Failed to save.', 'error'); cb.checked = !cb.checked; }
   }
 

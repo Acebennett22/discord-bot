@@ -2,13 +2,15 @@ const { SlashCommandBuilder, ActionRowBuilder, StringSelectMenuBuilder, ButtonBu
 const { infoEmbed } = require('../../utils/embeds');
 const { ephemeralReplies } = require('../../utils/ephemeral');
 
-// Since 1.15.0 the bot's 269 commands are consolidated into 33 parent
-// commands with subcommands (client.commands holds parents, not flat names),
-// so groups are defined by PARENT here — every parent must appear in exactly
-// one group, or it is unreachable from /help. Discord caps a select menu at
-// 25 options, so related parents share a group where it makes sense.
-// Standalone top-level commands (giveaway, serverbackup, mediathreads) and
-// the two message context-menu commands live in "other".
+// Since 1.15.0 commands are consolidated into parent commands with
+// subcommands (client.commands holds parents, not flat names), so groups
+// are defined by PARENT here. The group list below is only presentation
+// (labels/blurbs, Discord caps a select menu at 25 options): membership
+// is checked against the loaded command set in groupsFor(), and any
+// top-level command no group claims lands in "other" automatically —
+// the old hand-maintained list silently missed 6 parents (bitchy, evil,
+// facts, games, kinky, love) and 6 standalones (botidentity,
+// changelog-refresh, dnd, norse, poll-edit, poll-refresh).
 //
 // Since 1.15.8 the opening view lists CATEGORIES only (one line per group);
 // picking a group shows its commands 10 per page with ◀ / ▶ navigation.
@@ -16,59 +18,82 @@ const PAGE_SIZE = 10;
 const GROUPS = {
   moderation: { label: '🛡️ Moderation', blurb: 'Bans, timeouts, warnings, sticky & automod', parents: ['mod', 'automod', 'sticky'] },
   music: { label: '🎵 Music', blurb: 'Play music in voice channels', parents: ['music'] },
-  utility: { label: '🔧 Utility', blurb: 'Everyday server utilities', parents: ['utility'] },
-  tools: { label: '🧰 Tools', blurb: 'Server tools & emoji management', parents: ['tools', 'emoji'] },
-  fun: { label: '🎲 Fun & Games', blurb: 'Games, counting & birthdays', parents: ['fun', 'counting', 'birthday'] },
+  utility: { label: '🔧 Utility', blurb: 'Everyday server utilities & weather', parents: ['utility', 'weather'] },
+  tools: { label: '🧰 Tools', blurb: 'Server tools, emoji & temp voice channels', parents: ['tools', 'emoji', 'tempvc'] },
+  fun: { label: '🎲 Fun & Games', blurb: 'Games, counting, birthdays & facts', parents: ['fun', 'counting', 'birthday', 'facts', 'games'] },
+  adult: { label: '😈 Kinky, Sass & Evil', blurb: 'Adult fun, shade & villainy (18+)', parents: ['kinky', 'bitchy', 'evil'] },
   tickets: { label: '🎫 Tickets', blurb: 'Support tickets & modmail', parents: ['ticket', 'modmail'] },
   streams: { label: '📺 Streams', blurb: 'Twitch & YouTube announcements', parents: ['stream'] },
-  leveling: { label: '🏆 Leveling', blurb: 'XP, ranks & rewards', parents: ['level'] },
-  steam: { label: '🎮 Steam', blurb: 'Steam profiles & game stats', parents: ['steam'] },
+  leveling: { label: '🏆 Leveling', blurb: 'XP, ranks, marriage & reputation', parents: ['level', 'love'] },
+  steam: { label: '🎮 Steam & Game Servers', blurb: 'Steam profiles, Rust, The Isle & more', parents: ['gameserver', 'steam'] },
   giveaways: { label: '🎉 Giveaways', blurb: 'Run & enter giveaways', standalones: ['giveaway'] },
-  reactionroles: { label: '🎭 Reaction Roles', blurb: 'Self-assignable roles', parents: ['reactionroles'] },
-  gameservers: { label: '🖥️ Game Servers', blurb: 'Rust, The Isle & more', parents: ['gameserver'] },
+  roles: { label: '👥 Roles', blurb: 'Role management & self-assignable roles', parents: ['role', 'reactionroles'] },
+  norse: { label: '⚔️ Norse & DnD', blurb: 'Norse lore, runes & dice', standalones: ['norse', 'dnd'] },
   owner: { label: '👑 Owner', blurb: 'Bot owner & staff only', parents: ['owner', 'staff'] },
   ai: { label: '🤖 AI Chat', blurb: 'Chat with the AI', parents: ['ai'] },
   application: { label: '📝 Applications', blurb: 'Staff applications', parents: ['application'] },
   economy: { label: '🪙 Economy', blurb: 'Coins, jobs & casino', parents: ['economy', 'casino'] },
   faq: { label: '💬 FAQ & Custom', blurb: 'FAQs & custom commands', parents: ['faq', 'custom'] },
   invite: { label: '📨 Invites', blurb: 'Invite tracking & rewards', parents: ['invite'] },
-  role: { label: '👥 Roles', blurb: 'Role management', parents: ['role'] },
-  starboard: { label: '⭐ Starboard', blurb: 'Starred message highlights', parents: ['starboard'] },
-  suggest: { label: '💡 Suggestions', blurb: 'Server suggestions', parents: ['suggest'] },
+  starboard: { label: '⭐ Starboard & Suggestions', blurb: 'Starred highlights & server suggestions', parents: ['starboard', 'suggest'] },
   verify: { label: '✅ Welcome & Verification', blurb: 'Verification & welcome setup', parents: ['verify', 'welcome'] },
-  weather: { label: '🌤️ Weather', blurb: 'Weather forecasts', parents: ['weather'] },
-  tempvc: { label: '🔊 Temp VC', blurb: 'Temporary voice channels', parents: ['tempvc'] },
-  other: { label: '📦 Other', blurb: 'Backups, media threads & more', standalones: ['serverbackup', 'mediathreads'], context: ['Bookmark message', 'Translate message'] },
+  other: { label: '📦 Other', blurb: 'Backups, media threads, polls & more', standalones: ['serverbackup', 'mediathreads', 'botidentity', 'changelog-refresh', 'poll-edit', 'poll-refresh'], context: ['Bookmark message', 'Translate message'] },
 };
 
+// GROUPS with membership reconciled against the loaded commands: any
+// parent/standalone/context-menu command no group claims is appended to
+// "other", so a new command can never be unreachable from /help just
+// because nobody added it above.
+function groupsFor(client) {
+  const groups = {};
+  const claimed = new Set();
+  for (const [key, g] of Object.entries(GROUPS)) {
+    groups[key] = {
+      ...g,
+      parents: [...(g.parents || [])],
+      standalones: [...(g.standalones || [])],
+      context: [...(g.context || [])],
+    };
+    for (const name of [...groups[key].parents, ...groups[key].standalones, ...groups[key].context]) claimed.add(name);
+  }
+  for (const cmd of client.commands.values()) {
+    const name = cmd.data.name;
+    if (claimed.has(name)) continue;
+    const json = cmd.data.toJSON();
+    if ((json.type ?? 1) !== 1) groups.other.context.push(name);
+    else if (cmd.isParent) groups.other.parents.push(name);
+    else groups.other.standalones.push(name);
+  }
+  return groups;
+}
+
 // One line per invocable path: plain subcommands as `/mod ban`, grouped
-// children as `/mod warn add`, `/economy job set`, etc.
+// children as `/mod warn add`, `/economy job set`, etc. A standalone
+// whose options are plain arguments (poll-edit, changelog-refresh) is
+// one line, not one line per argument.
+function linesForCommand(name, json) {
+  const subs = (json.options || []).filter((o) => o.type === 1 || o.type === 2);
+  if (!subs.length) return [`**/${name}** — ${json.description}`];
+  const lines = [];
+  for (const opt of subs) {
+    if (opt.type === 2) {
+      for (const inner of opt.options || []) lines.push(`**/${name} ${opt.name} ${inner.name}** — ${inner.description}`);
+    } else {
+      lines.push(`**/${name} ${opt.name}** — ${opt.description}`);
+    }
+  }
+  return lines;
+}
+
 function linesForGroup(client, key) {
-  const group = GROUPS[key];
+  const group = groupsFor(client)[key];
   if (!group) return [];
   const lines = [];
-  for (const parentName of group.parents || []) {
-    const parent = client.commands.get(parentName);
-    if (!parent) continue;
-    for (const opt of parent.data.toJSON().options || []) {
-      if (opt.type === 2) {
-        for (const inner of opt.options || []) lines.push(`**/${parentName} ${opt.name} ${inner.name}** — ${inner.description}`);
-      } else {
-        lines.push(`**/${parentName} ${opt.name}** — ${opt.description}`);
-      }
-    }
-  }
-  for (const name of group.standalones || []) {
+  for (const name of [...group.parents, ...group.standalones]) {
     const cmd = client.commands.get(name);
-    if (!cmd) continue;
-    const json = cmd.data.toJSON();
-    if ((json.options || []).length) {
-      for (const opt of json.options) lines.push(`**/${name} ${opt.name}** — ${opt.description}`);
-    } else {
-      lines.push(`**/${name}** — ${json.description}`);
-    }
+    if (cmd) lines.push(...linesForCommand(name, cmd.data.toJSON()));
   }
-  for (const name of group.context || []) {
+  for (const name of group.context) {
     if (client.commands.get(name)) lines.push(`**${name}** — message context menu (right-click a message)`);
   }
   return lines;
@@ -80,7 +105,7 @@ function pageCount(client, key) {
 
 // Opening view: categories only — one line per group, never the full list.
 function homeEmbed(client) {
-  const lines = Object.entries(GROUPS).map(([key, g]) => {
+  const lines = Object.entries(groupsFor(client)).map(([key, g]) => {
     const n = linesForGroup(client, key).length;
     return `**${g.label}** — ${g.blurb} (${n} command${n === 1 ? '' : 's'})`;
   });
@@ -93,7 +118,7 @@ function homeEmbed(client) {
 // One page of one group: at most PAGE_SIZE command lines, with the page
 // indicator in the title (the shared footer is fixed by infoEmbed).
 function groupEmbed(client, key, page = 0) {
-  const group = GROUPS[key];
+  const group = groupsFor(client)[key];
   if (!group) return infoEmbed('Help', 'Unknown category.');
   const lines = linesForGroup(client, key);
   const total = pageCount(client, key);
@@ -106,7 +131,7 @@ function groupEmbed(client, key, page = 0) {
 }
 
 // Real command total: one per grouped child + one per standalone top-level
-// command + one per context-menu command (269 — computed, not hardcoded).
+// command + one per context-menu command (computed, not hardcoded).
 function countCommands(client) {
   let total = 0;
   for (const cmd of client.commands.values()) {
@@ -118,13 +143,14 @@ function countCommands(client) {
   return total;
 }
 
-function menuRow(currentKey) {
-  const current = currentKey ? GROUPS[currentKey] : null;
+function menuRow(client, currentKey) {
+  const groups = groupsFor(client);
+  const current = currentKey ? groups[currentKey] : null;
   return new ActionRowBuilder().addComponents(
     new StringSelectMenuBuilder()
       .setCustomId('help_category')
       .setPlaceholder(current ? current.label : 'Pick a category…')
-      .addOptions(Object.entries(GROUPS).map(([key, g]) => ({ label: g.label, value: key }))),
+      .addOptions(Object.entries(groups).map(([key, g]) => ({ label: g.label, value: key }))),
   );
 }
 
@@ -152,8 +178,8 @@ function navRow(client, key, page) {
 // Home view: menu only. Group view: menu + navigation buttons, so users can
 // switch groups without going back first.
 function componentsFor(client, view) {
-  if (view.type === 'group') return [menuRow(view.key), navRow(client, view.key, view.page)];
-  return [menuRow(null)];
+  if (view.type === 'group') return [menuRow(client, view.key), navRow(client, view.key, view.page)];
+  return [menuRow(client, null)];
 }
 
 function embedFor(client, view) {
@@ -199,6 +225,7 @@ module.exports = {
   },
   // Exported for tests (tmp/verify-help.js).
   GROUPS,
+  groupsFor,
   PAGE_SIZE,
   linesForGroup,
   groupEmbed,

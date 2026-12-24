@@ -129,6 +129,19 @@ const PARENT_DESCRIPTIONS = {
   welcome: 'Welcome and goodbye messages.',
 };
 
+// The parent a flat chat command consolidates under, or null when its
+// folder keeps every file as its own top-level command. A folder missing
+// from PARENT_MAP is a hard startup error naming the folder — the old
+// behavior built a parent literally named `undefined` and only failed
+// later, at deploy time, with no hint which folder caused it.
+function parentNameFor(folder, flatName) {
+  if (!(folder in PARENT_MAP)) {
+    throw new Error(`Command folder "${folder}" is not in PARENT_MAP (src/handlers/consolidate.js) — add an entry for it (a parent name, or null to keep its commands standalone) before starting.`);
+  }
+  if (PARENT_MAP[folder] === null) return null;
+  return folder === 'utility' && UTILITY_TOOLS.has(flatName) ? 'tools' : PARENT_MAP[folder];
+}
+
 const PERM_NAMES = {
   2: 'Kick Members',
   4: 'Ban Members',
@@ -262,7 +275,8 @@ function buildConsolidated() {
     // from the bot owner in guilds where he lacks the permission. Each
     // such standalone now enforces the same permission at runtime (and
     // the dispatcher grants the owner Administrator memberPermissions).
-    if ((json.type ?? 1) !== 1 || PARENT_MAP[folder] === null) {
+    const mappedParent = parentNameFor(folder, json.name);
+    if ((json.type ?? 1) !== 1 || mappedParent === null) {
       if ((json.type ?? 1) === 1 && json.default_member_permissions) {
         const stripped = { ...json };
         delete stripped.default_member_permissions;
@@ -272,7 +286,7 @@ function buildConsolidated() {
       }
       continue;
     }
-    const parentName = folder === 'utility' && UTILITY_TOOLS.has(json.name) ? 'tools' : PARENT_MAP[folder];
+    const parentName = mappedParent;
     const parent = getParent(parentName);
 
     // Strip top-level-only fields — they cannot live on a subcommand/group.
@@ -327,7 +341,15 @@ function buildConsolidated() {
     // Main action first, setup/admin last (stable within each tier).
     parent.options.sort((a, b) => a.tier - b.tier);
     parent.options = parent.options.map(({ option }) => option);
-    if (parent.options.length > 25) throw new Error(`Parent /${parentName} has ${parent.options.length} options — over Discord's 25 cap`);
+    // Discord caps a command at 25 subcommands/groups (/tools sits at
+    // exactly 25). Fail at startup naming the parent and the count,
+    // instead of letting Discord reject the whole deploy payload.
+    if (parent.options.length > 25) {
+      throw new Error(`Parent /${parentName} has ${parent.options.length} subcommands/groups — over Discord's 25-per-command cap. Move a command to another parent or split the folder (PARENT_MAP / UTILITY_TOOLS in src/handlers/consolidate.js).`);
+    }
+    if (!PARENT_DESCRIPTIONS[parentName]) {
+      throw new Error(`Parent /${parentName} has no PARENT_DESCRIPTIONS entry (src/handlers/consolidate.js) — Discord requires a description on every command.`);
+    }
     const json = {
       name: parentName,
       description: PARENT_DESCRIPTIONS[parentName],
@@ -399,6 +421,66 @@ function buildConsolidated() {
   };
 }
 
+// The one command catalog (2.2.38). Every consumer that used to scan
+// src/commands itself — /help's groups, the docs reference, the dashboard
+// toggle catalog, commandNames — derives from this instead, so they can
+// no longer drift from what buildConsolidated() actually deploys (the old
+// scans missed whole parents/standalones in /help and every factory-built
+// kinky command in the docs). One entry per flat command file:
+//   folder/file   where it lives on disk
+//   flatName      its own data.name ('ban', 'Bookmark message')
+//   toggleKey     the feature-toggle key: the file base name, unchanged
+//                 from the old dashboard filename scan, so saved toggles
+//                 (including 'bookmark-message' / 'translate-message'
+//                 for the context menus) keep applying
+//   type          Discord command type (1 chat, 3 message context menu)
+//   parent        consolidated parent name, or null when standalone
+//   subcommand    its name under the parent ('' for a lifted child like
+//                 birthday, null when standalone)
+//   displayName   how users invoke it, without the slash: 'mod ban',
+//                 'birthday' (lifted), 'norse', 'Bookmark message'
+//   description   flat description (null for context menus)
+//   perms         default_member_permissions as deployed on the flat
+//                 command (string), or null
+//   subcommands   inner subcommand/group names for grouped commands
+//   ownerOnly/staffOnly  source checks (requireOwner/isOwner/isStaff),
+//                 for the docs audience column — derived here, once,
+//                 instead of regex-scanning in docs.js
+// Cached per process: command files only change on restart/deploy, same
+// as the loaded command set itself.
+let catalogCache = null;
+function commandCatalog() {
+  if (catalogCache) return catalogCache;
+  catalogCache = loadFlatCommands().map(({ folder, file, json }) => {
+    const type = json.type ?? 1;
+    const mappedParent = parentNameFor(folder, json.name);
+    const parent = type === 1 ? mappedParent : null;
+    const isGrouped = (json.options || []).some((o) => o.type === 1 || o.type === 2);
+    const subcommand = parent ? subcommandName(json.name, parent, isGrouped) : null;
+    const source = fs.readFileSync(path.join(__dirname, '..', 'commands', folder, file), 'utf8');
+    return {
+      folder,
+      file,
+      flatName: json.name,
+      toggleKey: file.replace(/\.js$/, ''),
+      type,
+      parent,
+      subcommand,
+      displayName: parent ? (subcommand ? `${parent} ${subcommand}` : parent) : json.name,
+      description: json.description ?? null,
+      perms: json.default_member_permissions ?? null,
+      // Groups expand to their leaf paths ('character create'), so the
+      // docs reference lists invocable subcommands, not group names.
+      subcommands: (json.options || [])
+        .filter((o) => o.type === 1 || o.type === 2)
+        .flatMap((o) => (o.type === 2 ? (o.options || []).map((inner) => `${o.name} ${inner.name}`) : [o.name])),
+      ownerOnly: /requireOwner|isOwner\(/.test(source),
+      staffOnly: /isStaff\(/.test(source),
+    };
+  });
+  return catalogCache;
+}
+
 // Resolve the flat child a chat-input/autocomplete interaction targets, so
 // feature toggles, mod logging, and command logging keep using flat names.
 function resolveChild(command, interaction) {
@@ -414,4 +496,4 @@ function resolveChild(command, interaction) {
   }
 }
 
-module.exports = { PARENT_MAP, UTILITY_TOOLS, PARENT_DESCRIPTIONS, SUBCOMMAND_RENAMES, loadFlatCommands, stripPrefix, subcommandName, buildConsolidated, resolveChild };
+module.exports = { PARENT_MAP, UTILITY_TOOLS, PARENT_DESCRIPTIONS, SUBCOMMAND_RENAMES, loadFlatCommands, stripPrefix, subcommandName, parentNameFor, buildConsolidated, commandCatalog, resolveChild };

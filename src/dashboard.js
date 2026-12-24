@@ -37,17 +37,16 @@ const { clientSocketAddress, isLocalRequest, ensureCsrfToken, requireCsrf, newOA
 const blacklist = require('./utils/blacklist');
 const featureSuggestions = require('./utils/featureSuggestions');
 
-// Command catalog (scanned from src/commands/*/*.js) for the Staff and
-// per-guild Commands pages.
-const COMMAND_CATALOG = [];
-for (const cat of fs.readdirSync(path.join(__dirname, 'commands'))) {
-  const dir = path.join(__dirname, 'commands', cat);
-  if (!fs.statSync(dir).isDirectory()) continue;
-  for (const file of fs.readdirSync(dir).filter((f) => f.endsWith('.js'))) {
-    COMMAND_CATALOG.push({ name: file.replace('.js', ''), category: cat });
-  }
-}
-COMMAND_CATALOG.sort((a, b) => a.category.localeCompare(b.category) || a.name.localeCompare(b.name));
+// Command catalog for the Staff and per-guild Commands pages, from the
+// one catalog in handlers/consolidate.js (2.2.38 — this used to scan
+// filenames itself). `name` stays the toggle key (the file base name,
+// e.g. 'bookmark-message' for the Bookmark message context menu) so
+// saved command_toggles rows keep applying; `displayName` is the real
+// invocation path shown in the UI ('mod ban', 'Bookmark message').
+const { commandCatalog } = require('./handlers/consolidate');
+const COMMAND_CATALOG = commandCatalog()
+  .map((entry) => ({ name: entry.toggleKey, category: entry.folder, displayName: entry.displayName, type: entry.type }))
+  .sort((a, b) => a.category.localeCompare(b.category) || a.name.localeCompare(b.name));
 
 const app = express();
 const PORT = (config.dashboard && config.dashboard.port) || 3010;

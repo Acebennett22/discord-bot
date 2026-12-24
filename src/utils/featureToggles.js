@@ -91,8 +91,10 @@ async function isEnabled(table, key, guildId) {
 }
 
 // Context-menu commands arrive under their display name ('Bookmark
-// message') but the dashboard catalog is scanned from filenames, so its
-// toggles are saved as 'bookmark-message' / 'translate-message' (2.2.36).
+// message') but the dashboard catalog keys toggles by file base name,
+// so its toggles are saved as 'bookmark-message' / 'translate-message'
+// (2.2.36; the catalog itself comes from commandCatalog() since 2.2.38,
+// which keeps those toggle keys).
 // Check both keys so a dashboard disable actually disables.
 const COMMAND_ALIASES = { 'Bookmark message': 'bookmark-message', 'Translate message': 'translate-message' };
 

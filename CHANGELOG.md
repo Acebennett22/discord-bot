@@ -6,6 +6,58 @@ in `package.json` is the source of truth for the current release — every
 version below must match a `package.json` version, and the dashboard
 `/version` page renders from this file.
 
+## [2.2.38] - 2026-12-24
+
+### Changed
+- One command catalog: the four drifting scans (consolidate.js, the
+  dashboard filename scan, `commandNames.js` filenames, `/help`'s
+  hardcoded groups, and the regex-scanning docs reference) now all
+  derive from `commandCatalog()` / the consolidated command set in
+  `src/handlers/consolidate.js`, so none of them can drift from what
+  actually deploys again.
+  - `/utility help` was missing 6 parents (bitchy, evil, facts, games,
+    kinky, love) and 6 standalones (botidentity, changelog-refresh,
+    dnd, norse, poll-edit, poll-refresh) — all reachable now, groups
+    rebalanced to 22 categories (select-menu cap is 25), and any future
+    top-level command no group claims lands in Other automatically.
+    Standalones with plain arguments (poll-edit, changelog-refresh)
+    list as one command instead of one line per argument, and DnD
+    groups expand (`/dnd character create`).
+  - The docs reference was missing the 8 factory-built `/kinky`
+    subcommands (bite, deepkiss, lapdance, spank, striptease, tease,
+    tie, whip — built by `kinkyAction.js`, invisible to the old regex
+    scan) and left ~20 folders in raw folder-name categories outside
+    the display order. It now lists all 319 chat commands in 52 ordered
+    categories; descriptions, audiences, and subcommand lists are
+    otherwise unchanged (DnD subcommands now show full group paths).
+  - Dashboard Staff/per-server Commands pages show the real invocation
+    path (`/mod ban`, `Bookmark message`) instead of the flat filename.
+    Toggle keys are unchanged (file base names, including
+    `bookmark-message` / `translate-message`), so saved toggles keep
+    applying exactly as before.
+  - `commandNames` (custom-command trigger collision check) now also
+    covers parent names and the context menus' real names, so a custom
+    trigger can't shadow `/mod` either.
+- `/owner reload` can reload the context-menu commands
+  (`bookmark-message`, `Bookmark message`, `translate-message`) — it
+  resolved by filename before, and their `data.name` never matched a
+  file. Resolution goes through the catalog; flat names, consolidated
+  paths (`mod ban`, `birthday set`), and standalones work as before.
+
+### Fixed
+- Consolidation fragility: a new command folder missing from
+  `PARENT_MAP` now fails startup with a clear error naming the folder
+  (it used to build a parent literally named `undefined` and only fail
+  at deploy), a parent over Discord's 25-subcommand cap (`/tools` sits
+  at exactly 25) fails startup naming the parent and count with how to
+  fix it, and a parent with no description entry fails the same way.
+
+### Deploy notes
+- `git pull`, restart bot + dashboard. No `npm install`, no
+  `npm run deploy` (no command definitions changed — reload's option
+  description text changed, which only reaches Discord on the next
+  deploy and is cosmetic until then), no database changes.
+
 ## [2.2.37] - 2026-12-24
 
 ### Changed

@@ -154,7 +154,7 @@
       <p class="muted">Global toggles — turning a command off here disables it everywhere. Per-server toggles live on each server's Commands tab. The bot checks the toggle before running any command and replies with a "this command is disabled" embed.</p>
       <table><tr><th>Command</th><th>Category</th><th>Enabled</th></tr>
       <% data.catalog.forEach(c => { %>
-        <tr><td>/<%= c.name %></td><td><%= c.category %></td>
+        <tr><td><%= c.type === 3 ? c.displayName : '/' + c.displayName %></td><td><%= c.category %></td>
         <td><label class="toggle"><input type="checkbox" data-command="<%= c.name %>" <%= (data.toggles[c.name] !== false) ? 'checked' : '' %>><span class="track"></span></label></td></tr>
       <% }); %></table>
     <% } %>

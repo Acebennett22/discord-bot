@@ -1,24 +1,23 @@
-// Built-in slash command names (scanned from src/commands/*/*.js).
-// Used by /custom-add to refuse triggers that would collide with a
-// built-in command. Cached after the first scan.
-const fs = require('fs');
-const path = require('path');
+// Built-in command names, from the one catalog in
+// src/handlers/consolidate.js (2.2.38 — this used to scan filenames,
+// which missed the context menus' real names and every consolidated
+// parent). Used by /custom add and the dashboard to refuse custom
+// triggers that would collide with a built-in command: flat names,
+// toggle keys (file base names), and parent names all count, so a
+// trigger can't shadow /mod any more than it could shadow the flat
+// ban command. Cached after the first build.
+const { commandCatalog } = require('../handlers/consolidate');
 
 let cached = null;
 
 function getCommandNames() {
   if (cached) return cached;
   const names = new Set();
-  const base = path.join(__dirname, '..', 'commands');
-  try {
-    for (const folder of fs.readdirSync(base)) {
-      const dir = path.join(base, folder);
-      if (!fs.statSync(dir).isDirectory()) continue;
-      for (const file of fs.readdirSync(dir).filter((f) => f.endsWith('.js'))) {
-        names.add(file.replace('.js', ''));
-      }
-    }
-  } catch {}
+  for (const entry of commandCatalog()) {
+    names.add(entry.flatName);
+    names.add(entry.toggleKey);
+    if (entry.parent) names.add(entry.parent);
+  }
   cached = names;
   return names;
 }

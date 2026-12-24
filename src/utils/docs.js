@@ -1,26 +1,24 @@
 // Wiki/docs data: static content (docs/content.json) + the command
-// reference, generated at request time by scanning src/commands/*/*.js
-// so it can never list a command that doesn't exist (or miss one that
-// does). Audience is derived from the command's permission bits and
-// staff/owner checks in its source — never hand-written.
+// reference, generated from commandCatalog() in
+// src/handlers/consolidate.js — the same single source the bot deploys
+// from — so it can never list a command that doesn't exist (or miss one
+// that does). The old regex scan of src/commands/*/*.js silently missed
+// every factory-built command (8 of the 10 /kinky subcommands are built
+// by kinkyAction.js and have no .setName in their own file) and left
+// ~20 folders in raw folder-name categories outside the display order.
+// Audience is derived from the catalog's permission bits and
+// owner/staff source flags — never hand-written.
 //
-// `scanCommands` reads the flat file name, then maps it through the same
-// PARENT_MAP / UTILITY_TOOLS / subcommandName rules as
-// src/handlers/consolidate.js, so /ban shows as "mod ban" and
-// /ticket-panel as "ticket panel" (its own subcommands stay listed
-// under it). De-doubling (2.2.32): a grouped child named like its
-// parent (birthday, tempvc) shows as just the parent with its lifted
-// subcommands, and renamed children (suggest -> "suggest server")
-// match the deployed names. Standalone commands (serverbackup, giveaway,
-// mediathreads, botidentity) keep their own names. The two message
-// context-menu commands have no description, so the scan skips them —
-// unchanged behavior; they were never in the reference.
-// The description regex accepts double quotes too: /fun wordle's
-// description is double-quoted, and the old single-quote-only regex
-// silently skipped it, so wordle never appeared in the reference.
+// Display names are the consolidated invocation paths from the catalog:
+// /ban shows as "mod ban", a lifted child (birthday, tempvc) as just
+// the parent with its subcommands listed under it, renamed children
+// (suggest -> "suggest server") match the deployed names, and
+// standalones (serverbackup, giveaway, mediathreads, botidentity, ...)
+// keep their own names. The two message context-menu commands have no
+// description and stay out of the reference, as before.
 const fs = require('fs');
 const path = require('path');
-const { PARENT_MAP, UTILITY_TOOLS, subcommandName } = require('../handlers/consolidate');
+const { commandCatalog } = require('../handlers/consolidate');
 
 let contentCache = null;
 let contentMtime = 0;
@@ -41,15 +39,24 @@ function getContent() {
 
 // Folder -> display category, with per-command overrides for the mixed
 // utility folder (AFK, polls, scheduled, auto-role) and the newer systems.
+// Every command folder has an entry (2.2.38) — a folder missing here
+// falls back to its raw name and sorts last, which is how ~20 categories
+// used to end up unordered at the bottom of the reference.
 const FOLDER_CATEGORY = {
-  moderation: 'Moderation', music: 'Music', utility: 'Utility', tickets: 'Tickets',
-  leveling: 'Leveling', fun: 'Fun', giveaways: 'Giveaways',
-  reactionroles: 'Reaction Roles', streams: 'Streams', gameservers: 'Game Servers',
-  steam: 'Steam', applications: 'Applications', invites: 'Invites',
-  staff: 'Staff / Owner', owner: 'Staff / Owner', welcome: 'Welcome',
-  automod: 'Automod', suggestions: 'Suggestions', economy: 'Economy',
-  casino: 'Casino', starboard: 'Starboard', customcommands: 'Custom Commands',
-  faq: 'FAQ', emojis: 'Emojis', botidentity: 'Bot Identity',
+  admin: 'Admin', ai: 'AI', applications: 'Applications', automod: 'Automod',
+  birthdays: 'Birthdays', bitchy: 'Bitchy', botidentity: 'Bot Identity',
+  casino: 'Casino', changelog: 'Changelog', counting: 'Counting',
+  customcommands: 'Custom Commands', dnd: 'DnD', economy: 'Economy',
+  emojis: 'Emojis', evil: 'Evil', facts: 'Facts', faq: 'FAQ', fun: 'Fun',
+  games: 'Games', gameservers: 'Game Servers', giveaways: 'Giveaways',
+  invites: 'Invites', kinky: 'Kinky (18+)', leveling: 'Leveling',
+  love: 'Love & Reputation', media: 'Media', moderation: 'Moderation',
+  modmail: 'Modmail', music: 'Music', norse: 'Norse', owner: 'Staff / Owner',
+  polls: 'Polls', reactionroles: 'Reaction Roles', roles: 'Roles',
+  staff: 'Staff / Owner', starboard: 'Starboard', steam: 'Steam',
+  sticky: 'Sticky', streams: 'Streams', suggestions: 'Suggestions',
+  tempvc: 'Temp VC', tickets: 'Tickets', utility: 'Utility',
+  verification: 'Verification', weather: 'Weather', welcome: 'Welcome',
 };
 const COMMAND_CATEGORY = {
   afk: 'AFK', 'afk-remove': 'AFK', poll: 'Polls', 'poll-end': 'Polls',
@@ -66,63 +73,36 @@ const COMMAND_CATEGORY = {
   'emoji-add': 'Emojis', 'emoji-remove': 'Emojis', 'emoji-list': 'Emojis',
 };
 const CATEGORY_ORDER = [
-  'Moderation', 'Music', 'Utility', 'Bot Identity', 'Tickets', 'Leveling', 'Fun', 'Giveaways',
-  'Reaction Roles', 'Streams', 'Game Servers', 'Steam', 'Applications', 'Invites',
-  'Staff / Owner', 'Welcome', 'Automod', 'Suggestions', 'Economy', 'Casino',
-  'Inventory & Trading', 'Starboard', 'Custom Commands', 'AFK', 'Polls', 'FAQ',
-  'Presence', 'Scheduled', 'Auto-Role', 'Bot Tracking', 'Emojis', 'Countdowns',
+  'Moderation', 'Automod', 'Music', 'Utility', 'Bot Identity', 'Tickets',
+  'Modmail', 'Leveling', 'Fun', 'Games', 'Counting', 'Birthdays', 'Facts',
+  'Norse', 'DnD', 'Love & Reputation', 'Bitchy', 'Evil', 'Kinky (18+)',
+  'Giveaways', 'Roles', 'Reaction Roles', 'Streams', 'Game Servers', 'Steam',
+  'Applications', 'Invites', 'Staff / Owner', 'Admin', 'Welcome',
+  'Verification', 'Suggestions', 'Economy', 'Casino', 'Inventory & Trading',
+  'Starboard', 'Custom Commands', 'AFK', 'Polls', 'FAQ', 'Presence',
+  'Scheduled', 'Auto-Role', 'Bot Tracking', 'Emojis', 'Countdowns', 'AI',
+  'Changelog', 'Media', 'Sticky', 'Temp VC', 'Weather',
 ];
 
-function audienceOf(source, perms) {
-  if (/requireOwner|isOwner\(/.test(source)) return 'Owner';
-  if (/isStaff\(/.test(source)) return 'Staff';
-  if (perms) {
-    if (/Administrator|ManageGuild/.test(perms)) return 'Admin';
-    return 'Moderator';
-  }
+function audienceOf(entry) {
+  if (entry.ownerOnly) return 'Owner';
+  if (entry.staffOnly) return 'Staff';
+  const perms = Number(entry.perms) || 0;
+  if (perms & (8 | 32)) return 'Admin'; // Administrator | ManageGuild
+  if (perms) return 'Moderator';
   return 'Everyone';
 }
 
 function scanCommands() {
-  const base = path.join(__dirname, '..', 'commands');
-  const out = [];
-  if (!fs.existsSync(base)) return out;
-  for (const folder of fs.readdirSync(base)) {
-    const dir = path.join(base, folder);
-    if (!fs.statSync(dir).isDirectory()) continue;
-    for (const file of fs.readdirSync(dir).filter((f) => f.endsWith('.js'))) {
-      const source = fs.readFileSync(path.join(dir, file), 'utf8');
-      const name = source.match(/\.setName\('([^']+)'\)/)?.[1];
-      // Description regex allows escaped quotes (e.g. 'server\'s stats')
-      // and double-quoted descriptions — /fun wordle's is double-quoted,
-      // and the old single-quote-only regex silently skipped it, so
-      // wordle never appeared in the reference.
-      const rawDesc = source.match(/\.setDescription\((?:"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)')\)/)?.slice(1).find((x) => x !== undefined);
-      const desc = rawDesc ? rawDesc.replace(/\\'/g, "'").replace(/\\"/g, '"').replace(/\\\\/g, '\\') : null;
-      if (!name || !desc) continue;
-      const perms = source.match(/setDefaultMemberPermissions\(([^)]+)\)/)?.[1] || null;
-      const subs = [...source.matchAll(/\.addSubcommand\([\s\S]*?\.setName\('([^']+)'\)/g)].map((m) => m[1]);
-      // Consolidated display name (1.15.0): parent + subcommand, e.g.
-      // "mod ban", "ticket panel". Context-menu commands never reach
-      // here (no description, skipped above); the guard keeps their
-      // plain name if one ever gains a description. Categories are
-      // keyed by the flat name, so they are resolved before renaming.
-      let displayName = name;
-      if (!/ContextMenuCommandBuilder/.test(source)) {
-        const parent = folder === 'utility' && UTILITY_TOOLS.has(name) ? 'tools' : PARENT_MAP[folder];
-        if (parent) {
-          const sub = subcommandName(name, parent, subs.length > 0);
-          displayName = sub ? `${parent} ${sub}` : parent;
-        }
-      }
-      out.push({
-        name: displayName, description: desc,
-        category: COMMAND_CATEGORY[name] || FOLDER_CATEGORY[folder] || folder,
-        audience: audienceOf(source, perms),
-        subcommands: subs,
-      });
-    }
-  }
+  const out = commandCatalog()
+    .filter((entry) => entry.type === 1)
+    .map((entry) => ({
+      name: entry.displayName,
+      description: entry.description,
+      category: COMMAND_CATEGORY[entry.flatName] || FOLDER_CATEGORY[entry.folder] || entry.folder,
+      audience: audienceOf(entry),
+      subcommands: entry.subcommands,
+    }));
   out.sort((a, b) => {
     const ca = CATEGORY_ORDER.indexOf(a.category);
     const cb = CATEGORY_ORDER.indexOf(b.category);
