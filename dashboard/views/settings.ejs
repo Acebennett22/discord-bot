@@ -6,7 +6,7 @@
       <strong><%= guild.name %></strong>
     </div>
     <nav aria-label="Settings sections">
-      <% const MODS = [['general','⚙️ General'],['identity','🎭 Bot Identity'],['moderation','🛡️ Moderation'],['logs','📋 Log Channels'],['tickets','🎫 Tickets'],['transcripts','📄 Transcripts'],['serverstats','📊 Server Stats'],['streams','📺 Streams'],['music','🎵 Music'],['leveling','🏆 Leveling'],['reactionroles','🎭 Reaction Roles'],['gameservers','🖥️ Game Servers'],['applications','📝 Applications'],['commands','⌨️ Commands'],['invites','📨 Invites'],['welcome','👋 Welcome'],['automod','🤖 Automod'],['suggestions','💡 Suggestions'],['economy','🪙 Economy'],['starboard','⭐ Starboard'],['customcommands','⌨️ Custom Commands'],['faq','💬 FAQ'],['scheduled','⏰ Scheduled'],['roles','🎭 Roles'],['verification','✅ Verification'],['counting','🔢 Counting'],['tempvc','🔊 Temp VC'],['birthdays','🎂 Birthdays'],['analytics','📈 Analytics'],['giveaways','🎉 Giveaways'],['ai','💬 AI Chat'],['modmail','📬 Modmail'],['games','🎲 Games'],['emojis','😀 Emojis'],['media','🧵 Media'],['threads','🧵 Threads'],['confessions','🤫 Confessions'],['events','📅 Events'],['embeds','🧩 Embeds'],['embed-creator','📝 Embed Creator'],['polls','📊 Polls'],['announcements','📣 Announcements']]; %>
+      <% const MODS = [['general','⚙️ General'],['identity','🎭 Bot Identity'],['moderation','🛡️ Moderation'],['logs','📋 Log Channels'],['tickets','🎫 Tickets'],['transcripts','📄 Transcripts'],['serverstats','📊 Server Stats'],['streams','📺 Streams'],['music','🎵 Music'],['leveling','🏆 Leveling'],['reactionroles','🎭 Reaction Roles'],['gameservers','🖥️ Game Servers'],['applications','📝 Applications'],['commands','⌨️ Commands'],['invites','📨 Invites'],['welcome','👋 Welcome'],['automod','🤖 Automod'],['suggestions','💡 Suggestions'],['economy','🪙 Economy'],['starboard','⭐ Starboard'],['customcommands','⌨️ Custom Commands'],['faq','💬 FAQ'],['scheduled','⏰ Scheduled'],['roles','🎭 Roles'],['verification','✅ Verification'],['counting','🔢 Counting'],['tempvc','🔊 Temp VC'],['birthdays','🎂 Birthdays'],['analytics','📈 Analytics'],['settings-backup','💾 Settings Backup'],['giveaways','🎉 Giveaways'],['ai','💬 AI Chat'],['modmail','📬 Modmail'],['games','🎲 Games'],['emojis','😀 Emojis'],['media','🧵 Media'],['threads','🧵 Threads'],['confessions','🤫 Confessions'],['events','📅 Events'],['embeds','🧩 Embeds'],['embed-creator','📝 Embed Creator'],['polls','📊 Polls'],['announcements','📣 Announcements']]; %>
       <label for="module-picker">Settings section</label>
       <select id="module-picker" aria-label="Settings section">
         <% MODS.forEach(([m, label]) => { %>
@@ -575,35 +575,63 @@
 
     <% if (module === 'analytics') { %>
     <h1>📈 Server analytics</h1>
-    <p class="muted">Last 30 days. Joins come from the invite tracker, leaves from recorded departures, messages from the bot's message counter (running since this feature was added — earlier days show 0). "Top channels" counts <strong>commands used</strong> per channel (from command_logs — the bot doesn't log every message's channel), and top users are by XP and by commands used.</p>
-    <% if (!analyticsData || !analyticsData.daily.length) { %><p class="muted">No daily stats yet — the bot snapshots once an hour and shortly after startup. Check back soon.</p><% } else { %>
-      <% const maxJoins = Math.max(1, ...analyticsData.daily.map(d => d.joins || 0)); const maxMsgs = Math.max(1, ...analyticsData.daily.map(d => d.messages_count || 0)); %>
-      <h2>Joins &amp; leaves — last 30 days</h2>
-      <% analyticsData.daily.forEach(d => { %>
-        <div class="bar-row">
-          <code class="bar-date"><%= String(d.date).slice(0, 10) %></code>
-          <div class="bar-fill"><div style="width:<%= Math.round((d.joins || 0) / maxJoins * 100) %>%;background:#57f287"></div></div>
-          <span class="bar-stat">+<%= d.joins || 0 %> / −<%= d.leaves || 0 %> · <%= d.member_count || 0 %> members</span>
-        </div>
-      <% }); %>
-      <h2>Messages per day</h2>
-      <% analyticsData.daily.forEach(d => { %>
-        <div class="bar-row">
-          <code class="bar-date"><%= String(d.date).slice(0, 10) %></code>
-          <div class="bar-fill"><div style="width:<%= Math.round((d.messages_count || 0) / maxMsgs * 100) %>%;background:#5865f2"></div></div>
-          <span class="bar-count"><%= d.messages_count || 0 %></span>
-        </div>
-      <% }); %>
+    <% const aDays = analyticsData?.days || 30; const aSummary = analyticsData?.summary; %>
+    <p class="muted">
+      Range:
+      <% [7, 30, 90].forEach(n => { %><a href="/guilds/<%= guild.id %>/analytics?days=<%= n %>" class="<%= aDays === n ? 'active' : '' %>"><%= n %> days</a><%= n === 90 ? '' : ' · ' %><% }); %>
+    </p>
+    <p class="muted">Member count is snapshotted hourly. Joins come from the join tracker, leaves only from invite-tracked departures (the only departure history the bot has), messages from the bot's batched message counter (per-channel message history starts when that counter shipped — earlier days show 0 messages), and commands from the command log, backfilled per day. Days are UTC.</p>
+    <% if (!analyticsData || !aSummary?.hasData) { %>
+      <p class="muted">No analytics yet for this server — the bot snapshots member counts hourly, backfills joins/commands from its logs on startup, and flushes message counts every 10 minutes. Check back after it has run for a while.</p>
+    <% } else { %>
+      <div class="stat-cards">
+        <div class="stat-card"><span class="stat-value"><%= aSummary.memberEnd ?? '—' %></span><span class="stat-label">members<% if (aSummary.memberChange !== null) { %> (<%= aSummary.memberChange >= 0 ? '+' : '' %><%= aSummary.memberChange %> in <%= aDays %>d)<% } %></span></div>
+        <div class="stat-card"><span class="stat-value">+<%= aSummary.joins %> / −<%= aSummary.leaves %></span><span class="stat-label">joins / leaves (net <%= aSummary.net >= 0 ? '+' : '' %><%= aSummary.net %>)</span></div>
+        <div class="stat-card"><span class="stat-value"><%= aSummary.messages %></span><span class="stat-label">messages (<%= aSummary.avgMessagesPerDay %>/day)</span></div>
+        <div class="stat-card"><span class="stat-value"><%= aSummary.commands %></span><span class="stat-label">commands (<%= aSummary.avgCommandsPerDay %>/day)</span></div>
+      </div>
+
+      <h2>Member growth — last <%= aDays %> days</h2>
+      <% if (!analyticsData.memberChart.dots.length) { %><p class="muted">No member-count snapshots yet — the first one lands within an hour of the bot starting.</p><% } else { %>
+        <svg class="analytics-chart" viewBox="0 0 720 180" role="img" aria-label="Member count over the last <%= aDays %> days, from <%= aSummary.memberStart ?? 'unknown' %> to <%= aSummary.memberEnd ?? 'unknown' %>">
+          <polyline points="<%= analyticsData.memberChart.points %>" fill="none" stroke="#57f287" stroke-width="2"></polyline>
+          <% analyticsData.memberChart.dots.forEach(dot => { %><circle cx="<%= dot.x %>" cy="<%= dot.y %>" r="2.5" fill="#57f287"><title><%= analyticsData.daily[dot.index].date %>: <%= dot.value %> members<%= analyticsData.daily[dot.index].memberCountKnown ? '' : ' (carried forward — no snapshot that day)' %></title></circle><% }); %>
+        </svg>
+        <p class="muted"><%= analyticsData.daily[0].date %> → <%= analyticsData.daily[analyticsData.daily.length - 1].date %> · low <%= analyticsData.memberChart.min %> · high <%= analyticsData.memberChart.max %></p>
+      <% } %>
+
+      <h2>Messages &amp; commands per day</h2>
+      <% if (!aSummary.messages && !aSummary.commands) { %><p class="muted">No messages or commands recorded in this range yet.</p><% } else { %>
+        <svg class="analytics-chart" viewBox="0 0 720 180" role="img" aria-label="Messages and commands per day for the last <%= aDays %> days">
+          <% analyticsData.activityChart.groups[0].forEach(bar => { %><rect x="<%= bar.x %>" y="<%= bar.y %>" width="<%= bar.width %>" height="<%= bar.height %>" fill="#5865f2"><title><%= analyticsData.daily[bar.index].date %>: <%= bar.value %> messages</title></rect><% }); %>
+          <% analyticsData.activityChart.groups[1].forEach(bar => { %><rect x="<%= bar.x %>" y="<%= bar.y %>" width="<%= bar.width %>" height="<%= bar.height %>" fill="#fee75c"><title><%= analyticsData.daily[bar.index].date %>: <%= bar.value %> commands</title></rect><% }); %>
+        </svg>
+        <p class="muted"><span class="legend-swatch" style="background:#5865f2"></span> messages · <span class="legend-swatch" style="background:#fee75c"></span> commands<% if (aSummary.peakMessagesDay) { %> · busiest message day <%= aSummary.peakMessagesDay.date %> (<%= aSummary.peakMessagesDay.messages_count %>)<% } %><% if (aSummary.peakCommandsDay) { %> · busiest command day <%= aSummary.peakCommandsDay.date %> (<%= aSummary.peakCommandsDay.commands_count %>)<% } %></p>
+      <% } %>
+
+      <h2>Joins &amp; leaves per day</h2>
+      <% if (!aSummary.joins && !aSummary.leaves) { %><p class="muted">No joins or tracked leaves in this range.</p><% } else { %>
+        <svg class="analytics-chart" viewBox="0 0 720 120" role="img" aria-label="Joins and leaves per day for the last <%= aDays %> days">
+          <% analyticsData.joinsChart.groups[0].forEach(bar => { %><rect x="<%= bar.x %>" y="<%= bar.y %>" width="<%= bar.width %>" height="<%= bar.height %>" fill="#57f287"><title><%= analyticsData.daily[bar.index].date %>: +<%= bar.value %> joins</title></rect><% }); %>
+          <% analyticsData.joinsChart.groups[1].forEach(bar => { %><rect x="<%= bar.x %>" y="<%= bar.y %>" width="<%= bar.width %>" height="<%= bar.height %>" fill="#ed4245"><title><%= analyticsData.daily[bar.index].date %>: −<%= bar.value %> leaves</title></rect><% }); %>
+        </svg>
+        <p class="muted"><span class="legend-swatch" style="background:#57f287"></span> joins · <span class="legend-swatch" style="background:#ed4245"></span> leaves</p>
+      <% } %>
+    <% } %>
+    <h2>Top channels (<%= aDays %> days)</h2>
+    <% if (!analyticsData?.topChannels?.length) { %><p class="muted">No channel activity recorded yet — messages are counted per channel from now on, commands come from the command log.</p><% } else { %>
+      <table><tr><th>Channel</th><th>Messages</th><th>Commands</th><th>Total</th></tr>
+      <% analyticsData.topChannels.forEach(c => { %><tr><td>#<%= (channels.find(ch => ch.id === c.channel_id) || {}).name || c.channel_id %></td><td><%= c.messages %></td><td><%= c.commands %></td><td><%= c.total %></td></tr><% }); %></table>
+    <% } %>
+    <h2>Top commands (<%= aDays %> days)</h2>
+    <% if (!analyticsData?.topCommands?.length) { %><p class="muted">No commands logged in this range.</p><% } else { %>
+      <table><tr><th>Command</th><th>Uses</th></tr>
+      <% analyticsData.topCommands.forEach(c => { %><tr><td>/<%= c.command_name %></td><td><%= c.uses %></td></tr><% }); %></table>
     <% } %>
     <h2>Top users by XP</h2>
     <% if (!analyticsData?.topXp?.length) { %><p class="muted">No XP yet.</p><% } else { %>
       <table><tr><th>User</th><th>XP</th><th>Level</th></tr>
       <% analyticsData.topXp.forEach(u => { %><tr><td><%= u.user_label || u.user_id %></td><td><%= u.xp %></td><td><%= u.level %></td></tr><% }); %></table>
-    <% } %>
-    <h2>Top channels by commands used (30 days)</h2>
-    <% if (!analyticsData?.topChannels?.length) { %><p class="muted">No commands logged yet.</p><% } else { %>
-      <table><tr><th>Channel</th><th>Commands</th></tr>
-      <% analyticsData.topChannels.forEach(c => { %><tr><td>#<%= (channels.find(ch => ch.id === c.channel_id) || {}).name || c.channel_id %></td><td><%= c.uses %></td></tr><% }); %></table>
     <% } %>
     <h2>Top users by commands used</h2>
     <% if (!analyticsData?.topCommandUsers?.length) { %><p class="muted">No commands logged yet.</p><% } else { %>
@@ -628,6 +656,27 @@
       </select>
       <br><br><button class="btn" type="submit">Save re-engagement settings</button>
     </form>
+    <% } %>
+
+    <% if (module === 'settings-backup') { %>
+    <h1>💾 Settings backup</h1>
+    <p class="muted">Export this server's bot settings (welcome, levels, tickets, automod toggles, and the rest of the per-server config) as one JSON file, and import a file back into this server — or into another server you manage, from that server's own Settings Backup page. Only known setting keys are accepted; unknown keys, wrong types, and anything secret-looking refuse the whole import with the offending keys named. Keys missing from the file keep their current values.</p>
+    <p class="muted"><strong>Scope:</strong> this covers the core per-server settings only. Premium/economy settings, automod rules, ticket panels, reaction roles, custom commands, FAQs, and similar module data live in their own tables and are <strong>not</strong> in the file — use a server backup for a full clone. No tokens or passwords are ever included.</p>
+    <h2>Export</h2>
+    <p class="muted">Downloads a JSON file stamped with this server, the export time, and the bot version. Keep it somewhere safe — it contains your channel/role ids and message templates.</p>
+    <p><a class="btn" href="/api/guilds/<%= guild.id %>/settings/export" download>⬇️ Export settings JSON</a></p>
+    <h2>Import</h2>
+    <p class="muted">Pick an exported file (or paste its contents), preview exactly what would change, then confirm. Nothing is applied until you confirm, and every import is written to the staff audit log.</p>
+    <form id="settings-import-form"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <label>Settings file</label>
+      <input type="file" id="settings-import-file" accept="application/json,.json">
+      <label>…or paste the JSON</label>
+      <textarea id="settings-import-text" rows="8" placeholder="{&quot;format&quot;: &quot;oracle-raven-guild-settings&quot;, …}"></textarea>
+      <br><br>
+      <button class="btn" type="submit" id="settings-import-preview-btn">Preview import</button>
+      <button class="btn danger" type="button" id="settings-import-apply-btn" disabled>Apply import</button>
+    </form>
+    <div id="settings-import-result"></div>
     <% } %>
 
     <% if (module === 'giveaways') { %>

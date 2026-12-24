@@ -85,6 +85,10 @@ const MISSING_COLUMNS = [
   ['guild_settings', 'ephemeral_commands', 'TINYINT(1) NULL'],
   // 2.2.16: NSFW auto-delete minutes (0 = never, the default).
   ['guild_settings', 'nsfw_delete_minutes', 'INT NOT NULL DEFAULT 0'],
+  // 3.1.0 analytics: daily command count next to messages_count.
+  // Derived from command_logs by backfill (analytics.js), never
+  // counter-incremented, so it cannot double-count the log.
+  ['guild_daily_stats', 'commands_count', 'INT UNSIGNED NOT NULL DEFAULT 0'],
   // 2.2.27: exclusive reaction roles (picking one removes the others on
   // the same message — e.g. a color picker). Default 0 = old toggle.
   ['reaction_roles', 'exclusive', 'TINYINT(1) NOT NULL DEFAULT 0'],
@@ -347,6 +351,21 @@ const GIVEAWAY_WINNERS_CREATE = `CREATE TABLE IF NOT EXISTS giveaway_winners (
   INDEX idx_giveaway_winners_giveaway (giveaway_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`;
 
+// Per-channel daily activity counters (3.1.0 analytics) — same
+// self-heal as the tables above. messages_count is batch-flushed by
+// analytics.recordMessage; commands_count is backfilled from
+// command_logs (absolute values, idempotent). Fresh installs get the
+// table from sql/schema.sql.
+const GUILD_DAILY_CHANNEL_STATS_CREATE = `CREATE TABLE IF NOT EXISTS guild_daily_channel_stats (
+  guild_id VARCHAR(32) NOT NULL,
+  date DATE NOT NULL,
+  channel_id VARCHAR(32) NOT NULL,
+  messages_count INT UNSIGNED NOT NULL DEFAULT 0,
+  commands_count INT UNSIGNED NOT NULL DEFAULT 0,
+  PRIMARY KEY (guild_id, date, channel_id),
+  INDEX idx_gdcs_guild_date (guild_id, date)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`;
+
 // Bug reports from the public dashboard support page (/support, 2.1.0):
 // any dashboard user can report a bug; staff triage them on /staff/support.
 // reporter_id/name are captured from the Discord session when logged in,
@@ -600,6 +619,11 @@ async function runMigrations(dbName) {
     await pool.execute(WARNS_CREATE);
   } catch (err) {
     console.warn('[db] Migration: could not ensure warns table:', err.message);
+  }
+  try {
+    await pool.execute(GUILD_DAILY_CHANNEL_STATS_CREATE);
+  } catch (err) {
+    console.warn('[db] Migration: could not ensure guild_daily_channel_stats table:', err.message);
   }
   await ensureHeistsRefundedStatus(dbName);
   for (const [table, indexName, definition] of MISSING_INDEXES) {

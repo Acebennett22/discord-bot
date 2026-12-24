@@ -16,7 +16,7 @@ module.exports = {
   name: Events.MessageCreate,
   async execute(message) {
     if (message.author.bot || !message.guild) return;
-    recordMessage(message.guildId);
+    recordMessage(message.guildId, message.channelId);
     const actioned = await automod.handleMessage(message).catch(() => null);
     if (actioned?.deleted) return;
     // Autoresponder (1.14.3): phrase triggers reply after Automod, so a

@@ -9,6 +9,10 @@
   'use strict';
   const guildId = (window.ACEBOT_PAGE && window.ACEBOT_PAGE.guildId) || '';
   const api = (p) => `/api/guilds/${guildId}${p}`;
+  // Settings-backup import: the exact payload that was previewed.
+  // Editing the file/text clears it, so Apply can never apply
+  // something different from what the preview showed.
+  let pendingImportPayload = null;
 
   function showResult(id, msg, ok) {
     const el = document.getElementById(id);
@@ -84,6 +88,61 @@
       } catch (err) { if (repostResult) repostResult.textContent = '❌ ' + err.message; }
       repostBtn.disabled = false;
     });
+  }
+
+  // --- Settings backup import (3.1.0) ---
+  function importValueLabel(value) {
+    const text = value === undefined ? '(unset)' : JSON.stringify(value);
+    return text && text.length > 120 ? text.slice(0, 117) + '…' : text;
+  }
+
+  function renderImportResult(j, applied) {
+    const box = document.getElementById('settings-import-result');
+    if (!box) return;
+    let html = '';
+    if (j.errors && j.errors.length) {
+      html += '<p><strong>❌ Import refused — nothing was applied:</strong></p><ul>'
+        + j.errors.map((err) => `<li>${AceBot.esc(err)}</li>`).join('') + '</ul>';
+    } else if (applied) {
+      html += `<p><strong>✅ Import applied:</strong> ${j.changed} setting(s) changed, ${j.unchanged} already matched. The bot picks the new settings up within a minute.</p>`;
+    } else {
+      const src = j.source || {};
+      html += `<p><strong>Preview:</strong> ${j.diff.length} setting(s) would change, ${j.unchanged} already match`
+        + (src.guildId ? ` · exported from ${AceBot.esc(src.guildName || src.guildId)}${src.exportedAt ? ' at ' + AceBot.esc(src.exportedAt) : ''}` : '')
+        + '. Nothing is applied until you click Apply import.</p>';
+    }
+    if (j.warnings && j.warnings.length) {
+      html += '<ul>' + j.warnings.map((w) => `<li>⚠️ ${AceBot.esc(w)}</li>`).join('') + '</ul>';
+    }
+    if (j.diff && j.diff.length) {
+      html += '<table><tr><th>Setting</th><th>Current</th><th>Imported</th></tr>'
+        + j.diff.map((d) => `<tr><td><code>${AceBot.esc(d.key)}</code></td><td>${AceBot.esc(importValueLabel(d.from))}</td><td>${AceBot.esc(importValueLabel(d.to))}</td></tr>`).join('')
+        + '</table>';
+    } else if (j.ok && !applied) {
+      html += '<p class="muted">No changes — this server already matches the file.</p>';
+    }
+    box.innerHTML = html;
+  }
+
+  async function readImportPayload() {
+    const file = document.getElementById('settings-import-file')?.files?.[0];
+    const text = document.getElementById('settings-import-text')?.value.trim();
+    const raw = file ? await file.text() : text;
+    if (!raw) throw new Error('Choose a settings file or paste its JSON first.');
+    try { return JSON.parse(raw); } catch { throw new Error('That is not valid JSON — export a fresh file and try again.'); }
+  }
+
+  // Raw fetch (not AceBot.postJSON): a refused preview returns 400
+  // with an errors[] list the page must show in full.
+  async function postImport(path, payload, extra) {
+    const res = await fetch(api(path), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ payload, ...(extra || {}) }),
+    });
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok && !j.errors) throw new Error(j.error || ('Request failed (' + res.status + ')'));
+    return j;
   }
 
   // --- Submit handlers (delegated) ---
@@ -346,6 +405,15 @@
         await AceBot.refreshSection('#identity-block');
         form.reset();
       },
+      'settings-import-form': async () => {
+        const payload = await readImportPayload();
+        const j = await postImport('/settings/import/preview', payload);
+        renderImportResult(j, false);
+        const applyBtn = document.getElementById('settings-import-apply-btn');
+        pendingImportPayload = j.ok ? payload : null;
+        if (applyBtn) applyBtn.disabled = !j.ok;
+        if (j.ok) AceBot.toast('Preview ready — review the changes, then Apply');
+      },
     };
     // 1.16.21: per-panel ticket ping roles — one small form per panel
     // row in the panels table (class, not id, since there are several).
@@ -383,6 +451,26 @@
 
   // --- Click handlers (delegated) ---
   async function handleClick(e) {
+    const applyImportBtn = e.target.closest('#settings-import-apply-btn');
+    if (applyImportBtn) {
+      if (!pendingImportPayload) { AceBot.toast('Preview the import first.', 'error'); return; }
+      if (!AceBot.confirmAction('Apply this settings import to this server? The previewed changes will overwrite the current values.')) return;
+      applyImportBtn.disabled = true;
+      try {
+        const j = await postImport('/settings/import', pendingImportPayload, { confirm: true });
+        renderImportResult(j, Boolean(j.ok));
+        if (j.ok) {
+          pendingImportPayload = null;
+          AceBot.toast('Settings imported');
+        } else {
+          applyImportBtn.disabled = false;
+        }
+      } catch (err) {
+        AceBot.toast('Import failed: ' + err.message, 'error');
+        applyImportBtn.disabled = false;
+      }
+      return;
+    }
     const refreshBtn = e.target.closest('[data-refresh-section]');
     if (refreshBtn) {
       refreshBtn.textContent = 'Refreshing…';
@@ -973,6 +1061,16 @@
   document.addEventListener('submit', handleRrEmbedEditSubmit);
   document.addEventListener('click', handleClick);
   document.addEventListener('change', handleChange);
+  // Editing the import file/text invalidates the preview (see
+  // pendingImportPayload above) — Apply stays disabled until the
+  // new contents are previewed.
+  document.addEventListener('input', (e) => {
+    if (e.target && (e.target.id === 'settings-import-text' || e.target.id === 'settings-import-file')) {
+      pendingImportPayload = null;
+      const applyBtn = document.getElementById('settings-import-apply-btn');
+      if (applyBtn) applyBtn.disabled = true;
+    }
+  });
   initPreviews();
   initCommandsTab();
   bindRankcardPreview();

@@ -64,7 +64,10 @@ app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, '..', 'dashboard', 'views'));
 app.use(express.static(path.join(__dirname, '..', 'dashboard', 'public')));
 app.use(express.urlencoded({ extended: true }));
-app.use(express.json());
+// 512kb (was the 100kb default): a settings-backup import file with
+// long welcome/goodbye/DM templates can pass 100kb; still far below
+// anything that could pressure memory on this dashboard.
+app.use(express.json({ limit: '512kb' }));
 // CSP nonce (L-03): one random nonce per request, set before helmet so
 // the policy can reference it and the inline <script> tags in the views
 // can carry it. Inline styles stay 'unsafe-inline' (the views use style
@@ -946,7 +949,7 @@ app.get('/servers', requireAuth, async (req, res) => {
 });
 
 // --- Per-server settings pages (one per module) --------------------------------
-const MODULES = ['general', 'identity', 'moderation', 'logs', 'tickets', 'transcripts', 'serverstats', 'streams', 'music', 'leveling', 'reactionroles', 'gameservers', 'commands', 'applications', 'invites', 'welcome', 'automod', 'suggestions', 'economy', 'starboard', 'customcommands', 'faq', 'scheduled', 'roles', 'verification', 'counting', 'tempvc', 'birthdays', 'analytics', 'giveaways', 'ai', 'modmail', 'games', 'emojis', 'media', 'threads', 'confessions', 'events', 'embeds', 'embed-creator', 'polls', 'announcements'];
+const MODULES = ['general', 'identity', 'moderation', 'logs', 'tickets', 'transcripts', 'serverstats', 'streams', 'music', 'leveling', 'reactionroles', 'gameservers', 'commands', 'applications', 'invites', 'welcome', 'automod', 'suggestions', 'economy', 'starboard', 'customcommands', 'faq', 'scheduled', 'roles', 'verification', 'counting', 'tempvc', 'birthdays', 'analytics', 'settings-backup', 'giveaways', 'ai', 'modmail', 'games', 'emojis', 'media', 'threads', 'confessions', 'events', 'embeds', 'embed-creator', 'polls', 'announcements'];
 
 app.get('/guilds/:id', requireAuth, requireGuildAccess, (req, res) => res.redirect(`/guilds/${req.params.id}/general`));
 
@@ -1078,10 +1081,27 @@ app.get('/guilds/:id/:module', requireAuth, requireGuildAccess, async (req, res)
     if (module === 'analytics') {
       const analytics = require('./utils/analytics');
       const { getActiveBoost } = require('./utils/leveling');
+      const days = analytics.clampDays(req.query.days);
+      const daily = await analytics.getDailyStats(id, days);
       analyticsData = {
-        daily: await analytics.getDailyStats(id, 30),
+        days,
+        daily,
+        summary: analytics.summarizeDaily(daily),
+        // Inline-SVG geometry computed server-side (no chart library,
+        // no client JS needed): member-growth line + grouped
+        // messages/commands bars + joins/leaves bars.
+        memberChart: analytics.svgLine(daily.map((d) => d.member_count)),
+        activityChart: analytics.svgBarGroups([
+          daily.map((d) => d.messages_count),
+          daily.map((d) => d.commands_count),
+        ]),
+        joinsChart: analytics.svgBarGroups([
+          daily.map((d) => d.joins),
+          daily.map((d) => d.leaves),
+        ], { height: 120 }),
         topXp: await analytics.getTopUsersByXp(id, 10),
-        topChannels: await analytics.getTopChannelsByCommands(id, 10),
+        topChannels: await analytics.getTopChannels(id, days, 10),
+        topCommands: await analytics.getTopCommands(id, days, 10),
         topCommandUsers: await analytics.getTopUsersByCommands(id, 10),
         activeBoost: await getActiveBoost(id).catch(() => null),
       };
@@ -1603,6 +1623,91 @@ app.post('/api/guilds/:id/settings', requireAuth, requireGuildAccess, async (req
     return res.redirect(`${back}?saved=1`);
   }
   res.json({ ok: true, settings });
+});
+
+// --- Settings backup/export (3.1.0) ------------------------------------------
+// One-click JSON export of this guild's guild_settings config, and an
+// import with validation + preview/confirm. Same gating as every
+// per-server route (requireAuth + requireGuildAccess = Manage Guild
+// in the TARGET guild, so importing another server's export here is
+// allowed exactly when the importer manages this server). Only
+// guildSettings.DEFAULTS keys are exportable/importable
+// (utils/settingsBackup.js) — unknown keys, type mismatches, and
+// secret-looking keys refuse the whole import with the keys named.
+// Preview applies nothing; import re-validates from scratch (the
+// preview result is never trusted) and is audit-logged.
+app.get('/api/guilds/:id/settings/export', requireAuth, requireGuildAccess, async (req, res) => {
+  const { buildExport } = require('./utils/settingsBackup');
+  const settings = await getGuildSettings(req.params.id);
+  const payload = buildExport({
+    guildId: req.params.id,
+    guildName: req.guildMeta?.name || '',
+    settings,
+    appVersion: require('../package.json').version,
+  });
+  await staffUtils.audit(actorId(req), 'settings.export', req.params.id, `${Object.keys(payload.settings).length} settings`).catch(() => {});
+  const filename = `oracle-raven-settings-${req.params.id}-${payload.exportedAt.slice(0, 10)}.json`;
+  res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+  res.json(payload);
+});
+
+// Shared preview/import validation: current settings for the diff,
+// plus warnings for channel/role ids that don't exist in this guild
+// (cross-guild imports). Returns the validateImport result with the
+// id warnings merged in.
+async function validateSettingsImport(req) {
+  const { validateImport, idWarnings } = require('./utils/settingsBackup');
+  const payload = req.body?.payload ?? req.body;
+  const current = await getGuildSettings(req.params.id);
+  const result = validateImport(payload, current);
+  if (result.ok) {
+    const { channels, roles } = await guildChannelsRoles(req.params.id).catch(() => ({ channels: [], roles: [] }));
+    result.warnings.push(...idWarnings(result.settings, {
+      channelIds: new Set(channels.map((c) => c.id)),
+      roleIds: new Set(roles.map((r) => r.id)),
+    }));
+    if (result.source.guildId && result.source.guildId !== req.params.id) {
+      result.warnings.push(`This export came from a different server (${result.source.guildName || result.source.guildId}) — channel/role ids above may need re-pointing after import.`);
+    }
+  }
+  return result;
+}
+
+app.post('/api/guilds/:id/settings/import/preview', requireAuth, requireGuildAccess, async (req, res) => {
+  const result = await validateSettingsImport(req);
+  res.status(result.ok ? 200 : 400).json({
+    ok: result.ok,
+    errors: result.errors,
+    warnings: result.warnings,
+    diff: result.diff,
+    unchanged: result.unchanged,
+    source: result.source,
+  });
+});
+
+app.post('/api/guilds/:id/settings/import', requireAuth, requireGuildAccess, async (req, res) => {
+  if (req.body?.confirm !== true) {
+    return res.status(400).json({ error: 'Import not confirmed — preview the file first, then confirm.' });
+  }
+  const result = await validateSettingsImport(req);
+  if (!result.ok) return res.status(400).json({ ok: false, errors: result.errors, warnings: result.warnings });
+  const { saved } = await setGuildSettings(req.params.id, result.settings);
+  if (!saved) return res.status(503).json({ error: 'Settings saved in memory only — MySQL is not connected, so the import would be lost on restart. Nothing was applied durably.' });
+  const changedKeys = result.diff.map((d) => d.key);
+  await staffUtils.audit(
+    actorId(req),
+    'settings.import',
+    req.params.id,
+    `from guild=${result.source.guildId || 'unknown'} exportedAt=${result.source.exportedAt || 'unknown'} changed=${changedKeys.length} unchanged=${result.unchanged} keys=${changedKeys.join(',').slice(0, 300)}`,
+  ).catch(() => {});
+  res.json({
+    ok: true,
+    changed: changedKeys.length,
+    unchanged: result.unchanged,
+    diff: result.diff,
+    warnings: result.warnings,
+    source: result.source,
+  });
 });
 
 // --- Bot identity (1.16.8): per-server nickname/avatar/prefix --------------

@@ -821,14 +821,33 @@ CREATE TABLE IF NOT EXISTS xp_boosts (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- v1.3.4 (2026-11-13): daily analytics snapshots.
+-- commands_count added in 3.1.0 (existing installs get it from the
+-- MISSING_COLUMNS self-heal in src/utils/database.js); it is derived
+-- from command_logs by backfill, never counter-incremented.
 CREATE TABLE IF NOT EXISTS guild_daily_stats (
   guild_id VARCHAR(32) NOT NULL,
   date DATE NOT NULL,
   member_count INT UNSIGNED NOT NULL DEFAULT 0,
   messages_count INT UNSIGNED NOT NULL DEFAULT 0,
+  commands_count INT UNSIGNED NOT NULL DEFAULT 0,
   joins INT UNSIGNED NOT NULL DEFAULT 0,
   leaves INT UNSIGNED NOT NULL DEFAULT 0,
   PRIMARY KEY (guild_id, date)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 3.1.0: per-channel daily activity for the Analytics page (top
+-- channels by messages + commands). messages_count is batch-flushed
+-- from an in-memory counter; commands_count is backfilled from
+-- command_logs. Existing installs get it from the self-heal in
+-- src/utils/database.js (GUILD_DAILY_CHANNEL_STATS_CREATE).
+CREATE TABLE IF NOT EXISTS guild_daily_channel_stats (
+  guild_id VARCHAR(32) NOT NULL,
+  date DATE NOT NULL,
+  channel_id VARCHAR(32) NOT NULL,
+  messages_count INT UNSIGNED NOT NULL DEFAULT 0,
+  commands_count INT UNSIGNED NOT NULL DEFAULT 0,
+  PRIMARY KEY (guild_id, date, channel_id),
+  INDEX idx_gdcs_guild_date (guild_id, date)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- v1.3.5 (2026-11-13): level-up reward reminders.
