@@ -1502,7 +1502,7 @@
 
     <% if (module === 'suggestions') { %>
     <h1>Suggestions</h1>
-    <p class="muted">Members submit ideas with /suggest server; they land in the suggestions channel with 👍/👎 voting (one vote per user, changeable). Staff approve, deny, or mark implemented — the suggester gets a DM. Bot feature ideas from <code>/suggest feature</code> or the dashboard Suggest a feature page (when this server is picked) post here too, with the same voting buttons.</p>
+    <p class="muted">Members submit ideas with /suggest server; they land in the suggestions channel with 👍/👎 voting (one vote per user, changeable). Staff approve, deny, or mark implemented — the suggester gets a DM. Bot feature ideas from <code>/suggest feature</code> or the dashboard Suggest a feature page post here too — they fan out automatically to every server with a suggestions channel configured, with the same voting buttons, and vote counts/status stay in sync across all servers. Clearing this channel opts this server out of that fan-out.</p>
     <form method="post" action="/api/guilds/<%= guild.id %>/settings"><input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <label>Suggestions channel</label>
       <select name="suggestionChannelId"><option value="">— none —</option>

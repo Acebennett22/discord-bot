@@ -1878,3 +1878,21 @@ CREATE TABLE IF NOT EXISTS scheduled_messages (
   INDEX idx_scheduled_due (sent, send_at),
   INDEX idx_scheduled_guild (guild_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 3.1.0: feature suggestion fan-out — one row per posted voting embed.
+-- A feature suggestion is automatically posted to every guild where the
+-- bot is present and guild_settings.suggestion_channel_id is set; this
+-- table tracks each copy so vote counts/status sync all embeds and the
+-- vote buttons come off everywhere on added/declined. Legacy
+-- single-post rows are backfilled from feature_suggestions by the
+-- database.js self-heal. Also self-healed on startup.
+CREATE TABLE IF NOT EXISTS feature_suggestion_posts (
+  suggestion_id BIGINT UNSIGNED NOT NULL,
+  guild_id VARCHAR(32) NOT NULL,
+  channel_id VARCHAR(32) NOT NULL,
+  message_id VARCHAR(32) NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (suggestion_id, guild_id),
+  INDEX idx_feature_suggestion_posts_guild (guild_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

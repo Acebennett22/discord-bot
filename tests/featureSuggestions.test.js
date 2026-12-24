@@ -159,3 +159,130 @@ describe('vote logic', () => {
     assert.equal(localFields['Suggested by'], 'LocalUser');
   });
 });
+
+describe('fan-out to every configured server (3.1.0)', () => {
+  const {
+    fanOutFeatureSuggestion,
+    syncFeatureSuggestionPosts,
+    syncFeatureSuggestionEverywhere,
+  } = require('../src/utils/featureSuggestions');
+
+  const suggestion = {
+    id: 42, title: 'Fan out', description: 'Post everywhere please.',
+    category: 'other', status: 'new', submitter_id: '123', votes_up: 0, votes_down: 0,
+  };
+  const targets = [
+    { guildId: 'g1', channelId: 'c1' },
+    { guildId: 'g2', channelId: 'c2' },
+    { guildId: 'g3', channelId: 'c3' },
+  ];
+
+  test('posts to all targets, records each, one failure does not stop the rest', async () => {
+    const recorded = [];
+    const send = async (target) => {
+      if (target.guildId === 'g2') throw new Error('Missing Permissions');
+      return `msg-${target.guildId}`;
+    };
+    const result = await fanOutFeatureSuggestion(suggestion, {
+      targets,
+      existingPosts: [],
+      send,
+      recordPost: async (...args) => recorded.push(args),
+    });
+    assert.deepEqual(result.posted.map((p) => p.guildId), ['g1', 'g3']);
+    assert.equal(result.failed.length, 1);
+    assert.equal(result.failed[0].guildId, 'g2');
+    assert.match(result.failed[0].error, /Missing Permissions/);
+    assert.deepEqual(recorded, [
+      [42, 'g1', 'c1', 'msg-g1'],
+      [42, 'g3', 'c3', 'msg-g3'],
+    ]);
+  });
+
+  test('servers that already have a copy are skipped (no double-post)', async () => {
+    const sentTo = [];
+    const result = await fanOutFeatureSuggestion(suggestion, {
+      targets,
+      existingPosts: [{ guildId: 'g1', channelId: 'c1', messageId: 'msg-g1' }],
+      send: async (target) => { sentTo.push(target.guildId); return `msg-${target.guildId}`; },
+    });
+    assert.deepEqual(sentTo, ['g2', 'g3']);
+    assert.equal(result.posted.length, 2);
+  });
+
+  test('sync edits every copy; deleted message is flagged unknownMessage', async () => {
+    const posts = [
+      { guildId: 'g1', channelId: 'c1', messageId: 'm1' },
+      { guildId: 'g2', channelId: 'c2', messageId: 'm2' },
+      { guildId: 'g3', channelId: 'c3', messageId: 'm3' },
+    ];
+    const edited = [];
+    const result = await syncFeatureSuggestionPosts(
+      { ...suggestion, status: 'added', votes_up: 5 },
+      {
+        posts,
+        edit: async (post, s) => {
+          if (post.guildId === 'g2') {
+            const err = new Error('Unknown Message');
+            err.code = 10008;
+            throw err;
+          }
+          edited.push([post.guildId, s.status, s.votes_up]);
+        },
+      },
+    );
+    assert.deepEqual(edited, [['g1', 'added', 5], ['g3', 'added', 5]]);
+    assert.equal(result.synced.length, 2);
+    assert.equal(result.failed.length, 1);
+    assert.equal(result.failed[0].unknownMessage, true);
+  });
+
+  test('everywhere: votable backfills missing servers then syncs all copies', async () => {
+    const sentTo = [];
+    const edited = [];
+    const result = await syncFeatureSuggestionEverywhere(suggestion, {
+      targets,
+      posts: [{ suggestionId: 42, guildId: 'g1', channelId: 'c1', messageId: 'm1' }],
+      send: async (target) => { sentTo.push(target.guildId); return `msg-${target.guildId}`; },
+      edit: async (post) => { edited.push(post.guildId); },
+    });
+    assert.deepEqual(sentTo, ['g2', 'g3']);
+    assert.deepEqual(edited.sort(), ['g1', 'g2', 'g3']);
+    assert.equal(result.posted.length, 2);
+    assert.equal(result.synced.length, 3);
+  });
+
+  test('everywhere: added/declined never newly posts, only syncs (buttons off)', async () => {
+    for (const status of ['added', 'declined']) {
+      const sentTo = [];
+      const edited = [];
+      const result = await syncFeatureSuggestionEverywhere(
+        { ...suggestion, status },
+        {
+          targets,
+          posts: [{ suggestionId: 42, guildId: 'g1', channelId: 'c1', messageId: 'm1' }],
+          send: async (target) => { sentTo.push(target.guildId); return 'x'; },
+          edit: async (post, s) => {
+            edited.push(post.guildId);
+            // The edit payload for a final status carries no buttons.
+            assert.deepEqual(featureComponents(s), []);
+          },
+        },
+      );
+      assert.deepEqual(sentTo, [], status);
+      assert.deepEqual(edited, ['g1'], status);
+      assert.equal(result.posted.length, 0, status);
+    }
+  });
+
+  test('everywhere: a failing server never throws out of the sync', async () => {
+    const result = await syncFeatureSuggestionEverywhere(suggestion, {
+      targets,
+      posts: [],
+      send: async () => { throw new Error('Missing Access'); },
+      edit: async () => { throw new Error('Missing Access'); },
+    });
+    assert.equal(result.posted.length, 0);
+    assert.equal(result.postFailed.length, 3);
+  });
+});

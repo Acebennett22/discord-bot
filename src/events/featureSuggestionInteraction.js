@@ -1,10 +1,14 @@
 // Handles bot feature suggestions (2.2.31): the /suggest feature modal
-// submit and the 👍/👎 vote buttons on the posted embed. Dashboard
+// submit and the 👍/👎 vote buttons on the posted embeds. Dashboard
 // submissions/votes live in src/dashboard.js (/suggest); both write the
 // same feature_suggestions rows via src/utils/featureSuggestions.js.
+//
+// 3.1.0 fan-out: a submission posts its voting embed to EVERY server
+// with a suggestions channel configured (not just this one), and every
+// vote syncs the counts on all copies. Per-server failures never fail
+// the submission or the vote.
 const { Events } = require('discord.js');
 const feature = require('../utils/featureSuggestions');
-const { getGuildSettings } = require('../utils/guildSettings');
 const { successEmbed, errorEmbed } = require('../utils/embeds');
 const db = require('../utils/database');
 const { ephemeralReplies } = require('../utils/ephemeral');
@@ -44,34 +48,21 @@ module.exports = {
       }
       const suggestion = await feature.getFeatureSuggestion(id);
 
-      // Post to this server's suggestions channel when one is set.
-      // Missing channel/permissions never lose the suggestion — it is
-      // already saved and votable on the dashboard.
-      let postedNote = 'It is live on the dashboard Suggest a feature page for voting.';
-      const settings = await getGuildSettings(interaction.guildId).catch(() => null);
-      const channelId = settings?.suggestionChannelId;
-      if (channelId) {
-        const channel = interaction.guild.channels.cache.get(channelId)
-          || await interaction.guild.channels.fetch(channelId).catch(() => null);
-        const sent = channel?.isTextBased()
-          ? await channel.send({
-            embeds: [feature.featureEmbed(suggestion)],
-            components: feature.featureComponents(suggestion),
-          }).catch((err) => {
-            console.warn('[feature-suggestions] could not post to suggestions channel:', err.message);
-            return null;
-          })
-          : null;
-        if (sent) {
-          await db.query(
-            'UPDATE feature_suggestions SET channel_id = ?, message_id = ? WHERE id = ?',
-            [channelId, sent.id, id],
-          );
-          postedNote = `It is live in <#${channelId}> and on the dashboard Suggest a feature page for voting.`;
-        } else {
-          postedNote = 'I could not post it in the suggestions channel (check my permissions there), but it is saved and votable on the dashboard.';
-        }
+      // Fan out to every configured server. Missing channel/permissions
+      // in some servers never lose the suggestion — it is already saved
+      // and votable on the dashboard and wherever the post landed.
+      const fan = await feature.postFeatureSuggestionToAll(interaction.client, suggestion)
+        .catch((err) => {
+          console.warn('[feature-suggestions] fan-out failed:', err.message);
+          return { posted: [], failed: [] };
+        });
+      if (fan.failed.length) {
+        console.warn(`[feature-suggestions] suggestion #${id} could not post to ${fan.failed.length} server(s):`,
+          fan.failed.map((f) => `${f.guildId} (${f.error})`).join('; '));
       }
+      const postedNote = fan.posted.length
+        ? `It was posted for voting in ${fan.posted.length} server${fan.posted.length === 1 ? '' : 's'} with a suggestions channel, and on the dashboard Suggest a feature page.`
+        : 'It is live on the dashboard Suggest a feature page for voting. (No server has a suggestions channel configured yet — admins can set one with /suggest setup.)';
       return interaction.editReply({
         embeds: [successEmbed('Feature suggestion saved', `Thanks! **"${suggestion.title}"** (#${id}) was sent to the bot team. ${postedNote}`)],
       });
@@ -84,7 +75,9 @@ module.exports = {
     if (!result.ok) {
       return interaction.reply({ ephemeral, embeds: [errorEmbed('Vote failed', result.error)] });
     }
-    await feature.syncFeatureEmbed(interaction.guild, result.suggestion);
+    // Sync every posted copy (and backfill any configured server that
+    // has no copy yet, for suggestions predating fan-out).
+    await feature.syncFeatureEmbeds(interaction.client, result.suggestion);
     const verb = result.myVote ? `Vote recorded (${result.myVote === 'up' ? '👍' : '👎'})` : 'Vote removed';
     return interaction.reply({
       ephemeral,

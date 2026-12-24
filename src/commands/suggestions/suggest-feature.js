@@ -2,8 +2,8 @@ const { SlashCommandBuilder, ModalBuilder, TextInputBuilder, TextInputStyle, Act
 
 // /suggest feature (2.2.31): suggest a feature for Oracle Raven itself
 // (the plain /suggest is for ideas for this server). Lands in
-// feature_suggestions, posts as a voting embed to this server's
-// suggestions channel when one is configured, and shows on the
+// feature_suggestions, posts as a voting embed to EVERY server with a
+// suggestions channel configured (3.1.0 fan-out), and shows on the
 // dashboard /suggest page where anyone logged in can vote too.
 // Modal submit + vote buttons: src/events/featureSuggestionInteraction.js.
 module.exports = {

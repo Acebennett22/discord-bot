@@ -405,8 +405,9 @@ const SUPPORT_REPORTS_CREATE = `CREATE TABLE IF NOT EXISTS support_reports (
 // per-server suggestions table. Submitted from the dashboard /suggest
 // page (logged-in only; Discord id, or local:<id> for local accounts —
 // same actor shape as staff_audit) or /suggest feature in a server.
-// guild_id/channel_id/message_id are set when the idea is posted as a
-// voting embed to a server's suggestions channel. Staff triage on
+// guild_id/guild_name record where it was submitted from (if anywhere);
+// the voting embed fans out to every configured server (3.1.0) and each
+// copy is tracked in feature_suggestion_posts. Staff triage on
 // /staff/suggestions; votes live in feature_suggestion_votes (one per
 // user, toggle/change) with counts cached on the suggestion row.
 const FEATURE_SUGGESTION_TABLES = [
@@ -441,6 +442,18 @@ const FEATURE_SUGGESTION_TABLES = [
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (suggestion_id, user_id),
     INDEX idx_feature_suggestion_votes_user (user_id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+  // 3.1.0 fan-out: one row per posted voting embed (every guild with a
+  // suggestions channel configured), so votes/status sync all copies.
+  `CREATE TABLE IF NOT EXISTS feature_suggestion_posts (
+    suggestion_id BIGINT UNSIGNED NOT NULL,
+    guild_id VARCHAR(32) NOT NULL,
+    channel_id VARCHAR(32) NOT NULL,
+    message_id VARCHAR(32) NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (suggestion_id, guild_id),
+    INDEX idx_feature_suggestion_posts_guild (guild_id)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
 ];
 
@@ -641,6 +654,20 @@ async function runMigrations(dbName) {
   }
   for (const sql of FEATURE_SUGGESTION_TABLES) {
     try { await pool.execute(sql); } catch (err) { console.warn('[db] Migration: could not ensure feature suggestion table:', err.message); }
+  }
+  // 3.1.0 fan-out backfill: legacy single-post suggestions recorded
+  // their one embed on the suggestion row itself. Copy those into
+  // feature_suggestion_posts (idempotent) so vote/status syncs keep
+  // updating them; still-votable ones fan out to the remaining
+  // configured servers on their next sync (featureSuggestions.js).
+  try {
+    await pool.execute(
+      `INSERT IGNORE INTO feature_suggestion_posts (suggestion_id, guild_id, channel_id, message_id)
+       SELECT id, guild_id, channel_id, message_id FROM feature_suggestions
+        WHERE guild_id IS NOT NULL AND channel_id IS NOT NULL AND message_id IS NOT NULL`,
+    );
+  } catch (err) {
+    console.warn('[db] Migration: could not backfill feature_suggestion_posts:', err.message);
   }
   try {
     await pool.execute(DND_CHARACTERS_CREATE);

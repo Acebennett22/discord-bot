@@ -17,6 +17,6 @@ module.exports = {
     const channel = interaction.options.getChannel('channel');
     const { saved } = await setGuildSettings(interaction.guildId, { suggestionChannelId: channel.id });
     const note = saved ? '' : '\n⚠️ MySQL is not connected — this is only kept in memory for this run.';
-    return interaction.reply({ephemeral, embeds: [successEmbed('Suggestions channel set', `Members can now submit ideas with /suggest server — they'll be posted in ${channel} with 👍/👎 voting.${note}`)] });
+    return interaction.reply({ephemeral, embeds: [successEmbed('Suggestions channel set', `Members can now submit ideas with /suggest server — they'll be posted in ${channel} with 👍/👎 voting. Bot feature ideas (/suggest feature and the dashboard Suggest a feature page) post here too — they fan out to every server with a suggestions channel.${note}`)] });
   },
 };

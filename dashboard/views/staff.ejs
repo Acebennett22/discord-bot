@@ -439,7 +439,7 @@
 
     <% if (section === 'suggestions') { %>
       <h1>💡 Feature suggestions</h1>
-      <p class="muted">Ideas for Oracle Raven from the dashboard <a href="/suggest">Suggest a feature</a> page and <code>/suggest feature</code> in Discord. Set a status and it shows on the dashboard list and the posted Discord embed; voting closes once an idea is added or declined.</p>
+      <p class="muted">Ideas for Oracle Raven from the dashboard <a href="/suggest">Suggest a feature</a> page and <code>/suggest feature</code> in Discord. Set a status and it shows on the dashboard list and on every posted Discord embed (ideas fan out to all servers with a suggestions channel); voting closes and the buttons come off everywhere once an idea is added or declined.</p>
       <form method="get" action="/staff/suggestions" class="errors-filters">
         <div><label>Status</label>
           <select name="status">

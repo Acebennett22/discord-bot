@@ -672,11 +672,12 @@ app.post('/support', async (req, res) => {
 // --- Suggest a feature (/suggest, 2.2.31) -------------------------------------
 // Ideas for Oracle Raven itself (the per-server /suggest command is for
 // ideas for one server). Logged-in only — Discord OAuth or a local
-// account. Submitters may optionally associate one of their servers;
-// when that server has a suggestions channel configured, the idea is
-// posted there as a voting embed. Everyone logged in can vote here
-// and/or with the Discord buttons (one vote per user, toggle/change).
-// Staff triage on /staff/suggestions.
+// account. 3.1.0 fan-out: there is no server pick anymore — a submission
+// automatically posts its voting embed to EVERY server where the bot is
+// present and a suggestions channel is configured, and votes/status
+// changes sync all copies (feature_suggestion_posts). Everyone logged
+// in can vote here and/or with the Discord buttons (one vote per user,
+// toggle/change). Staff triage on /staff/suggestions.
 async function suggestPageData(req) {
   const status = featureSuggestions.SUGGESTION_STATUSES.includes(req.query.status) ? req.query.status : '';
   const sort = req.query.sort === 'newest' ? 'newest' : 'votes';
@@ -696,21 +697,9 @@ async function suggestPageData(req) {
       status ? [actorId(req), status] : [actorId(req)],
     ) || [];
   }
-  // Servers the submitter can post the idea to: ones they manage where
-  // the bot is present (same rule as the server picker). Local accounts
-  // have no Discord identity, so no server pick for them.
-  let guilds = [];
-  if (req.session.user) {
-    try {
-      const manageable = (await userGuilds(req)).filter(canManage);
-      for (const g of manageable) {
-        if (await botInGuild(g.id)) guilds.push({ id: g.id, name: g.name });
-      }
-    } catch { guilds = []; }
-  }
+  const postedCount = parseInt(req.query.posted, 10);
   return {
     user: req.session.user || null,
-    guilds,
     inviteUrl: inviteUrl(),
     isStaff: await staffFlag(req),
     suggestions,
@@ -722,8 +711,70 @@ async function suggestPageData(req) {
     categoryLabel: featureSuggestions.categoryLabel,
     votable: featureSuggestions.VOTABLE_STATUSES,
     submitted: req.query.submitted === '1',
-    posted: req.query.posted === '1',
+    posted: Number.isInteger(postedCount) && postedCount > 0 ? postedCount : 0,
   };
+}
+
+// Fan-out targets for the dashboard: configured servers intersected with
+// the bot's live guild list when Discord answers that lookup (so servers
+// the bot left are not even attempted). If the lookup fails, fall back
+// to the configured list — a departed server's post just fails
+// gracefully, exactly like a missing-permissions one.
+async function featureFanOutTargets() {
+  const targets = await featureSuggestions.getConfiguredSuggestionTargets();
+  try {
+    const r = await discordApi.get('/users/@me/guilds', { headers: botHeaders() });
+    const present = new Set((r.data || []).map((g) => String(g.id)));
+    return targets.filter((t) => present.has(String(t.guildId)));
+  } catch {
+    return targets;
+  }
+}
+
+async function restSendFeaturePost(target, suggestion) {
+  const sent = await discordApi.post(`/channels/${target.channelId}/messages`, {
+    embeds: [featureSuggestions.featureEmbed(suggestion).toJSON()],
+    components: featureSuggestions.featureComponents(suggestion).map((row) => row.toJSON()),
+  }, { headers: botHeaders() });
+  return sent.data.id;
+}
+
+async function restEditFeaturePost(post, suggestion) {
+  await discordApi.patch(`/channels/${post.channelId}/messages/${post.messageId}`, {
+    embeds: [featureSuggestions.featureEmbed(suggestion).toJSON()],
+    components: featureSuggestions.featureComponents(suggestion).map((row) => row.toJSON()),
+  }, { headers: botHeaders() });
+}
+
+// Post a fresh submission everywhere configured. Best effort per server;
+// the submission itself is already saved and never fails on this.
+async function fanOutFeatureSuggestionRest(suggestion) {
+  const targets = await featureFanOutTargets();
+  const fan = await featureSuggestions.fanOutFeatureSuggestion(suggestion, {
+    targets,
+    existingPosts: [],
+    send: restSendFeaturePost,
+    recordPost: featureSuggestions.recordFeatureSuggestionPost,
+  });
+  if (fan.failed.length) {
+    console.warn(`[dashboard] feature suggestion #${suggestion.id} could not post to ${fan.failed.length} server(s):`,
+      fan.failed.map((f) => `${f.guildId} (${f.error})`).join('; '));
+  }
+  return fan;
+}
+
+// Refresh every posted copy via REST (the dashboard has no gateway
+// client), backfilling missing copies while the idea is votable.
+async function syncFeatureEmbedRest(suggestion) {
+  if (!suggestion) return;
+  const targets = featureSuggestions.VOTABLE_STATUSES.has(suggestion.status)
+    ? await featureFanOutTargets()
+    : [];
+  await featureSuggestions.syncFeatureSuggestionEverywhere(suggestion, {
+    send: restSendFeaturePost,
+    edit: restEditFeaturePost,
+    targets,
+  });
 }
 
 app.get('/suggest', requireLoggedIn, async (req, res) => {
@@ -739,7 +790,6 @@ app.post('/suggest', requireLoggedIn, suggestLimiter, async (req, res) => {
       title: String(req.body?.title || ''),
       description: String(req.body?.description || ''),
       category: String(req.body?.category || 'other'),
-      guildId: String(req.body?.guildId || ''),
     },
   });
   const checked = featureSuggestions.validateSuggestion(req.body || {});
@@ -748,57 +798,27 @@ app.post('/suggest', requireLoggedIn, suggestLimiter, async (req, res) => {
     return renderForm(503, 'The database is unavailable right now — please try again in a few minutes.');
   }
 
-  // Optional server association: only a server this Discord user
-  // manages (verified against their guild list, never trusted from
-  // the form). Local accounts cannot associate a server.
-  let guild = null;
-  const guildId = String(req.body?.guildId || '').trim();
-  if (guildId) {
-    if (!req.session.user) return renderForm(400, 'Local accounts cannot post to a server — leave the server blank.');
-    let manageable;
-    try { manageable = (await userGuilds(req)).filter(canManage); } catch { manageable = []; }
-    guild = manageable.find((g) => g.id === guildId) || null;
-    if (!guild) return renderForm(400, 'Pick one of your servers from the list, or leave it blank.');
-  }
-
   const local = getLocalAccount(req);
   const id = await featureSuggestions.createFeatureSuggestion({
     submitterId: actorId(req),
     submitterName: req.session.user?.username || local?.username || 'unknown',
     ...checked.value,
-    guildId: guild?.id || null,
-    guildName: guild?.name || null,
   });
   if (!id) return renderForm(503, 'Could not save your suggestion — please try again in a few minutes.');
 
-  // Post the voting embed to that server's suggestions channel when
-  // configured. Missing channel/permissions never fail the submission.
-  let posted = false;
-  if (guild) {
-    const settings = await getGuildSettings(guild.id).catch(() => null);
-    const channelId = settings?.suggestionChannelId;
-    if (channelId) {
-      const suggestion = await featureSuggestions.getFeatureSuggestion(id);
-      try {
-        const sent = await discordApi.post(`/channels/${channelId}/messages`, {
-          embeds: [featureSuggestions.featureEmbed(suggestion).toJSON()],
-          components: featureSuggestions.featureComponents(suggestion).map((row) => row.toJSON()),
-        }, { headers: botHeaders() });
-        await db.query(
-          'UPDATE feature_suggestions SET channel_id = ?, message_id = ? WHERE id = ?',
-          [channelId, sent.data.id, id],
-        );
-        posted = true;
-      } catch (err) {
-        console.warn('[dashboard] feature suggestion post failed:', err.response?.data?.message || err.message);
-      }
-    }
-  }
-  return res.redirect(`/suggest?submitted=1${posted ? '&posted=1' : ''}`);
+  // Fan out to every configured server (local accounts included — there
+  // is no server pick to gate on anymore). Per-server failures are
+  // logged inside; the submission stands either way.
+  const suggestion = await featureSuggestions.getFeatureSuggestion(id);
+  const fan = await fanOutFeatureSuggestionRest(suggestion).catch((err) => {
+    console.warn('[dashboard] feature suggestion fan-out failed:', err.response?.data?.message || err.message);
+    return { posted: [] };
+  });
+  return res.redirect(`/suggest?submitted=1${fan.posted.length ? `&posted=${fan.posted.length}` : ''}`);
 });
 
 app.post('/suggest/:id/vote', requireLoggedIn, async (req, res) => {
-  const back = `/suggest server${req.body?.back ? `?${String(req.body.back).replace(/[^a-zA-Z0-9=&_-]/g, '')}` : ''}`;
+  const back = `/suggest${req.body?.back ? `?${String(req.body.back).replace(/[^a-zA-Z0-9=&_-]/g, '')}` : ''}`;
   if (!db.isEnabled()) return res.status(503).send('Database unavailable.');
   const id = parseInt(req.params.id, 10);
   const result = await featureSuggestions.castFeatureVote(id, actorId(req), req.body?.vote);
@@ -806,20 +826,6 @@ app.post('/suggest/:id/vote', requireLoggedIn, async (req, res) => {
   await syncFeatureEmbedRest(result.suggestion);
   return res.redirect(back);
 });
-
-// Refresh a posted feature-suggestion embed via REST (the dashboard has
-// no gateway client). Best effort, like the bot-side syncFeatureEmbed.
-async function syncFeatureEmbedRest(suggestion) {
-  if (!suggestion?.channel_id || !suggestion?.message_id) return;
-  try {
-    await discordApi.patch(`/channels/${suggestion.channel_id}/messages/${suggestion.message_id}`, {
-      embeds: [featureSuggestions.featureEmbed(suggestion).toJSON()],
-      components: featureSuggestions.featureComponents(suggestion).map((row) => row.toJSON()),
-    }, { headers: botHeaders() });
-  } catch (err) {
-    console.warn('[dashboard] feature suggestion embed sync failed:', err.response?.data?.message || err.message);
-  }
-}
 
 app.get('/', async (req, res) => {
   if (!req.session.user) {
@@ -4176,8 +4182,10 @@ app.post('/staff/support/:id/status', requireStaffWrite, async (req, res) => {
 // --- Feature suggestions (staff, 2.2.31) --------------------------------------
 // Ideas for the bot from /suggest (dashboard) and /suggest feature
 // (Discord). Staff set the status — new / reviewed / planned / added /
-// declined — which users see on /suggest and on the posted embed, or
-// delete spam. Plain form POSTs, like bug-report triage above.
+// declined — which users see on /suggest and on every posted embed
+// (3.1.0 fan-out: added/declined also removes the vote buttons
+// everywhere), or delete spam. Plain form POSTs, like bug-report
+// triage above.
 app.get('/staff/suggestions', requireStaff, async (req, res) => {
   const status = featureSuggestions.SUGGESTION_STATUSES.includes(req.query.status) ? req.query.status : '';
   let rows = [];
@@ -4223,9 +4231,23 @@ app.post('/staff/suggestions/:id/delete', requireStaffWrite, async (req, res) =>
   if (!db.isEnabled()) return res.status(503).send('Database unavailable.');
   const suggestion = await featureSuggestions.getFeatureSuggestion(parseInt(req.params.id, 10));
   if (!suggestion) return res.status(404).send('Feature suggestion not found.');
+  // Best effort: strip the vote buttons / content from every posted
+  // copy first, so deleting spam does not leave it voting in servers.
+  const posts = await featureSuggestions.getFeatureSuggestionPosts(suggestion.id);
+  for (const post of posts) {
+    await discordApi.patch(`/channels/${post.channelId}/messages/${post.messageId}`, {
+      embeds: [{
+        title: '💡 Feature idea removed',
+        description: 'This feature suggestion was removed by the bot team.',
+        color: 0xed4245,
+      }],
+      components: [],
+    }, { headers: botHeaders() }).catch(() => {});
+  }
+  await db.query('DELETE FROM feature_suggestion_posts WHERE suggestion_id = ?', [suggestion.id]);
   await db.query('DELETE FROM feature_suggestion_votes WHERE suggestion_id = ?', [suggestion.id]);
   await db.query('DELETE FROM feature_suggestions WHERE id = ?', [suggestion.id]);
-  await staffUtils.audit(actorId(req), 'feature-suggestion.delete', String(suggestion.id), `title=${suggestion.title}`);
+  await staffUtils.audit(actorId(req), 'feature-suggestion.delete', String(suggestion.id), `title=${suggestion.title} posts=${posts.length}`);
   return res.redirect('/staff/suggestions?saved=1');
 });
 

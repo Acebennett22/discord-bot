@@ -1,11 +1,11 @@
 <%- include('partials/header') %>
 <section class="hero">
   <h1>💡 Suggest a feature</h1>
-  <p>Got an idea for Oracle Raven? Send it to the bot team, then vote on the ideas below — the team marks each one reviewed, planned, added, or declined. You can also suggest from Discord with <code>/suggest feature</code>.</p>
+  <p>Got an idea for Oracle Raven? Send it to the bot team, then vote on the ideas below — the team marks each one reviewed, planned, added, or declined. Your idea is automatically posted for voting in every server that has a suggestions channel set up (no server to pick), and you can also suggest from Discord with <code>/suggest feature</code>.</p>
 </section>
 
 <% if (typeof submitted !== 'undefined' && submitted) { %>
-  <div class="toast">✅ Thanks — your feature suggestion was sent.<% if (typeof posted !== 'undefined' && posted) { %> It was also posted to your server's suggestions channel for voting.<% } %></div>
+  <div class="toast">✅ Thanks — your feature suggestion was sent.<% if (typeof posted !== 'undefined' && posted) { %> It was posted for voting in <%= posted %> server<%= posted === 1 ? '' : 's' %> with a suggestions channel.<% } %></div>
 <% } %>
 <% if (typeof error !== 'undefined' && error) { %><div class="toast error"><%= error %></div><% } %>
 
@@ -19,16 +19,7 @@
       <option value="<%= value %>" <%= (typeof form !== 'undefined' && form && form.category === value) ? 'selected' : '' %>><%= label %></option>
     <% }); %>
   </select>
-  <% if (guilds && guilds.length) { %>
-    <label>Post it to a server (optional)</label>
-    <select name="guildId">
-      <option value="">— just the dashboard —</option>
-      <% guilds.forEach(g => { %>
-        <option value="<%= g.id %>" <%= (typeof form !== 'undefined' && form && form.guildId === g.id) ? 'selected' : '' %>><%= g.name %></option>
-      <% }); %>
-    </select>
-    <p class="muted">If that server has a suggestions channel set up, your idea is posted there with voting buttons too.</p>
-  <% } %>
+  <p class="muted">Posted automatically to all servers with a suggestions channel configured — vote here or with the 👍/👎 buttons in Discord (one vote each, counted together).</p>
   <label>Tell us more *</label>
   <textarea name="description" rows="5" required minlength="10" maxlength="2000" placeholder="What should it do, and why would it help?"><%= (typeof form !== 'undefined' && form) ? form.description : '' %></textarea>
   <br><br><button class="btn" type="submit">Send feature suggestion</button>
