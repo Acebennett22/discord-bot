@@ -6,93 +6,71 @@ in `package.json` is the source of truth for the current release — every
 version below must match a `package.json` version, and the dashboard
 `/version` page renders from this file.
 
-## [2.2.39] - 2026-12-24
+## [3.1.0] - 2026-12-24
 
-### Changed
-- Flat-command string sweep: 338 user-facing references to commands
-  that no longer exist under their flat names now use the consolidated
-  invocation paths from the 2.2.38 catalog (2.2.32 final names) —
-  `/play` → `/music play`, `/withdraw` → `/economy withdraw`,
-  `/buy` → `/economy buy`, `/suggest` → `/suggest server`,
-  `/birthday`-style lifted paths, and so on — across bot replies,
-  command/option descriptions, dashboard pages, quest and item text,
-  and audit-log reasons. Presence/activity strings included: the
-  ready activity is now `/utility ping • /music play • /utility help`
-  and the default rotation says `Listening to /utility help`
-  (presence.js, config defaults, config.example.json, README).
-  Deliberately untouched: dashboard routes and API paths (`/setup`,
-  `/suggest`, `/api/.../status`, form actions), URLs, the Spotify
-  playlist regex, and DISBOARD's `/bump` trigger/text in bump.js
-  (that one is DISBOARD's command, not this bot's — this bot's is
-  `/counting bump`, and strings meaning ours were updated).
-  Code comments still name flat commands in places (file headers,
-  historical notes) — they describe the flat files, not invocation.
-- Stale counts corrected to the verified totals (321 flat commands,
-  50 top-level: 39 parents + 9 standalones + 2 context menus):
-  top.gg listing draft "38 slash commands" → "50 top-level commands"
-  (both places), and the 268/~38 comments in consolidate.js,
-  commandHandler.js, and deploy-commands.js.
-- AI persona: the `/ai ask` system prompt now introduces the bot as
-  Oracle Raven instead of "Vikings Hall Clerk".
+The big update: every remaining code-review fix, tests/CI, lint, and
+four new features in one release. (2.2.34–2.2.37 shipped earlier the
+same day; everything below is new in 3.1.0.)
 
-### Deploy notes
-- `git pull`, restart bot + dashboard, and `npm run deploy` — command
-  and option descriptions changed text, so Discord needs the new
-  definitions for those to show. No `npm install`, no database
-  changes. Existing servers with a saved `presence.activities` in
-  config.json keep their saved strings until edited there.
+### Added — features
+- **Server analytics** dashboard page: 7/30/90-day member growth,
+  joins/leaves, message/command activity, top channels/commands,
+  inline SVG charts. New daily channel counters (batched, flushed
+  every 10 min) + idempotent backfill from existing logs; per-channel
+  message history starts with this release.
+- **Settings backup/export**: one-click JSON export of a guild's
+  settings (known keys only, no secrets) and import with validation,
+  diff preview, and confirm; cross-guild imports warn on channel/role
+  IDs that don't exist in the target; export/import audited.
+- **Health/uptime alerts**: owner DMs on gateway disconnect, shard
+  process death, and error-rate spikes, with grace windows (deploy
+  restarts stay silent), one alert per incident + one recovery.
+  Configurable under `health.alerts` in config.json.
+- **Scheduled messages/announcements**: dashboard CRUD with
+  once/daily/weekly recurrence, IANA timezone (DST-correct wall
+  time), embed support, preview, pause/resume; missed runs send
+  once if recent, never burst. Same table as `/tools schedule`.
+- **Suggestion fan-out**: feature suggestions now post automatically
+  to every server with a suggestions channel configured; votes and
+  staff status sync all copies, buttons removed everywhere when
+  added/declined. Dashboard server-pick removed.
 
-## [2.2.38] - 2026-12-24
+### Fixed — code review
+- **One command catalog**: help, docs, dashboard, and commandNames
+  all build from `commandCatalog()`; `/help` no longer misses
+  parents/standalones, docs include factory kinky commands,
+  `/owner reload` reloads context menus, unknown command folder or
+  >25 subcommands fails startup with a clear error.
+- **Flat-command string sweep**: 338 user-facing strings updated to
+  consolidated names (`/music play`, `/birthday set`, presence,
+  descriptions); stale counts and "Vikings Hall Clerk" persona fixed.
+- **Helper dedupe**: shared `utils/time.js`
+  (parseDuration/formatUptime/parseMessageRef) and `utils/safeStart.js`;
+  duplicate welcome-channel handler merged; warns mirror records the
+  real moderator (JSON stays primary — see code note).
+- **Schema self-heal**: all 95 ALTER-note columns (+3) now in
+  `MISSING_COLUMNS`; guides no longer instruct manual ALTERs.
 
-### Changed
-- One command catalog: the four drifting scans (consolidate.js, the
-  dashboard filename scan, `commandNames.js` filenames, `/help`'s
-  hardcoded groups, and the regex-scanning docs reference) now all
-  derive from `commandCatalog()` / the consolidated command set in
-  `src/handlers/consolidate.js`, so none of them can drift from what
-  actually deploys again.
-  - `/utility help` was missing 6 parents (bitchy, evil, facts, games,
-    kinky, love) and 6 standalones (botidentity, changelog-refresh,
-    dnd, norse, poll-edit, poll-refresh) — all reachable now, groups
-    rebalanced to 22 categories (select-menu cap is 25), and any future
-    top-level command no group claims lands in Other automatically.
-    Standalones with plain arguments (poll-edit, changelog-refresh)
-    list as one command instead of one line per argument, and DnD
-    groups expand (`/dnd character create`).
-  - The docs reference was missing the 8 factory-built `/kinky`
-    subcommands (bite, deepkiss, lapdance, spank, striptease, tease,
-    tie, whip — built by `kinkyAction.js`, invisible to the old regex
-    scan) and left ~20 folders in raw folder-name categories outside
-    the display order. It now lists all 319 chat commands in 52 ordered
-    categories; descriptions, audiences, and subcommand lists are
-    otherwise unchanged (DnD subcommands now show full group paths).
-  - Dashboard Staff/per-server Commands pages show the real invocation
-    path (`/mod ban`, `Bookmark message`) instead of the flat filename.
-    Toggle keys are unchanged (file base names, including
-    `bookmark-message` / `translate-message`), so saved toggles keep
-    applying exactly as before.
-  - `commandNames` (custom-command trigger collision check) now also
-    covers parent names and the context menus' real names, so a custom
-    trigger can't shadow `/mod` either.
-- `/owner reload` can reload the context-menu commands
-  (`bookmark-message`, `Bookmark message`, `translate-message`) — it
-  resolved by filename before, and their `data.name` never matched a
-  file. Resolution goes through the catalog; flat names, consolidated
-  paths (`mod ban`, `birthday set`), and standalones work as before.
-
-### Fixed
-- Consolidation fragility: a new command folder missing from
-  `PARENT_MAP` now fails startup with a clear error naming the folder
-  (it used to build a parent literally named `undefined` and only fail
-  at deploy), a parent over Discord's 25-subcommand cap (`/tools` sits
-  at exactly 25) fails startup naming the parent and count with how to
-  fix it, and a parent with no description entry fails the same way.
+### Changed — tests, CI, lint, docs
+- **122 tests** (`node:test`, `npm test`) covering catalog invariants,
+  routing, help, feature suggestions, time helpers, analytics,
+  settings backup, health alerts, scheduled messages, fan-out.
+  GitHub Actions CI on push/PR: syntax sweep, lint, tests,
+  check-deploy, audit (non-blocking).
+- **ESLint + Prettier** configs matching existing style; 487 lint
+  findings fixed including an undefined-`infoEmbed` crash bug.
+  `npm run lint|format|check`. Repo not mass-reformatted.
+- README refreshed (Oracle Raven, Node ≥22.12, setup/tree/features);
+  `dashboard-preview.html` and stale tmp codemods deleted (including
+  a dangerous-to-rerun ephemeral codemod); CODE_REVIEW_2.0.0 archived.
 
 ### Deploy notes
-- `git pull`, restart bot + dashboard. No `npm install`, no
-  `npm run deploy` (no command definitions changed — reload's option
-  description text changed, which only reaches Discord on the next
-  deploy and is cosmetic until then), no database changes.
+- `git pull`, `npm install` (devDeps for lint/test included),
+  `npm run deploy` (command description text changed), restart
+  bot + dashboard. Tables/columns self-heal; no manual SQL.
+- Optional: set `health.alerts` in config.json (defaults are sane;
+  needs `ownerId` set). Saved presence strings in config.json keep
+  old text until edited.
 
 ## [2.2.37] - 2026-12-24
 
