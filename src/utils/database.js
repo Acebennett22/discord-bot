@@ -404,6 +404,20 @@ const PIXXIE_TABLES = [
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
 ];
 
+// The warns table — same self-heal as the tables above: installs whose
+// schema predates it silently lost every mirrored warn (the JSON store
+// in utils/warns.js stayed primary, so nothing looked broken).
+const WARNS_CREATE = `CREATE TABLE IF NOT EXISTS warns (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  guild_id VARCHAR(32) NOT NULL,
+  user_id VARCHAR(32) NOT NULL,
+  moderator_id VARCHAR(32) NULL,
+  reason TEXT NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  INDEX idx_warns_guild_user (guild_id, user_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`;
+
 async function runMigrations(dbName) {
   if (!pool) return;
   for (const [table, column, definition] of MISSING_COLUMNS) {
@@ -484,6 +498,11 @@ async function runMigrations(dbName) {
   }
   for (const sql of BLACKLIST_TABLES) {
     try { await pool.execute(sql); } catch (err) { console.warn('[db] Migration: could not ensure blacklist table:', err.message); }
+  }
+  try {
+    await pool.execute(WARNS_CREATE);
+  } catch (err) {
+    console.warn('[db] Migration: could not ensure warns table:', err.message);
   }
   await ensureHeistsRefundedStatus(dbName);
   for (const [table, indexName, definition] of MISSING_INDEXES) {

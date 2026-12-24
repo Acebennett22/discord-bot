@@ -38,7 +38,7 @@ module.exports = {
         && target.roles.highest.position >= interaction.member.roles.highest.position) {
         return interaction.reply({ephemeral, embeds: [errorEmbed('Warn failed', 'That member has a higher or equal top role than you.')] });
       }
-      const warns = addWarn(interaction.guildId, user.id, { reason, moderator: interaction.user.tag });
+      const warns = addWarn(interaction.guildId, user.id, { reason, moderator: interaction.user.tag, moderatorId: interaction.user.id });
       // Auto-action: if the guild set a warn threshold (dashboard / /setup),
       // apply it once the count is reached.
       let actionNote = '';
