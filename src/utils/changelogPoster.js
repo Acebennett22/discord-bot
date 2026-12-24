@@ -370,7 +370,7 @@ async function refreshChangelogForGuild(guild, opts = {}) {
   const entry = entries.find((e) => e.version === version);
   if (!entry) return { status: 'failed', reason: 'no-entry', version };
   const getSettings = opts.getSettings || guildSettings.getGuildSettings;
-  let stored = null;
+  let stored;
   try {
     stored = (await getSettings(guild.id))?.lastChangelogVersion || null;
   } catch {

@@ -326,12 +326,6 @@ function normalizePublicUrl(value) {
     return raw;
   } catch { return null; }
 }
-function maskSecret(v) {
-  if (!v) return '—';
-  const s = String(v);
-  return s.length <= 4 ? '••••' : '••••' + s.slice(-4);
-}
-
 // Redirect everything to the wizard while first-run setup is incomplete.
 app.use((req, res, next) => {
   if (!setupNeeded()) return next();
@@ -757,7 +751,7 @@ app.post('/suggest', requireLoggedIn, suggestLimiter, async (req, res) => {
   const guildId = String(req.body?.guildId || '').trim();
   if (guildId) {
     if (!req.session.user) return renderForm(400, 'Local accounts cannot post to a server — leave the server blank.');
-    let manageable = [];
+    let manageable;
     try { manageable = (await userGuilds(req)).filter(canManage); } catch { manageable = []; }
     guild = manageable.find((g) => g.id === guildId) || null;
     if (!guild) return renderForm(400, 'Pick one of your servers from the list, or leave it blank.');
@@ -983,9 +977,9 @@ app.get('/guilds/:id/:module', requireAuth, requireGuildAccess, async (req, res)
   // 1.16.20: log channels (master + per-type) + the effective channel each
   // type resolves to. Loaded for every module so the old pickers (general,
   // moderation, automod) can show the effective channel.
-  let logChannels = null;
-  let logChannelsEffective = {};
-  let logChannelTypes = [];
+  let logChannels;
+  let logChannelsEffective;
+  let logChannelTypes;
   let analyticsData = null;
   let giveaways = [];
   let aiUsage = null;
@@ -999,10 +993,8 @@ app.get('/guilds/:id/:module', requireAuth, requireGuildAccess, async (req, res)
   let workJobs = [];
   let recentRobs = [];
   let tempRoles = [];
-  let serverBackups = [];
   let threadOverrides = [];
   let xpShopItems = [];
-  let streakStats = [];
   let pendingConfessions = [];
   let ticketPanels = [];
   // 2.2.4: per-server closed-ticket transcripts tab.
@@ -2747,7 +2739,7 @@ app.get('/staff/serverbackups/download/:backupId', requireOwner, async (req, res
 // --- XP boost API (1.3.3) -----------------------------------------------------
 app.post('/api/guilds/:id/xpboost', requireAuth, requireGuildAccess, async (req, res) => {
   if (!db.isEnabled()) return res.status(503).json({ error: 'Database unavailable.' });
-  const { startBoost, stopBoost, getActiveBoost } = require('./utils/leveling');
+  const { startBoost, stopBoost } = require('./utils/leveling');
   const body = req.body || {};
   if (body.action === 'stop') {
     const stopped = await stopBoost(req.params.id);
@@ -3391,7 +3383,6 @@ app.post('/api/guilds/:id/suggestions/:suggId/review', requireAuth, requireGuild
   // Edit the embed via REST (best effort).
   if (suggestion.message_id) {
     try {
-      const { EmbedBuilder } = require('discord.js');
       const embed = suggUtils.suggestionEmbed(updated);
       await discordApi.patch(`/channels/${suggestion.suggestion_channel_id}/messages/${suggestion.message_id}`,
         { embeds: [embed.toJSON()], components: [] }, { headers: botHeaders() });
@@ -3567,8 +3558,6 @@ app.delete('/api/guilds/:id/scheduled/:msgId', requireAuth, requireGuildAccess, 
 // (written by the bot on every rotation), "rotate now" sets a flag the bot
 // checks each tick, and template edits are written to config.json — the
 // bot re-reads config.json from disk on every rotation tick.
-const ACTIVITY_TYPE_NAMES = ['Playing', 'Watching', 'Listening', 'Competing'];
-
 function parsePresenceTemplates(raw) {
   if (typeof raw !== 'string') return null;
   const lines = raw.split('\n').map((l) => l.trim()).filter(Boolean).slice(0, 20);
@@ -4083,6 +4072,7 @@ function transcriptLabelName(label, id) {
 // characters, collapse whitespace, cap at 32 characters. Falls back to
 // `fallback` (the numeric user ID) when nothing safe is left.
 function safeFilenamePart(name, fallback) {
+  // eslint-disable-next-line no-control-regex -- stripping control chars is the point
   let s = String(name || '').replace(/[<>:"/\\|?*\x00-\x1f\x7f]/g, '').replace(/\s+/g, ' ').trim().replace(/^[.\s]+/, '').replace(/[. ]+$/, '');
   if (!s) s = String(fallback || '');
   if (s.length > 32) s = s.slice(0, 32).trim().replace(/[. ]+$/, '');
@@ -4272,8 +4262,8 @@ app.get('/staff/antinuke', requireStaff, async (req, res) => {
 // could never match anything). Returns { error } or the cleaned values.
 async function validateAntinukeTargets(guildId, body) {
   const { logChannelId, whitelistRoles } = body || {};
-  let channels = [];
-  let roles = [];
+  let channels;
+  let roles;
   try {
     ({ channels, roles } = await guildChannelsRoles(guildId));
   } catch {
@@ -4383,7 +4373,7 @@ app.get('/api/guilds/:id/invites', requireAuth, requireGuildAccess, async (req, 
 });
 
 app.get('/staff/broadcast', requireOwner, async (req, res) => {
-  let guilds = [];
+  let guilds;
   try {
     const r = await discordApi.get('/users/@me/guilds', { headers: botHeaders() });
     guilds = r.data;
@@ -4400,7 +4390,7 @@ app.get('/staff/blacklist', requireStaff, async (req, res) => {
   const { guilds, users } = db.isEnabled() ? await blacklist.listBlacklists() : { guilds: [], users: [] };
   // Best-effort server names for guilds the bot is still in (a blacklisted
   // guild it already left won't resolve — the ID still shows).
-  let botGuilds = [];
+  let botGuilds;
   try {
     botGuilds = (await discordApi.get('/users/@me/guilds', { headers: botHeaders() })).data || [];
   } catch { botGuilds = []; }
@@ -4503,7 +4493,7 @@ app.post('/api/staff/broadcast', requireOwner, async (req, res) => {
 // staff APIs (requireStaff = owner + approved staff). Sends through the
 // dashboard's own axios client + bot token — no second bot client.
 app.get('/staff/embed-creator', requireStaff, async (req, res) => {
-  let guilds = [];
+  let guilds;
   try {
     const r = await discordApi.get('/users/@me/guilds', { headers: botHeaders() });
     guilds = r.data;

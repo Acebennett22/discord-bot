@@ -45,7 +45,7 @@ async function resolveGuildMemberLabels(guildId, ids, fetchMemberFn = fetchGuild
   const unique = [...new Set((ids || []).filter(Boolean).map(String))];
   const out = new Map();
   await Promise.all(unique.map(async (id) => {
-    let member = null;
+    let member;
     try { member = await fetchMemberFn(guildId, id); } catch { member = null; }
     const name = memberDisplayName(member);
     out.set(id, name ? `${name} (${id})` : `${id} (unknown user)`);
@@ -61,7 +61,7 @@ async function resolveUserLabels(ids, fetchUserFn = fetchUser) {
   const unique = [...new Set((ids || []).filter(Boolean).map(String))];
   const out = new Map();
   await Promise.all(unique.map(async (id) => {
-    let user = null;
+    let user;
     try { user = await fetchUserFn(id); } catch { user = null; }
     const name = displayName(user);
     out.set(id, name ? `${name} (${id})` : `${id} (unknown user)`);

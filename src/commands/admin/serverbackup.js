@@ -1,6 +1,6 @@
 const { SlashCommandBuilder, PermissionFlagsBits, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
 const { successEmbed, errorEmbed, infoEmbed } = require('../../utils/embeds');
-const { createBackup, listBackups, restoreBackup } = require('../../utils/serverBackup');
+const { createBackup, listBackups } = require('../../utils/serverBackup');
 const db = require('../../utils/database');
 
 module.exports = {

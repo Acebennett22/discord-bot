@@ -7,7 +7,7 @@
 // re-read so the tally rendered is fresh — two votes landing at the same
 // instant can't lose one the way read-modify-write could. Old reaction
 // polls keep working through pollReactions.js.
-const { Events, MessageFlags } = require('discord.js');
+const { Events } = require('discord.js');
 const { getPollByMessage, setVote, removeVote, refreshPollMessage } = require('../utils/polls');
 const { successEmbed, errorEmbed } = require('../utils/embeds');
 const errorLogger = require('../utils/errorLogger');

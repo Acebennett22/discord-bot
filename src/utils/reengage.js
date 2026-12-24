@@ -9,7 +9,7 @@
 // than N days ago are excluded. No message content is used — only
 // timestamps, so this does not need message-log data.
 const db = require('./database');
-const { getGuildSettings, setGuildSettings } = require('./guildSettings');
+const { getGuildSettings } = require('./guildSettings');
 const { infoEmbed } = require('./embeds');
 const errorLogger = require('./errorLogger');
 

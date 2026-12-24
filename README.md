@@ -81,6 +81,9 @@ discord-bot/
 ├── scripts/backup-db.js, restore-db.js # Daily MySQL backup + restore
 ├── sql/schema.sql + sql/premium.sql    # All MySQL tables (fresh install runs both)
 ├── tmp/verify-*.js                     # Historical per-release verification scripts
+├── tests/                              # node:test suite (npm test) — see Development
+├── .github/workflows/ci.yml            # CI: syntax, lint, tests, check-deploy, audit
+├── eslint.config.js / prettier.config.js # Lint (correctness) + format-on-save style
 └── src/
     ├── shardManager.js                 # Production entry (ShardingManager)
     ├── deploy-commands.js              # Global registration (guild only for dev)
@@ -104,6 +107,20 @@ discord-bot/
     │              musicQueue.js/youtube.js, tickets.js, leveling.js, economy.js, …
     └── data/      trivia.json, words.json (warns.json is runtime, gitignored)
 ```
+
+## Development
+
+```bash
+npm test              # node:test suite in tests/ — no token or DB needed
+npm run lint          # ESLint (flat config, eslint.config.js)
+npm run check-deploy  # consolidated payload vs Discord limits
+npm run check         # lint + tests + check-deploy
+npm run format -- src/utils/time.js   # Prettier, per file (see below)
+```
+
+- **Tests** (`tests/*.test.js`, Node's built-in runner, no framework) cover the consolidation catalog invariants (no doubled names, Discord caps, derived counts), parent→child command routing, `/help` group claims/pagination, feature-suggestion validation/vote logic, and the shared time helpers. They run on placeholder config: `tests/helpers/bootstrap.js` seeds `config.json` from `config.example.json` when missing and sets `ALLOW_PLACEHOLDER_CONFIG=1` (the same trick `check-deploy.js` uses), and nothing connects to MySQL. The historical per-release scripts in `tmp/verify-*.js` stay as an archive; their still-useful invariants live in `tests/` now, with counts derived instead of hardcoded.
+- **CI** (`.github/workflows/ci.yml`) runs on every push/PR: Node 22, `npm ci`, syntax check, lint, tests, check-deploy, and a non-blocking `npm audit` (visible in the log, not a merge gate — audit fixes land as deliberate bundles).
+- **Lint/format:** ESLint is correctness-only (`@eslint/js` recommended + `no-eval`; the one deliberate eval is owner-only `/owner eval` with a disable comment). Prettier (`prettier.config.js`: single quotes, semicolons, 2-space, trailing commas) matches the existing style, but the repo was **not** mass-reformatted — enable format-on-save in your editor (VS Code: Prettier extension + `"editor.formatOnSave": true`) or run `npm run format -- <files you touched>`, so diffs stay reviewable. ESLint/Prettier are devDependencies; `npm ci` on the server still installs them unless `--omit=dev` is passed, which is harmless either way.
 
 ## Setup
 

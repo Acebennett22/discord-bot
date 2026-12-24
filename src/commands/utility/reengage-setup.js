@@ -2,7 +2,6 @@ const { SlashCommandBuilder, PermissionFlagsBits } = require('discord.js');
 const { successEmbed, errorEmbed, infoEmbed } = require('../../utils/embeds');
 const db = require('../../utils/database');
 const { getGuildSettings, setGuildSettings } = require('../../utils/guildSettings');
-const reengage = require('../../utils/reengage');
 const { ephemeralReplies } = require('../../utils/ephemeral');
 
 module.exports = {

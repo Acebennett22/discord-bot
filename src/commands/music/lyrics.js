@@ -1,5 +1,5 @@
 const { SlashCommandBuilder } = require('discord.js');
-const { successEmbed, errorEmbed, infoEmbed } = require('../../utils/embeds');
+const { errorEmbed, infoEmbed } = require('../../utils/embeds');
 const { getQueue } = require('../../utils/musicQueue');
 const { fetchLyrics, splitArtistTitle } = require('../../utils/lyrics');
 const { requireDJ } = require('../../utils/djCheck');
@@ -13,8 +13,8 @@ module.exports = {
   async execute(interaction) {
     const ephemeral = await ephemeralReplies(interaction.guildId);
     if (!(await requireDJ(interaction, 'lyrics'))) return;
-    let artist = null;
-    let title = null;
+    let artist;
+    let title;
     const named = interaction.options.getString('song');
     if (named) {
       const split = splitArtistTitle(named);

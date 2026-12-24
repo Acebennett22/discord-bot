@@ -123,7 +123,7 @@ async function setIdentity(guildId, patch, { rest } = {}) {
     try {
       await rest.patch(`/guilds/${guildId}/members/@me`, { nick: nickname });
     } catch (err) {
-      throw new Error(describeRestError(err));
+      throw new Error(describeRestError(err), { cause: err });
     }
     const row = await getIdentity(guildId);
     if (nickname != null) {
@@ -153,12 +153,12 @@ async function uploadAvatar(guildId, buffer, { rest } = {}) {
   requireRest(rest);
   const mime = ext === 'jpg' ? 'image/jpeg' : `image/${ext}`;
   const dataUri = `data:${mime};base64,${buffer.toString('base64')}`;
-  let member = null;
+  let member;
   try {
     const res = await rest.patch(`/guilds/${guildId}/members/@me`, { avatar: dataUri });
     member = res?.data || null;
   } catch (err) {
-    throw new Error(describeRestError(err));
+    throw new Error(describeRestError(err), { cause: err });
   }
   let warning = null;
   try {
@@ -178,12 +178,12 @@ async function uploadAvatar(guildId, buffer, { rest } = {}) {
 // The nickname is untouched. Returns { avatarUrl } (the global picture).
 async function resetAvatar(guildId, { rest } = {}) {
   requireRest(rest);
-  let member = null;
+  let member;
   try {
     const res = await rest.patch(`/guilds/${guildId}/members/@me`, { avatar: null });
     member = res?.data || null;
   } catch (err) {
-    throw new Error(describeRestError(err));
+    throw new Error(describeRestError(err), { cause: err });
   }
   await clearAvatarPathRow(guildId);
   const avatarUrl = member?.user?.id && member?.user?.avatar

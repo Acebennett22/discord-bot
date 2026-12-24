@@ -16,7 +16,6 @@ module.exports = {
     if (!next) {
       return interaction.reply({ephemeral, embeds: [infoEmbed('🎉 Milestones', `**${memberCount}** members — every milestone on the list has been hit!`)] });
     }
-    const prev = next === 100 ? 0 : next - 1;
     return interaction.reply({ephemeral, embeds: [infoEmbed('🎉 Next milestone',
       `**${memberCount} / ${next}** members\n${progressBar(memberCount, next)} — **${next - memberCount}** more to go!\n\nWhen the server hits ${next} members, the member who triggers it earns a **100 coin** bonus.`)] });
   },

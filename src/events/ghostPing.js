@@ -5,7 +5,6 @@
 // documented approach. Content is redacted the same way the modlog does
 // (token/password patterns). Rate limit: max 1 callout per user per minute.
 const { Events } = require('discord.js');
-const db = require('../utils/database');
 const { getGuildSettings } = require('../utils/guildSettings');
 const { errorEmbed } = require('../utils/embeds');
 

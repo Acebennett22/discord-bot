@@ -168,7 +168,7 @@ async function handleVoiceState(oldState, newState) {
   // --- Joined a hub channel: make a personal channel in that hub's category. ---
   const joinedId = newState.channelId;
   if (!joinedId) return;
-  let parentId = null;
+  let parentId;
   let hubRow = null; // 2.1.6: the hub row, for its name template (null = default).
   if (db.isEnabled()) {
     const hubs = await listHubs(guild.id);
@@ -190,7 +190,7 @@ async function handleVoiceState(oldState, newState) {
   }
   const member = newState.member;
   if (!member) return;
-  let channel = null;
+  let channel;
   try {
     channel = await guild.channels.create({
       name: tempChannelName(member, hubRow?.name_template || null),

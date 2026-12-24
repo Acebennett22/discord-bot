@@ -1,5 +1,5 @@
 // Event RSVP buttons — customId event:<status>:<eventId>.
-const { MessageFlags, Events } = require('discord.js');
+const { Events } = require('discord.js');
 const { errorEmbed, infoEmbed } = require('../utils/embeds');
 const events = require('../utils/scheduledEvents');
 const { ephemeralReplies } = require('../utils/ephemeral');

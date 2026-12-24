@@ -1,8 +1,7 @@
 const { SlashCommandBuilder } = require('discord.js');
-const { successEmbed, errorEmbed, infoEmbed } = require('../../utils/embeds');
+const { successEmbed, errorEmbed } = require('../../utils/embeds');
 const db = require('../../utils/database');
-const { getPremiumSettings } = require('../../utils/premiumSettings');
-const { listJobs, getJobByName, getUserJob, buyJob, setUserJob } = require('../../utils/workJobs');
+const { listJobs, getJobByName, buyJob, setUserJob } = require('../../utils/workJobs');
 const { getRank } = require('../../utils/leveling');
 const { ephemeralReplies } = require('../../utils/ephemeral');
 

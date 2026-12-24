@@ -4,7 +4,7 @@
 // silently and log it.
 const { ActionRowBuilder, ButtonBuilder, ButtonStyle, ModalBuilder, TextInputBuilder, TextInputStyle } = require('discord.js');
 const db = require('./database');
-const { infoEmbed, successEmbed } = require('./embeds');
+const { infoEmbed } = require('./embeds');
 const errorLogger = require('./errorLogger');
 
 const STARS = ['⭐', '⭐⭐', '⭐⭐⭐', '⭐⭐⭐⭐', '⭐⭐⭐⭐⭐'];

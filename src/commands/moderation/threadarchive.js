@@ -4,8 +4,6 @@ const { setGuildSettings, getGuildSettings } = require('../../utils/guildSetting
 const db = require('../../utils/database');
 const { ephemeralReplies } = require('../../utils/ephemeral');
 
-const PRESETS = { '1h': 60, '6h': 360, '24h': 1440, '3d': 4320, '7d': 10080 };
-
 module.exports = {
   data: new SlashCommandBuilder()
     .setName('threadarchive')

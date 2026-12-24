@@ -82,7 +82,7 @@ async function handleMessage(message) {
   }
 
   await deleteStickyMessage(channel, row.message_id);
-  let sent = null;
+  let sent;
   try {
     sent = await channel.send({ content: row.content });
   } catch (err) {

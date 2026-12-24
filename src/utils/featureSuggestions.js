@@ -125,6 +125,13 @@ function featureComponents(s) {
   return VOTABLE_STATUSES.has(s.status) ? [featureVoteRow(s.id)] : [];
 }
 
+// The vote transition, pure so it is unit-testable without MySQL:
+// voting the same way again removes the vote (toggle -> null), voting
+// the other way (or first time) sets it.
+function nextVote(existingVote, vote) {
+  return existingVote === vote ? null : vote;
+}
+
 // One vote per user; voting the same way again removes the vote
 // (toggle), voting the other way switches it. voterId is a Discord id
 // or local:<id>. Counts are recalculated from the votes table.
@@ -139,13 +146,12 @@ async function castFeatureVote(suggestionId, voterId, vote) {
     'SELECT vote FROM feature_suggestion_votes WHERE suggestion_id = ? AND user_id = ?',
     [suggestionId, voterId],
   );
-  let myVote = vote;
-  if (existing?.length && existing[0].vote === vote) {
+  const myVote = nextVote(existing?.[0]?.vote ?? null, vote);
+  if (myVote === null) {
     await db.query(
       'DELETE FROM feature_suggestion_votes WHERE suggestion_id = ? AND user_id = ?',
       [suggestionId, voterId],
     );
-    myVote = null;
   } else {
     await db.query(
       `INSERT INTO feature_suggestion_votes (suggestion_id, user_id, vote) VALUES (?, ?, ?)
@@ -196,6 +202,7 @@ module.exports = {
   featureEmbed,
   featureVoteRow,
   featureComponents,
+  nextVote,
   castFeatureVote,
   syncFeatureEmbed,
 };

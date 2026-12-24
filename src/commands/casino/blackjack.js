@@ -4,7 +4,6 @@ const db = require('../../utils/database');
 const casino = require('../../utils/casino');
 const { createGame, endGame, dealerPlay } = require('../../utils/blackjack');
 const { handValue, formatHand } = require('../../utils/casino');
-const { getPremiumSettings } = require('../../utils/premiumSettings');
 
 function buttons(gameId, disabled) {
   return [new ActionRowBuilder().addComponents(

@@ -1,5 +1,5 @@
 const { SlashCommandBuilder } = require('discord.js');
-const { successEmbed, errorEmbed, statsEmbed } = require('../../utils/embeds');
+const { errorEmbed, statsEmbed } = require('../../utils/embeds');
 const db = require('../../utils/database');
 const casino = require('../../utils/casino');
 const { getPremiumSettings } = require('../../utils/premiumSettings');

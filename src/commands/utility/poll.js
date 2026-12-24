@@ -48,7 +48,7 @@ module.exports = {
         await sent.react(NUMBER_EMOJIS[i]).catch(() => {});
       }
     }
-    const result = await db.query(
+    await db.query(
       'INSERT INTO polls (guild_id, message_id, channel_id, question, options, votes, ends_at, created_by, buttons) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
       [interaction.guildId, sent.id, interaction.channelId, question, JSON.stringify(options), '{}', endsAt, interaction.user.id, useButtons ? 1 : 0],
     );

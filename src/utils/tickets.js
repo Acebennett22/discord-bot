@@ -7,7 +7,6 @@ const {
   ChannelType, PermissionsBitField,
 } = require('discord.js');
 const db = require('./database');
-const { getGuildSettings } = require('./guildSettings');
 const { resolveLogChannel } = require('./logChannels');
 const { generateTranscript } = require('./transcript');
 const { infoEmbed, successEmbed } = require('./embeds');
@@ -231,7 +230,6 @@ async function createTicketChannel(guild, creator, subject, settings, opts = {})
 }
 
 async function closeTicket(interaction, channel, ticket, reason, closedBy) {
-  const settings = await getGuildSettings(channel.guildId);
   // 2.0.0 (M-07): claim the close atomically FIRST — exactly one close
   // wins even when two closes race (button + slash, double-click). A
   // second close is a no-op: no second transcript, log message, DM,

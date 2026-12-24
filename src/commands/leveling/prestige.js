@@ -1,6 +1,6 @@
 const { SlashCommandBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
 const { getMaxLevel, getUserPrestige, levelForXp } = require('../../utils/leveling');
-const { successEmbed, errorEmbed, infoEmbed } = require('../../utils/embeds');
+const { errorEmbed, infoEmbed } = require('../../utils/embeds');
 const db = require('../../utils/database');
 const { ephemeralReplies } = require('../../utils/ephemeral');
 const { isOwner } = require('../../utils/ownerCheck');

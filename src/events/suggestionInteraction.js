@@ -1,6 +1,6 @@
 // Handles suggestion flows: /suggest modal submit, 👍/👎 vote buttons,
 // and Approve / Deny / Mark implemented review buttons.
-const { MessageFlags, Events } = require('discord.js');
+const { Events } = require('discord.js');
 const sugg = require('../utils/suggestions');
 const { getGuildSettings } = require('../utils/guildSettings');
 const { successEmbed, errorEmbed } = require('../utils/embeds');

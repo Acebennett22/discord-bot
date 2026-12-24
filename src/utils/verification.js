@@ -5,7 +5,7 @@
 //    captcha; honest about it in the README). Answer right -> role granted.
 // Challenges live in memory (5-minute expiry); the grant itself is logged
 // to MySQL (verification_logs).
-const { MessageFlags, ActionRowBuilder, ButtonBuilder, ButtonStyle, ModalBuilder, TextInputBuilder, TextInputStyle } = require('discord.js');
+const { ActionRowBuilder, ButtonBuilder, ButtonStyle, ModalBuilder, TextInputBuilder, TextInputStyle } = require('discord.js');
 const db = require('./database');
 const { getGuildSettings } = require('./guildSettings');
 const { errorEmbed, successEmbed } = require('./embeds');

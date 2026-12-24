@@ -5,7 +5,7 @@
 // limit. Only the channel's current owner can use it — ownership is
 // read from the live temp_channels row both times, so a /tempvc claim
 // transfers the button too. Non-owners get an ephemeral denial.
-const { Events, MessageFlags, ModalBuilder, TextInputBuilder, TextInputStyle, ActionRowBuilder } = require('discord.js');
+const { Events, ModalBuilder, TextInputBuilder, TextInputStyle, ActionRowBuilder } = require('discord.js');
 const { successEmbed, errorEmbed } = require('../utils/embeds');
 const { isTempChannel } = require('../utils/tempvc');
 const errorLogger = require('../utils/errorLogger');

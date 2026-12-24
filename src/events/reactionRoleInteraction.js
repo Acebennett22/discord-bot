@@ -5,19 +5,11 @@
 // are checked before granting — a member who misses one gets an ephemeral
 // embed naming exactly what they missed. Removing a role never checks
 // requirements.
-const { MessageFlags, Events } = require('discord.js');
+const { Events } = require('discord.js');
 const { getMappings, isMessageEnabled, exclusiveRemovals } = require('../utils/reactionRoles');
 const { successEmbed, errorEmbed } = require('../utils/embeds');
 const { getRank } = require('../utils/leveling');
 const { ephemeralReplies } = require('../utils/ephemeral');
-
-function requirementSummary(mapping) {
-  const reqs = [];
-  if (mapping.required_role_id) reqs.push(`the <@&${mapping.required_role_id}> role`);
-  if (mapping.min_days_in_server !== null && mapping.min_days_in_server !== undefined) reqs.push(`${mapping.min_days_in_server}+ days in the server`);
-  if (mapping.min_level !== null && mapping.min_level !== undefined) reqs.push(`leveling level ${mapping.min_level}+`);
-  return reqs;
-}
 
 async function checkRequirements(interaction, mapping) {
   const missed = [];

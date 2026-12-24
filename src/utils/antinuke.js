@@ -180,7 +180,7 @@ async function takeAction(guild, user, action) {
     return { acted: false, reason: `Target holds Administrator — anti-nuke only acts on administrators at ${thresholdFor(settings, member)}+ destructive actions in 60s (currently ${count}).` };
   }
   const reason = `Anti-nuke: ${count} destructive actions in 60s (threshold ${thresholdFor(settings, member)})`;
-  let detail = '';
+  let detail;
   try {
     if (chosen === 'ban') {
       if (!member.bannable) return { acted: false, reason: 'Cannot ban: bot role is below the target or lacks Ban Members.' };

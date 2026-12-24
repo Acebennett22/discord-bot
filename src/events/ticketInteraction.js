@@ -1,9 +1,6 @@
 // Handles ticket buttons + modals (separate listener from interactionCreate,
 // which only handles slash commands).
-const {
-  Events, MessageFlags, ModalBuilder, TextInputBuilder, TextInputStyle, ActionRowBuilder,
-  PermissionsBitField,
-} = require('discord.js');
+const { Events, ModalBuilder, TextInputBuilder, TextInputStyle, ActionRowBuilder } = require('discord.js');
 const tickets = require('../utils/tickets');
 const { getGuildSettings } = require('../utils/guildSettings');
 const { successEmbed, errorEmbed, infoEmbed } = require('../utils/embeds');

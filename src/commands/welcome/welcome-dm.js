@@ -1,6 +1,6 @@
 const { SlashCommandBuilder, PermissionFlagsBits } = require('discord.js');
 const { successEmbed, errorEmbed, infoEmbed } = require('../../utils/embeds');
-const { getGuildSettings, setGuildSettings } = require('../../utils/guildSettings');
+const { setGuildSettings } = require('../../utils/guildSettings');
 const { formatMessage } = require('../../utils/welcome');
 const { ephemeralReplies } = require('../../utils/ephemeral');
 
@@ -23,7 +23,7 @@ module.exports = {
     const sub = interaction.options.getSubcommand();
     if (sub === 'set') {
       const message = interaction.options.getString('message');
-      const { saved, settings } = await setGuildSettings(interaction.guildId, { welcomeDmMessage: message, welcomeDmEnabled: true });
+      const { saved } = await setGuildSettings(interaction.guildId, { welcomeDmMessage: message, welcomeDmEnabled: true });
       const preview = formatMessage(message, {
         id: interaction.user.id, user: interaction.user, guild: interaction.guild,
       });

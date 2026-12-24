@@ -3,7 +3,7 @@
 // if DMs are closed) and a "starting now" post in the channel.
 const { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder } = require('discord.js');
 const db = require('./database');
-const { infoEmbed, successEmbed } = require('./embeds');
+const { infoEmbed } = require('./embeds');
 const errorLogger = require('./errorLogger');
 
 const RSVP_LABELS = { going: '✅ Going', maybe: '🤔 Maybe', not_going: "❌ Can't go" };
@@ -95,7 +95,6 @@ function startEventChecker(client) {
   const tick = async () => {
     if (!db.isEnabled()) return;
     try {
-      const now = new Date();
       // 1-hour reminders (once per event).
       const due = await db.query(
         "SELECT * FROM scheduled_events WHERE status = 'upcoming' AND reminded = 0 AND starts_at <= DATE_ADD(NOW(), INTERVAL 1 HOUR) AND starts_at > NOW()",

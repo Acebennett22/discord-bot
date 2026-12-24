@@ -1,6 +1,6 @@
 const { SlashCommandBuilder, PermissionFlagsBits } = require('discord.js');
-const { successEmbed, errorEmbed, infoEmbed } = require('../../utils/embeds');
-const { getGuildSettings, setGuildSettings } = require('../../utils/guildSettings');
+const { successEmbed } = require('../../utils/embeds');
+const { setGuildSettings } = require('../../utils/guildSettings');
 const { ephemeralReplies } = require('../../utils/ephemeral');
 
 module.exports = {
@@ -14,7 +14,6 @@ module.exports = {
     const ephemeral = await ephemeralReplies(interaction.guildId);
     const enabled = interaction.options.getBoolean('enabled');
     const days = interaction.options.getInteger('days');
-    const current = await getGuildSettings(interaction.guildId);
     const patch = {};
     if (enabled !== null) patch.newMemberLinkEnabled = enabled;
     if (days !== null) patch.newMemberLinkDays = days;

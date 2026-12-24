@@ -40,7 +40,7 @@ module.exports = {
     const emoji = settings.economyCurrencyEmoji || '🪙';
     const cname = settings.economyCurrencyName || 'coins';
     let lootLine = '';
-    let coinsWon = 0;
+    let coinsWon;
     if (entry.kind === 'coins') {
       coinsWon = randInt(entry.min ?? 0, entry.max ?? entry.min ?? 0);
       await addCoins(interaction.guildId, interaction.user.id, coinsWon, 'crate_open', `Opened ${item.name} (#${item.id}): ${coinsWon} coins`);

@@ -12,7 +12,7 @@
 // buttons attached) — including a pre-2.0.1 button poll with timestamps,
 // which switches on any edit. Only the poll creator or a member with
 // Manage Messages may use it.
-const { SlashCommandBuilder, MessageFlags } = require('discord.js');
+const { SlashCommandBuilder } = require('discord.js');
 const db = require('../../utils/database');
 const { errorEmbed, successEmbed } = require('../../utils/embeds');
 const { desiredPollButtons, renderPollMessage } = require('../../utils/polls');

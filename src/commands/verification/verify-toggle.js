@@ -1,4 +1,4 @@
-const { MessageFlags, SlashCommandBuilder, PermissionFlagsBits } = require('discord.js');
+const { SlashCommandBuilder, PermissionFlagsBits } = require('discord.js');
 const { successEmbed } = require('../../utils/embeds');
 const { setGuildSettings, getGuildSettings } = require('../../utils/guildSettings');
 const { ephemeralReplies } = require('../../utils/ephemeral');

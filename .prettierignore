@@ -1,0 +1,10 @@
+# Never mass-format these: historical verify scripts, generated/vendored
+# output, and the hand-maintained changelog/readme tables.
+node_modules/
+tmp/
+backups/
+logs/
+transcripts/
+CHANGELOG.md
+package-lock.json
+config.json

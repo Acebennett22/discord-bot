@@ -7,7 +7,7 @@ const { ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
 const db = require('./database');
 const { parseJsonArray } = require('./jsonColumns');
 const triviaBank = require('../data/trivia.json');
-const { infoEmbed, successEmbed } = require('./embeds');
+const { infoEmbed } = require('./embeds');
 const { addCoins } = require('./economy');
 const errorLogger = require('./errorLogger');
 

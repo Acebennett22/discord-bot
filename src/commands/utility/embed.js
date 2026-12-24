@@ -1,5 +1,5 @@
 const { SlashCommandBuilder, PermissionFlagsBits, ModalBuilder, TextInputBuilder, TextInputStyle, ActionRowBuilder } = require('discord.js');
-const { successEmbed, errorEmbed, infoEmbed } = require('../../utils/embeds');
+const { errorEmbed, infoEmbed } = require('../../utils/embeds');
 const db = require('../../utils/database');
 const { parseJsonObject } = require('../../utils/jsonColumns');
 const customEmbeds = require('../../utils/customEmbeds');

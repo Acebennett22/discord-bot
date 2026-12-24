@@ -1,5 +1,5 @@
 // Wordle modal + Guess button — customId 'wordle:guess'.
-const { MessageFlags, Events } = require('discord.js');
+const { Events } = require('discord.js');
 const { errorEmbed, infoEmbed, successEmbed } = require('../utils/embeds');
 const wordle = require('../utils/wordle');
 const wordleCmd = require('../commands/fun/wordle');

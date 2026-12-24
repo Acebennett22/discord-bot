@@ -1,6 +1,6 @@
-const { MessageFlags, SlashCommandBuilder } = require('discord.js');
+const { SlashCommandBuilder } = require('discord.js');
 const { requireOwner } = require('../../utils/ownerCheck');
-const { successEmbed, errorEmbed, statsEmbed } = require('../../utils/embeds');
+const { successEmbed, statsEmbed } = require('../../utils/embeds');
 const presence = require('../../utils/presence');
 const { ephemeralReplies } = require('../../utils/ephemeral');
 

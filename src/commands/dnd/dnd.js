@@ -163,7 +163,7 @@ module.exports = {
       }
       const sheet = await getCharacter(interaction.guildId, interaction.user.id);
       let modifier = 0;
-      let breakdown = '';
+      let breakdown;
       if (sheet) {
         const abilityMod = abilityModifier(sheet[parsed.ability]);
         if (parsed.kind === 'skill') {

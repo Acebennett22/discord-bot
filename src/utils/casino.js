@@ -6,7 +6,6 @@
 // credit the return on a win (logged as casino_win) or refund the stake
 // on a push (logged as casino_push). A 5s per-user cooldown (in-memory)
 // stops game spam; it only delays, never bans.
-const db = require('./database');
 const { getBalance, addCoins } = require('./economy');
 const config = require('./config');
 const { isOwner } = require('./ownerCheck');

@@ -1,5 +1,5 @@
 const { SlashCommandBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, ModalBuilder, TextInputBuilder, TextInputStyle } = require('discord.js');
-const { successEmbed, errorEmbed, infoEmbed } = require('../../utils/embeds');
+const { errorEmbed, infoEmbed } = require('../../utils/embeds');
 const db = require('../../utils/database');
 const wordle = require('../../utils/wordle');
 const { ephemeralReplies } = require('../../utils/ephemeral');

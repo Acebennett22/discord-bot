@@ -1,8 +1,7 @@
-const { MessageFlags, SlashCommandBuilder, PermissionFlagsBits, ChannelType } = require('discord.js');
+const { SlashCommandBuilder, PermissionFlagsBits, ChannelType } = require('discord.js');
 const { successEmbed, errorEmbed } = require('../../utils/embeds');
-const { setGuildSettings, getGuildSettings } = require('../../utils/guildSettings');
+const { setGuildSettings } = require('../../utils/guildSettings');
 const { verifyPanelComponents } = require('../../utils/verification');
-const db = require('../../utils/database');
 const { ephemeralReplies } = require('../../utils/ephemeral');
 
 module.exports = {
@@ -21,9 +20,8 @@ module.exports = {
     const channel = interaction.options.getChannel('channel');
     const role = interaction.options.getRole('role');
     const mode = interaction.options.getString('mode') || 'button';
-    const settings = await getGuildSettings(interaction.guildId);
     // Post (or re-post) the verify panel in the channel.
-    let panelMessageId = settings.verificationPanelMessageId || '';
+    let panelMessageId;
     const panelText = mode === 'captcha'
       ? '✅ **Verify to join the conversation**\nClick **Verify** below and answer a quick math question to prove you\'re human.'
       : '✅ **Verify to join the conversation**\nClick **Verify** below to get access to the server.';

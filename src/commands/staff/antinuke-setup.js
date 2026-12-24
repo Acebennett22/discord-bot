@@ -1,6 +1,5 @@
 const { SlashCommandBuilder, PermissionFlagsBits } = require('discord.js');
 const { successEmbed, errorEmbed, infoEmbed } = require('../../utils/embeds');
-const db = require('../../utils/database');
 const { getGuildSettings, setGuildSettings } = require('../../utils/guildSettings');
 const { parseWhitelist, adminThreshold } = require('../../utils/antinuke');
 const { resolveLogChannel } = require('../../utils/logChannels');

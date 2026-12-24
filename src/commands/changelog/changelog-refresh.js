@@ -9,7 +9,7 @@
 // 2.0.4: optional `version` posts THAT version's entry instead (the way
 // to post an already-skipped version, e.g. 2.0.2 after 2.0.3 already
 // posted). An unknown version replies ephemerally and posts nothing.
-const { SlashCommandBuilder, MessageFlags, PermissionFlagsBits } = require('discord.js');
+const { SlashCommandBuilder, PermissionFlagsBits } = require('discord.js');
 const { errorEmbed, successEmbed } = require('../../utils/embeds');
 const { refreshChangelogForGuild } = require('../../utils/changelogPoster');
 const { ephemeralReplies } = require('../../utils/ephemeral');

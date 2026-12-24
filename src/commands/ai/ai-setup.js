@@ -1,5 +1,5 @@
 const { SlashCommandBuilder, PermissionFlagsBits } = require('discord.js');
-const { successEmbed, errorEmbed } = require('../../utils/embeds');
+const { successEmbed } = require('../../utils/embeds');
 const { setGuildSettings, getGuildSettings } = require('../../utils/guildSettings');
 const { isAiConfigured } = require('../../utils/ai');
 const { ephemeralReplies } = require('../../utils/ephemeral');

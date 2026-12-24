@@ -1,4 +1,4 @@
-const { MessageFlags, SlashCommandBuilder } = require('discord.js');
+const { SlashCommandBuilder } = require('discord.js');
 const { requireOwner } = require('../../utils/ownerCheck');
 const { infoEmbed } = require('../../utils/embeds');
 const { detectProcessManager } = require('../../utils/processManager');

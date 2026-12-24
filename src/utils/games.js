@@ -100,7 +100,7 @@ async function handleGameMessage(message) {
     await message.react('⏳').catch(() => {});
     return;
   }
-  let words = [];
+  let words;
   try { words = JSON.parse(sent.words || '[]'); } catch { words = []; }
   words.push(word);
   const done = /[.!?]$/.test(word);

@@ -1,5 +1,5 @@
 // Daily trivia button answers — customId dtrivia:<guildId>:<date>:<optionIdx>
-const { MessageFlags, Events } = require('discord.js');
+const { Events } = require('discord.js');
 const { infoEmbed, errorEmbed, successEmbed } = require('../utils/embeds');
 const { answerDaily } = require('../utils/dailyTrivia');
 const { ephemeralReplies } = require('../utils/ephemeral');

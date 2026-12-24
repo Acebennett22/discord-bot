@@ -1,10 +1,9 @@
 // Handles application flows: /apply select menu + modals, form-creation modal,
 // and Accept/Deny review buttons in the review channel.
-const { MessageFlags, Events, ModalBuilder, TextInputBuilder, TextInputStyle, ActionRowBuilder } = require('discord.js');
+const { Events, ModalBuilder, TextInputBuilder, TextInputStyle, ActionRowBuilder } = require('discord.js');
 const apps = require('../utils/applications');
 const { getGuildSettings } = require('../utils/guildSettings');
 const { successEmbed, errorEmbed } = require('../utils/embeds');
-const db = require('../utils/database');
 
 function textRow(id, label, required = true) {
   return new ActionRowBuilder().addComponents(

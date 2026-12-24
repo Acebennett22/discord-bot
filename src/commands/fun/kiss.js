@@ -3,7 +3,6 @@
 // never a crash.
 const { SlashCommandBuilder } = require('discord.js');
 const { infoEmbed, errorEmbed } = require('../../utils/embeds');
-const { ephemeralReplies } = require('../../utils/ephemeral');
 
 async function fetchNekosGif(action) {
   const controller = new AbortController();
@@ -27,7 +26,6 @@ module.exports = {
     .addUserOption((o) => o.setName('user').setDescription('Who to kiss').setRequired(true))
     .addStringOption((o) => o.setName('message').setDescription('An optional message to include').setMaxLength(200)),
   async execute(interaction) {
-    const ephemeral = await ephemeralReplies(interaction.guildId);
     const target = interaction.options.getUser('user');
     const message = interaction.options.getString('message');
     await interaction.deferReply().catch(() => {});

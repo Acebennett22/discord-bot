@@ -129,14 +129,14 @@ async function getPollByMessage(messageId) {
 async function setVote(poll, userId, idx) {
   await db.query(
     'UPDATE polls SET votes = JSON_SET(COALESCE(votes, ?), ?, ?) WHERE id = ?',
-    ['{}', `$.\"${userId}\"`, idx, poll.id],
+    ['{}', `$."${userId}"`, idx, poll.id],
   );
 }
 
 async function removeVote(poll, userId) {
   await db.query(
     'UPDATE polls SET votes = JSON_REMOVE(COALESCE(votes, ?), ?) WHERE id = ?',
-    ['{}', `$.\"${userId}\"`, poll.id],
+    ['{}', `$."${userId}"`, poll.id],
   );
 }
 

@@ -51,7 +51,7 @@ async function getUserPrestige(userId, guildId) {
 async function doPrestige(userId, guildId) {
   if (!db.isEnabled()) return { ok: false, reason: 'db' };
   const maxLevel = getMaxLevel();
-  let row = null;
+  let row;
   try {
     const rows = await db.query('SELECT xp, level, prestige FROM user_levels WHERE user_id = ? AND guild_id = ?', [userId, guildId]);
     row = rows?.[0] || null;
@@ -123,7 +123,7 @@ async function awardXp(message) {
   // value, and add the XP in the same transaction — two messages in
   // quick succession can no longer read the same old XP (losing one
   // message's XP) or both pass the cooldown check.
-  let awarded = null;
+  let awarded;
   try {
     awarded = await db.withTransaction(async (q) => {
       const [prev] = await q('SELECT xp, level, last_xp_at FROM user_levels WHERE user_id = ? AND guild_id = ? FOR UPDATE', [message.author.id, message.guildId]);
@@ -219,7 +219,7 @@ async function awardVoiceXp(guild, member, minutes) {
   if (gained <= 0) return null;
   const boost = await getActiveBoost(guild.id).catch(() => null);
   const finalGained = boost ? Math.round(gained * parseFloat(boost.multiplier)) : gained;
-  let awarded = null;
+  let awarded;
   try {
     awarded = await db.withTransaction(async (q) => {
       const [prev] = await q('SELECT xp, level FROM user_levels WHERE user_id = ? AND guild_id = ? FOR UPDATE', [member.id, guild.id]);

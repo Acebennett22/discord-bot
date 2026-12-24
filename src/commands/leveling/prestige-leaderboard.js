@@ -1,6 +1,6 @@
 const { SlashCommandBuilder } = require('discord.js');
 const { getPrestigeLeaderboard, prestigeMultiplier } = require('../../utils/leveling');
-const { infoEmbed, errorEmbed } = require('../../utils/embeds');
+const { infoEmbed } = require('../../utils/embeds');
 const { ephemeralReplies } = require('../../utils/ephemeral');
 
 module.exports = {

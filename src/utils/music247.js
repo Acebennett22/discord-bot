@@ -15,7 +15,6 @@
 const { getVoiceConnection } = require('@discordjs/voice');
 const db = require('./database');
 const { getGuildSettings } = require('./guildSettings');
-const { infoEmbed } = require('./embeds');
 const errorLogger = require('./errorLogger');
 
 const rejoining = new Set(); // guildIds with a rejoin already scheduled

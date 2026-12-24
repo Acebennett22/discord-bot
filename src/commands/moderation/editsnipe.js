@@ -1,4 +1,4 @@
-const { SlashCommandBuilder, MessageFlags } = require('discord.js');
+const { SlashCommandBuilder } = require('discord.js');
 const { errorEmbed, infoEmbed } = require('../../utils/embeds');
 const snipe = require('../../utils/snipe');
 // 2.0.0 (M-23): edited content may hold a token/password — redact it

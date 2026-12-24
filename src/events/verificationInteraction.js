@@ -1,5 +1,5 @@
 // Verification gate interactions: the Verify button and the captcha modal.
-const { MessageFlags, Events } = require('discord.js');
+const { Events } = require('discord.js');
 const { getGuildSettings } = require('../utils/guildSettings');
 const { grantVerification, openCaptchaModal, answerCaptcha } = require('../utils/verification');
 const { errorEmbed, successEmbed } = require('../utils/embeds');

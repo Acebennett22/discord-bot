@@ -13,7 +13,6 @@ module.exports = {
     if (!interaction.guild) return interaction.reply({ephemeral, embeds: [errorEmbed('Server only', 'Economy only works in a server.')] });
     if (!db.isEnabled()) return interaction.reply({ephemeral, embeds: [errorEmbed('Economy offline', 'The database is not connected, so the leaderboard is unavailable right now.')] });
     const settings = await getPremiumSettings(interaction.guildId);
-    const emoji = settings.economyCurrencyEmoji || '🪙';
     const name = settings.economyCurrencyName || 'coins';
     const rows = await db.query('SELECT user_id, balance, bank FROM economy_users WHERE guild_id = ? ORDER BY (balance + bank) DESC LIMIT 10', [interaction.guildId]) || [];
     if (!rows.length) return interaction.reply({ephemeral, embeds: [statsEmbed('💰 Richest members', 'Nobody has earned any coins yet — try /economy daily or /economy work!')] });

@@ -2,7 +2,7 @@
 // Requirements (required role / min days / min leveling level) are checked
 // first — a member who misses one gets an ephemeral message naming exactly
 // what they missed, and is not entered.
-const { MessageFlags, Events } = require('discord.js');
+const { Events } = require('discord.js');
 const db = require('../utils/database');
 const { successEmbed, errorEmbed, infoEmbed } = require('../utils/embeds');
 const { getRank } = require('../utils/leveling');

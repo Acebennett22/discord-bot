@@ -1,6 +1,6 @@
 // Role menu select — customId rolemenu:<menuId>. Selecting an option
 // toggles that role; requirements (1.2.6) are checked before granting.
-const { MessageFlags, Events } = require('discord.js');
+const { Events } = require('discord.js');
 const { successEmbed, errorEmbed } = require('../utils/embeds');
 const { getMenuItems, checkItemRequirements } = require('../utils/roleMenus');
 const { ephemeralReplies } = require('../utils/ephemeral');

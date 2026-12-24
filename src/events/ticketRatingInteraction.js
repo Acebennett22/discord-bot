@@ -1,6 +1,6 @@
 // Ticket rating buttons + comment modal — customIds trating:<ticketId>:<stars>,
 // trating-addcomment:<ticketId>:<stars>, trating-comment:<ticketId>:<stars>.
-const { MessageFlags, Events } = require('discord.js');
+const { Events } = require('discord.js');
 const { errorEmbed, successEmbed } = require('../utils/embeds');
 const ratings = require('../utils/ticketRatings');
 

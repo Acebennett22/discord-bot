@@ -7,7 +7,7 @@
 // options before rendering (syncPollKind) — a pre-2.0.1 button poll whose
 // options use timestamp markdown switches to reactions here, instead of
 // staying buttons forever. Ended polls never switch kinds.
-const { SlashCommandBuilder, MessageFlags } = require('discord.js');
+const { SlashCommandBuilder } = require('discord.js');
 const { errorEmbed, successEmbed } = require('../../utils/embeds');
 const { renderPollMessage, syncPollKind } = require('../../utils/polls');
 const { resolveManagedPoll } = require('../../utils/pollManage');

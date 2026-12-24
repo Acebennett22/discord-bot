@@ -15,7 +15,7 @@ module.exports = {
     const ephemeral = await ephemeralReplies(interaction.guildId);
     if (!steam.apiKey()) return interaction.reply({ephemeral, embeds: [errorEmbed('Steam not configured', 'No Steam API key is set in config.json (`steam.apiKey`). Get one free at steamcommunity.com/dev/apikey.')] });
     await interaction.deferReply({ ephemeral }).catch(() => {});
-    let steamId = null;
+    let steamId;
     const user = interaction.options.getUser('user');
     const input = interaction.options.getString('steam');
     if (input) steamId = await steam.resolveSteamId(input).catch(() => null);

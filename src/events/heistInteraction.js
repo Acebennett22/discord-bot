@@ -1,5 +1,5 @@
 // Heist join button — customId heist_join:<heistId>
-const { MessageFlags, Events } = require('discord.js');
+const { Events } = require('discord.js');
 const { successEmbed, errorEmbed } = require('../utils/embeds');
 const { joinHeist } = require('../utils/heist');
 const { ephemeralReplies } = require('../utils/ephemeral');

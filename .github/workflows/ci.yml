@@ -1,0 +1,49 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      # config.json is gitignored; seed placeholders so config.js loads
+      # in setup mode (ALLOW_PLACEHOLDER_CONFIG, same as check-deploy).
+      # No real token or database is needed for any step below.
+      - name: Seed placeholder config
+        run: cp config.example.json config.json
+
+      - name: Syntax check (all maintained JS; tmp/ is historical)
+        run: git ls-files '*.js' ':!:tmp/*' | xargs -P 8 -I{} node --check {}
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Tests
+        run: npm test
+
+      - name: Deploy payload pre-flight
+        run: npm run check-deploy
+
+      # Non-blocking on purpose: a new advisory in a transitive
+      # dependency should be visible in the CI log, not silently block
+      # every push/PR until someone does an audit-fix bundle. Fixes land
+      # deliberately (see the 2.2.33 security/deps bundle), not as a
+      # merge gate. Flip continue-on-error off if that ever changes.
+      - name: npm audit (non-blocking)
+        continue-on-error: true
+        run: npm audit

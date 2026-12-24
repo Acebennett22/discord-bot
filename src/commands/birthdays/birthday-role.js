@@ -1,6 +1,6 @@
 const { SlashCommandBuilder, PermissionFlagsBits } = require('discord.js');
 const { successEmbed, errorEmbed } = require('../../utils/embeds');
-const { setGuildSettings, getGuildSettings } = require('../../utils/guildSettings');
+const { setGuildSettings } = require('../../utils/guildSettings');
 const { ephemeralReplies } = require('../../utils/ephemeral');
 
 module.exports = {

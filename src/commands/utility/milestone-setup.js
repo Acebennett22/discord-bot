@@ -1,7 +1,7 @@
 const { SlashCommandBuilder, PermissionFlagsBits } = require('discord.js');
 const { successEmbed, errorEmbed } = require('../../utils/embeds');
 const db = require('../../utils/database');
-const { saveMilestoneSettings, getMilestoneSettings } = require('../../utils/milestones');
+const { saveMilestoneSettings } = require('../../utils/milestones');
 const { ephemeralReplies } = require('../../utils/ephemeral');
 
 module.exports = {

@@ -1,5 +1,6 @@
 const { SlashCommandBuilder, PermissionFlagsBits, ChannelType } = require('discord.js');
-const { errorEmbed, infoEmbed } = require('../../utils/embeds');const { getGuildSettings, setGuildSettings, DEFAULT_WELCOME_MESSAGE } = require('../../utils/guildSettings');
+const { errorEmbed, infoEmbed } = require('../../utils/embeds');
+const { setGuildSettings, DEFAULT_WELCOME_MESSAGE } = require('../../utils/guildSettings');
 const { formatMessage } = require('../../utils/welcome');
 const { ephemeralReplies } = require('../../utils/ephemeral');
 

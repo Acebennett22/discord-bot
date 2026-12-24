@@ -42,7 +42,6 @@ for (const { file, json: j } of all) {
   if ((j.options?.length || 0) > 25) problems.push(`TOO MANY OPTIONS (${j.options.length}) ${j.name} in ${file}`);
   const checkOpts = (opts, where) => {
     const seen = new Set();
-    let seenRequired = false;
     let seenOptional = false;
     for (const o of opts || []) {
       if (seen.has(o.name)) problems.push(`DUPLICATE OPTION NAME ${o.name} in ${j.name} ${where} (${file})`);
@@ -59,7 +58,7 @@ for (const { file, json: j } of all) {
         checkOpts(o.options, where + o.name + ' > ');
         continue;
       }
-      if (o.required) { if (seenOptional) problems.push(`REQUIRED AFTER OPTIONAL ${j.name} ${where}${o.name} in ${file}`); seenRequired = true; }
+      if (o.required) { if (seenOptional) problems.push(`REQUIRED AFTER OPTIONAL ${j.name} ${where}${o.name} in ${file}`); }
       else seenOptional = true;
     }
   };

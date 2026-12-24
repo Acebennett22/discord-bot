@@ -5,7 +5,6 @@ const db = require('./database');
 const { resolveLogChannel } = require('./logChannels');
 const { addCoins } = require('./economy');
 const { successEmbed } = require('./embeds');
-const errorLogger = require('./errorLogger');
 
 async function getInviteRewards(guildId) {
   if (!db.isEnabled()) return [];

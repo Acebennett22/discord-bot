@@ -45,7 +45,7 @@ async function buyShopRole(guild, member, roleId) {
   // Debit atomically: lock the row, re-check the balance on the locked
   // value, and only then subtract — two concurrent buys can no longer
   // spend the same XP. The rank read above is only the friendly check.
-  let newXp = null;
+  let newXp;
   try {
     newXp = await db.withTransaction(async (q) => {
       const [row] = await q('SELECT xp FROM user_levels WHERE user_id = ? AND guild_id = ? FOR UPDATE', [member.id, guild.id]);

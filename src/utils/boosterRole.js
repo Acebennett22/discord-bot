@@ -1,7 +1,6 @@
 // Nitro booster role (1.12.2): grant a configured role when a member
 // starts boosting, remove it when they stop. Role must sit below the bot's
 // highest role; grant/remove failures are logged, never fatal.
-const db = require('./database');
 const { getGuildSettings } = require('./guildSettings');
 const errorLogger = require('./errorLogger');
 

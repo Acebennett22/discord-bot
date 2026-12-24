@@ -23,7 +23,6 @@
 // 100 CHAT_INPUT commands per scope, so it stops at the first failure and
 // names the command that failed.
 const { REST, Routes } = require('discord.js');
-const path = require('path');
 const config = require('./utils/config');
 const { buildConsolidated } = require('./handlers/consolidate');
 

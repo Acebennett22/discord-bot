@@ -2,7 +2,7 @@
 // embed:edit:<embedId>. Step 2 picks the channel (channel select) + optional
 // image/footer, then posts. Pending step-1 data is kept in memory briefly
 // (5 min TTL) keyed by user id — embeds themselves are in the DB.
-const { Events, ModalBuilder, TextInputBuilder, TextInputStyle, ActionRowBuilder, ChannelSelectMenuBuilder, ChannelType } = require('discord.js');
+const { Events, ActionRowBuilder, ChannelSelectMenuBuilder, ChannelType } = require('discord.js');
 const { successEmbed, errorEmbed } = require('../utils/embeds');
 const customEmbeds = require('../utils/customEmbeds');
 const { ephemeralReplies } = require('../utils/ephemeral');

@@ -36,8 +36,8 @@ module.exports = {
     const input = interaction.options.getString('emoji').trim();
     const nameOpt = interaction.options.getString('name');
     let name = nameOpt || null;
-    let imageUrl = null;
-    let animated = false;
+    let imageUrl;
+    let animated;
 
     const custom = CUSTOM_EMOJI_RE.exec(input);
     if (custom) {

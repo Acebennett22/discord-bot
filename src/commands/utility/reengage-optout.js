@@ -1,5 +1,5 @@
 const { SlashCommandBuilder } = require('discord.js');
-const { successEmbed, errorEmbed, infoEmbed } = require('../../utils/embeds');
+const { successEmbed, errorEmbed } = require('../../utils/embeds');
 const db = require('../../utils/database');
 const reengage = require('../../utils/reengage');
 const { ephemeralReplies } = require('../../utils/ephemeral');

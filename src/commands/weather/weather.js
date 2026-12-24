@@ -1,5 +1,5 @@
 const { SlashCommandBuilder } = require('discord.js');
-const { successEmbed, errorEmbed, infoEmbed } = require('../../utils/embeds');
+const { errorEmbed, infoEmbed } = require('../../utils/embeds');
 const { getWeather, describeCode, windDirection } = require('../../utils/weather');
 const { getGuildSettings } = require('../../utils/guildSettings');
 const db = require('../../utils/database');

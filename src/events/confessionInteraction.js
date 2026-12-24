@@ -1,7 +1,7 @@
 // Confession modal submit + approve/deny buttons (1.6.4).
 // The author is only visible to staff in the review queue — never in the
 // posted confession, and never in the approval buttons' public surface.
-const { MessageFlags, Events, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
+const { Events } = require('discord.js');
 const db = require('../utils/database');
 const { submitConfession, postConfession } = require('../utils/confessions');
 const { successEmbed, errorEmbed, infoEmbed } = require('../utils/embeds');
