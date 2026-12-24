@@ -10,6 +10,7 @@ const path = require('path');
 const config = require('./utils/config');
 const errorLogger = require('./utils/errorLogger');
 const { startHealthServer, healthPort } = require('./utils/healthServer');
+const { startShardDeathAlerts } = require('./utils/healthAlerts');
 
 // 2.0.0 (M-05) — BEHAVIOUR CHANGE: same as index.js — log, then exit(1)
 // instead of limping on in an unknown state. NOTE: nothing supervises the
@@ -35,6 +36,13 @@ const manager = new ShardingManager(path.join(__dirname, '..', 'index.js'), {
   token: config.token,
   totalShards,
 });
+
+// Health alerts (3.1.0): a dead shard worker cannot DM the owner, so
+// the manager watches process death and DMs over REST — but only when
+// the respawn has not reached ready inside the grace window, so normal
+// deploy restarts stay silent. Gateway disconnects and error-rate
+// spikes are watched inside each worker (src/utils/healthAlerts.js).
+startShardDeathAlerts(manager);
 
 manager.on('shardCreate', (shard) => {
   console.log(`[sharding] Launched shard ${shard.id}.`);

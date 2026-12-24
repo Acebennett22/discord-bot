@@ -112,5 +112,10 @@ config.sharding.totalShards = config.sharding.totalShards ?? null;
 config.guildId = config.guildId || '';
 config.welcomeChannelId = config.welcomeChannelId || '';
 config.ownerId = config.ownerId || '';
+// Health endpoint + owner DM alerts (3.1.0). Per-key defaults and
+// validation live in utils/healthAlerts.js resolveAlertConfig(); this
+// only guarantees the containers exist for older config.json files.
+config.health = config.health || {};
+config.health.alerts = config.health.alerts || {};
 
 module.exports = config;

@@ -16,6 +16,7 @@ const { loadCommands } = require('./src/handlers/commandHandler');
 const { loadEvents } = require('./src/handlers/eventHandler');
 const errorLogger = require('./src/utils/errorLogger');
 const { startHealthServer, healthPort } = require('./src/utils/healthServer');
+const { startHealthAlerts } = require('./src/utils/healthAlerts');
 
 // 2.0.0 (M-05) — BEHAVIOUR CHANGE: the global crash handlers used to only
 // log and leave the process running half-dead (which also defeated the
@@ -54,6 +55,13 @@ client.config = config;
 
 loadCommands(client);
 loadEvents(client);
+
+// Health/uptime alerts (3.1.0): DM the owner on a gateway disconnect or
+// error-rate spike that outlasts its grace window, plus one recovery DM.
+// Started before login so early disconnects are tracked (the startup
+// grace keeps deploy churn silent); shard-process death is watched by
+// the shard manager, since a dead worker cannot DM anyone.
+startHealthAlerts(client);
 
 // MySQL is optional: initDatabase() warns and returns false if it is
 // unconfigured/unreachable — the bot keeps running without logging/stats.

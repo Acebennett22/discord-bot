@@ -103,6 +103,11 @@ function scrubText(value) {
 let currentShardId = null;
 let errorListener = null; // botLogs.notifyError, registered on ready
 function setErrorListener(fn) { errorListener = fn; }
+// Additional error listeners (3.1.0 health alerts count error rate).
+// Separate from setErrorListener so registering one consumer can never
+// silently replace another; every listener is best-effort.
+const extraErrorListeners = [];
+function addErrorListener(fn) { if (typeof fn === 'function') extraErrorListeners.push(fn); }
 const retryQueue = []; // entries awaiting DB backfill
 
 function setShardId(id) { currentShardId = id; }
@@ -272,6 +277,11 @@ async function log({ level = 'error', shardId, guildId, commandName, userId, mes
     retryQueue.push(entry);
   }
   if (entry.level === 'error' && errorListener) errorListener(entry).catch(() => {});
+  if (entry.level === 'error') {
+    for (const fn of extraErrorListeners) {
+      try { Promise.resolve(fn(entry)).catch(() => {}); } catch {}
+    }
+  }
   if (level === 'error') console.error(`[${entry.created_at}] ERROR ${entry.command_name ? `/${entry.command_name} ` : ''}${entry.message}`);
   else if (level === 'warn') writeWarnFile(entry);
   return entry;
@@ -281,4 +291,4 @@ function logError(message, context) { return log({ level: 'error', message, cont
 function logWarn(message, context) { return log({ level: 'warn', message, context }); }
 function logInfo(message, context) { return log({ level: 'info', message, context }); }
 
-module.exports = { log, logError, logWarn, logInfo, setShardId, setErrorListener, flushQueue, retryQueue, purgeErrorLogs, scrubText };
+module.exports = { log, logError, logWarn, logInfo, setShardId, setErrorListener, addErrorListener, flushQueue, retryQueue, purgeErrorLogs, scrubText };

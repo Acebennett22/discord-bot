@@ -59,7 +59,17 @@
   },
   "health": {
     "port": 3011,
-    "_note": "Localhost-only health endpoint the bot listens on (127.0.0.1) so the dashboard status page can tell whether the bot is online. Never exposed publicly; the dashboard fetches it server-side. Change the port here only if 3011 is taken."
+    "_note": "Localhost-only health endpoint the bot listens on (127.0.0.1) so the dashboard status page can tell whether the bot is online. Never exposed publicly; the dashboard fetches it server-side. Change the port here only if 3011 is taken.",
+    "alerts": {
+      "enabled": true,
+      "disconnectGraceSeconds": 120,
+      "shardDeathGraceSeconds": 180,
+      "startupGraceSeconds": 180,
+      "errorThreshold": 10,
+      "errorWindowSeconds": 300,
+      "checkIntervalSeconds": 15,
+      "_note": "Health/uptime DM alerts to ownerId (set ownerId above — empty disables them). One DM per incident plus one recovery DM. disconnectGraceSeconds: a gateway disconnect must stay open this long before it alerts (brief reconnects stay silent). shardDeathGraceSeconds: a dead shard process must fail to respawn to ready within this long (deploy restarts stay silent). startupGraceSeconds: incidents starting this soon after process start are held until it ends. errorThreshold/errorWindowSeconds: that many error-level log entries inside the window is an error-rate spike; it recovers when the window drains. checkIntervalSeconds: how often incidents are re-checked (worst-case extra alert latency). Set enabled to false to turn all of it off. These are the defaults — delete any key to keep its default."
+    }
   },
   "leveling": {
     "xpPerMessageMin": 15,
