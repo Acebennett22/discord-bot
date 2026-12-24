@@ -6,6 +6,30 @@ in `package.json` is the source of truth for the current release — every
 version below must match a `package.json` version, and the dashboard
 `/version` page renders from this file.
 
+## [2.2.33] - 2026-12-24
+
+### Security
+- Patched npm audit findings: axios 1.21.1 → 1.23.0
+  (GHSA-26pv-57r2-4g6r) and mysql2 3.24.6 → 3.27.0 (high:
+  auth-plugin downgrade credential leak, zlib decompression-bomb
+  DoS, NO_BACKSLASH_ESCAPES SQL injection).
+- Removed `express-mysql-session` (unmaintained; pinned a nested
+  vulnerable mysql2). Dashboard sessions now use a small store over
+  the bot's existing mysql2 pool, same `sessions` table schema, so
+  existing logins survive. MemoryStore fallback unchanged.
+
+### Changed
+- Safe patch/minor updates: discord.js 14.29.0, canvas 3.2.5,
+  @distube/ytdl-core 5.2.3, express-rate-limit 8.7.6,
+  node-cron 4.6.1. Declared `prism-media` (was required but
+  undeclared). Version floors in package.json raised to installed
+  versions; engines now `>=20.9.0`. Helmet stays 8.x (9 needs
+  Node ≥22 — server upgrade is separate).
+
+### Deploy notes
+- `git pull`, `npm install` (required), restart bot + dashboard.
+  No `npm run deploy` needed.
+
 ## [2.2.32] - 2026-12-24
 
 ### Changed
