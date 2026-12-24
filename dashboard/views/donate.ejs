@@ -5,15 +5,9 @@
     <p><%= blurb %></p>
   </section>
   <div class="card card-block donate-card">
-    <% if (donate.configured) { %>
-      <p>Donations are handled securely on the page below — any amount helps keep the servers paid for and the bot improving.</p>
-      <p class="donate-action"><a class="btn green donate-btn" href="<%= donate.url %>" target="_blank" rel="noopener noreferrer">💜 Donate</a></p>
-      <p class="muted">Thank you — seriously. Donating is always optional, and every feature stays free either way.</p>
-    <% } else { %>
-      <p>Donations aren't set up yet — check back soon.</p>
-      <p class="muted">In the meantime, the best support is using the bot, reporting bugs, and suggesting features. Thank you for thinking of it.</p>
-      <p class="donate-action"><a class="btn ghost" href="/suggest">💡 Suggest a feature</a> <a class="btn ghost" href="/support">🐛 Report a bug</a></p>
-    <% } %>
+    <p>Donations are handled securely on the page below — any amount helps keep the servers paid for and the bot improving.</p>
+    <p class="donate-action"><a class="btn green donate-btn" href="<%= donate.url %>" target="_blank" rel="noopener noreferrer">💜 Donate</a></p>
+    <p class="muted">Thank you — seriously. Donating is always optional, and every feature stays free either way.</p>
   </div>
 </div>
 <%- include('partials/footer') %>

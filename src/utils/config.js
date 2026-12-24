@@ -99,9 +99,10 @@ config.dashboard.publicUrl = (config.dashboard.publicUrl || '').replace(/\/$/, '
 // Settings → Integrations → Webhooks → New Webhook → Copy Webhook URL) and
 // paste the URL into config.json as dashboard.supportWebhookUrl.
 config.dashboard.supportWebhookUrl = config.dashboard.supportWebhookUrl || '';
-// 3.1.1: donations link (Ko-fi/PayPal/Cash App/…). Empty or invalid =
-// not set up yet: /donate page + /utility donate say so, no broken
-// link. Normalized here so every reader sees a usable URL or ''.
+// 3.1.1: donations link override (Ko-fi/PayPal/Cash App/…). Empty or
+// invalid = '' here, and donateState() falls back to the BNS donate
+// page (3.1.2), so /donate + /utility donate always link somewhere
+// real. Normalized here so every reader sees a usable URL or ''.
 config.donateUrl = require('./donate').normalizeDonateUrl(config.donateUrl);
 config.streams = config.streams || {};
 config.streams.checkIntervalMinutes = config.streams.checkIntervalMinutes || 5;

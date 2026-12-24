@@ -15,7 +15,7 @@
   "botLogChannelId": "",
   "embedColor": "#5865F2",
   "donateUrl": "",
-  "_donateUrlNote": "Optional: donations link (Ko-fi, PayPal, Cash App, ...). Shown as a button on the dashboard /donate page and by /utility donate in Discord. Leave empty and both say donations are not set up yet — no broken link. Must be a full https:// URL.",
+  "_donateUrlNote": "Optional: donations link override (Ko-fi, PayPal, Cash App, ...). Shown as a button on the dashboard /donate page and by /utility donate in Discord. Leave empty to use the default, https://blairsvillenetworksolutions.xyz/donate. If set, must be a full https:// URL.",
   "music": {
     "maxQueueSize": 25
   },

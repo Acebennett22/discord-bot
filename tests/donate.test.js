@@ -3,20 +3,21 @@ const { test, describe } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
-const { normalizeDonateUrl, donateState } = require('../src/utils/donate');
+const { DEFAULT_DONATE_URL, normalizeDonateUrl, donateState } = require('../src/utils/donate');
 const { commandCatalog } = require('../src/handlers/consolidate');
 
 describe('donateUrl normalization', () => {
   test('absolute http(s) URLs pass through (trimmed)', () => {
     assert.equal(normalizeDonateUrl(' https://ko-fi.com/example '), 'https://ko-fi.com/example');
     assert.equal(normalizeDonateUrl('http://example.com/donate'), 'http://example.com/donate');
-    assert.deepEqual(donateState('https://example.com'), { configured: true, url: 'https://example.com' });
+    assert.deepEqual(donateState('https://example.com'), { configured: true, url: 'https://example.com', isDefault: false });
   });
 
-  test('unset/invalid reads as not set up, never a broken link', () => {
+  test('unset/invalid falls back to the BNS donate page, never a broken link', () => {
+    assert.equal(DEFAULT_DONATE_URL, 'https://blairsvillenetworksolutions.xyz/donate');
     for (const bad of ['', '   ', null, undefined, 'ko-fi.com/example', 'YOUR_DONATE_URL', 'javascript:alert(1)', 'ftp://example.com']) {
       assert.equal(normalizeDonateUrl(bad), '', String(bad));
-      assert.equal(donateState(bad).configured, false, String(bad));
+      assert.deepEqual(donateState(bad), { configured: true, url: DEFAULT_DONATE_URL, isDefault: true }, String(bad));
     }
   });
 });
@@ -29,7 +30,7 @@ describe('/utility donate command', () => {
     assert.equal(entry.folder, 'utility');
   });
 
-  test('unset config replies not-set-up with no link button; set config adds one', async () => {
+  test('unset config links the BNS default; set config overrides it', async () => {
     const config = require('../src/utils/config');
     const donate = require('../src/commands/utility/donate');
     const replies = [];
@@ -42,8 +43,10 @@ describe('/utility donate command', () => {
     try {
       config.donateUrl = '';
       await donate.execute(interaction);
-      assert.match(JSON.stringify(replies[0].embeds[0].toJSON()), /aren't set up yet/);
-      assert.ok(!replies[0].components, 'no broken link button when unset');
+      assert.doesNotMatch(JSON.stringify(replies[0].embeds[0].toJSON()), /aren't set up yet/);
+      const defaultRow = replies[0].components[0].toJSON();
+      assert.equal(defaultRow.components[0].url, DEFAULT_DONATE_URL);
+      assert.equal(defaultRow.components[0].label, 'Donate');
 
       config.donateUrl = 'https://ko-fi.com/example';
       await donate.execute(interaction);
@@ -61,7 +64,8 @@ describe('/utility donate command', () => {
     assert.ok(dashboard.includes("app.get('/donate'"));
     const view = fs.readFileSync(path.join(root, 'dashboard/views/donate.ejs'), 'utf8');
     assert.ok(view.includes('centered-page'));
-    assert.ok(view.includes("aren't set up yet"));
+    assert.ok(view.includes('href="<%= donate.url %>"'));
+    assert.ok(!view.includes("aren't set up yet"), 'no not-set-up branch');
     for (const partial of ['header.ejs', 'footer.ejs']) {
       const html = fs.readFileSync(path.join(root, 'dashboard/views/partials', partial), 'utf8');
       assert.ok(html.includes('href="/donate"'), partial);
@@ -69,5 +73,6 @@ describe('/utility donate command', () => {
     const example = JSON.parse(fs.readFileSync(path.join(root, 'config.example.json'), 'utf8'));
     assert.equal(example.donateUrl, '');
     assert.ok(example._donateUrlNote.includes('/utility donate'));
+    assert.ok(example._donateUrlNote.includes(DEFAULT_DONATE_URL));
   });
 });

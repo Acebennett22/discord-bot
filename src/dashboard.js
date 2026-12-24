@@ -633,8 +633,8 @@ app.get('/docs', async (req, res) => {
 
 // --- Donations (/donate, 3.1.1) ------------------------------------------------
 // Public page, centered like /suggest + /support. The button links
-// config.donateUrl (normalized in utils/config.js); unset/invalid
-// renders "not set up yet" with no link at all.
+// config.donateUrl when set, else the BNS donate page (3.1.2) via
+// donateState() — always a working link.
 app.get('/donate', async (req, res) => {
   const { donateState, DONATE_BLURB } = require('./utils/donate');
   res.render('donate', {

@@ -6,6 +6,24 @@ in `package.json` is the source of truth for the current release — every
 version below must match a `package.json` version, and the dashboard
 `/version` page renders from this file.
 
+## [3.1.2] - 2026-12-24
+
+### Changed — donations default to the BNS donate page
+- **`/donate` and `/utility donate` now link
+  https://blairsvillenetworksolutions.xyz/donate by default.** The
+  "donations aren't set up yet" state is gone: unset, empty, or
+  invalid `donateUrl` in config.json falls back to the Blairsville
+  Network Solutions donate page (`DEFAULT_DONATE_URL` in
+  `src/utils/donate.js`), so the Donate button always works. A valid
+  `donateUrl` still overrides the default. `config.example.json`
+  documents the default; donate tests updated for the fallback and
+  override behavior.
+
+### Deploy notes
+- `git pull`, restart bot + dashboard. No `npm run deploy` (no
+  command definition changed), no `npm install`, no SQL. Nothing to
+  set in config.json unless overriding the donate link.
+
 ## [3.1.1] - 2026-12-24
 
 ### Added — auto setup wizard
