@@ -6,6 +6,22 @@ in `package.json` is the source of truth for the current release — every
 version below must match a `package.json` version, and the dashboard
 `/version` page renders from this file.
 
+## [3.2.8] - 2026-12-26
+
+### Changed — deprecated/dead-code cleanup (no behavior change)
+- Audited dependencies (`npm outdated`: only node-cron behind,
+  updated 4.6.1 → 4.6.2 within its major; `npm audit` is blocked
+  by the registry policy in this environment, so no advisory
+  result), deprecated discord.js APIs (none in use — `ephemeral`
+  shorthand is already translated to `flags` centrally in
+  `src/utils/ephemeral.js` since 2.2.37, no `fetchReply`,
+  `MessageEmbed`, `Intents.FLAGS`, or deprecated select-menu
+  builders), deprecated Node APIs (none), TODO/FIXME (none), and
+  dead code (ESLint `no-unused-vars` clean; the historical
+  `tmp/verify-*.js` archive stays per README). New
+  `tests/codeCleanup.test.js` guards the deprecated-API list.
+  No command definition changed, so no `npm run deploy` needed.
+
 ## [3.2.7] - 2026-12-24
 
 ### Fixed — music/command error logging actually diagnosable
